@@ -13,15 +13,21 @@ Updated: 2026-12-03 by Claude Code (session: AI setup and Azure exit start)
 
 ## In progress
 
-| Task | Owner | Branch | Notes |
-| ---- | ----- | ------ | ----- |
-| —    | —     | —      | —     |
+| Task  | Owner  | Branch                           | Notes                                                         |
+| ----- | ------ | -------------------------------- | ------------------------------------------------------------- |
+| Setup | Claude | `claude/ai-setup`                | PR #35, awaiting owner review                                 |
+| A1    | Claude | `claude/local-sql-without-azure` | Stacked on #35; all checks pass; live DB check pending Docker |
+
+A1 adds `SQL_AUTH=sql-password` (local SQL login), loopback-only certificate
+trust, root `compose.yaml` (SQL Server 2025 Developer) and a development-guide
+section "Local SQL Server without Azure".
 
 ## Next
 
-1. Owner: install Docker Desktop (below).
-2. Codex: A5 (Cloudflare for `apps/web`) and H1 can start now.
-3. After Docker works: A3 local database.
+1. Owner: merge #35, then the A1 PR; install Docker Desktop (below).
+2. Codex, ready-to-paste briefs in `docs/ai/briefs/`: H1 now; A5 once the
+   Cloudflare secrets exist; A4 after the A1 PR merges.
+3. After Docker works: A3 local database (generate its brief with `/codex-brief A3`).
 
 ## Owner checklists
 
