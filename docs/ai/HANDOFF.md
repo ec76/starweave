@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-03 by Codex (A3 local database setup)
+Updated: 2026-12-03 by Codex (A5 Cloudflare deployment)
 
 ## Current state
 
@@ -10,6 +10,8 @@ Updated: 2026-12-03 by Codex (A3 local database setup)
   `docs/adr/0001-leave-azure-for-free-dev-hosting.md`, `.claude/` settings,
   commands and formatter hook.
 - Azure still deploys `apps/web` and Called Together from `main`.
+- A5 adds a parallel Cloudflare Workers static assets deployment for `apps/web`
+  on `codex/web-cloudflare`. Live verification follows merge.
 
 ## In progress
 
@@ -30,10 +32,10 @@ and migration status reported zero pending migrations.
 
 1. Claude: review the A3 SQL and operator flow.
 2. Owner: run the end-to-end local HTTPS admin login check using the development guide.
-3. A5 deployment verification requires the Cloudflare secrets listed in "Owner prerequisites".
+3. Owner: add the two Cloudflare repository secrets before merging A5, then
+   verify the `*.workers.dev` URL after the first successful deployment.
 
 Ready-to-paste Codex briefs live in [`docs/ai/briefs/`](briefs/).
-The [A5 brief](briefs/A5.md) is ready.
 
 ## Owner prerequisites
 
