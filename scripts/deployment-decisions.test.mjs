@@ -269,6 +269,27 @@ test("mixed deployment names select the latest success, ignoring failed renamed 
   assert.equal(result.test.sha, sha(2));
 });
 
+test("Cloudflare retries outstanding web changes after Azure succeeds", async () => {
+  const baselines = await history([run(2), run(1)], {
+    "2/1": [
+      job("Deploy Test", 3),
+      job("Deploy Test to Cloudflare", 4, { conclusion: "failure" }),
+    ],
+    "1/1": [
+      job("Deploy Test to Cloudflare", 1),
+      job("Deploy Called Together", 2),
+    ],
+  }).result;
+  const result = await decisions([], {
+    baselines,
+    changedFiles: async (base) =>
+      base === sha(1) ? ["apps/web/app/page.tsx", "README.md"] : ["README.md"],
+  });
+  assert.deepEqual(flags(result), [false, false]);
+  assert.equal(result["web-cloudflare"].baseline, sha(1));
+  assert.equal(result["web-cloudflare"].deploy, true);
+});
+
 test("a later successful legacy-name rerun takes precedence over the new name", async () => {
   const result = await history([run(2), run(1, { run_attempt: 2 })], {
     "2/1": [job("Deploy Test", 3)],
@@ -421,7 +442,7 @@ for (const scenario of [
         preload,
         `
         const run = ${JSON.stringify(run(1, { head_sha: base }))};
-        const jobs = ${JSON.stringify([job("Deploy", 1), job("Deploy Called Together", 2)])};
+        const jobs = ${JSON.stringify([job("Deploy", 1), job("Deploy Called Together", 2), job("Deploy Test to Cloudflare", 3)])};
         globalThis.fetch = async (url) => {
           if (${JSON.stringify(scenario)} === "api-unavailable") return new Response(null, { status: 403 });
           return Response.json(String(url).includes('/workflows/') ? { workflow_runs: [run] } : { jobs });
@@ -459,6 +480,7 @@ for (const scenario of [
       const expected = scenario !== "unchanged";
       const decisions = readFileSync(output, "utf8");
       assert(decisions.includes(`deploy-test=${expected}`));
+      assert(decisions.includes(`deploy-web-cloudflare=${expected}`));
       assert(decisions.includes(`deploy-called-together=${expected}`));
       assert(
         readFileSync(summary, "utf8").includes(

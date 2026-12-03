@@ -595,7 +595,7 @@ and select Prettier for the project's supported languages.
 
 The workflow in `.github/workflows/validate-deploy.yml` runs on pushes to
 `main`, pull requests targeting `main`, and manual runs. Its flow is
-**Validate -> Select deployments -> Deploy Test / Deploy Called Together**.
+**Validate -> Select deployments -> Deploy Test / Deploy Test to Cloudflare / Deploy Called Together**.
 
 Work on a feature branch, push it, and open a pull request targeting `main`.
 Wait for Validate and review to pass, then merge. The resulting push to `main`
@@ -618,6 +618,15 @@ Deploy Test requires successful validation, downloads the artifact, and uploads 
 to Azure without installing dependencies, rebuilding, or invoking Oryx.
 Only pushes to main and manual runs on main deploy. Pull requests validate
 without accessing the deployment secret or creating previews.
+
+Deploy Test to Cloudflare publishes `web-static` to Cloudflare Workers static
+assets. Automatic selection compares against its own last successful deployment,
+so a successful Azure deployment leaves a failed Cloudflare deployment eligible
+for retry on the next push to `main`. Manual `test` runs select both web deploy jobs.
+Before merging A5, add the repository secrets `CLOUDFLARE_API_TOKEN` (with
+Workers Scripts: Edit permission) and `CLOUDFLARE_ACCOUNT_ID`. After the first
+successful deployment, verify the site at the `*.workers.dev` URL reported by
+the job.
 
 Validation and deployment jobs have 20-minute timeouts; selection has 5 minutes.
 All jobs have read-only repository contents permissions.

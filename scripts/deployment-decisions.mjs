@@ -1,7 +1,13 @@
 export const applications = {
-  test: { package: "web", jobs: ["Deploy Test", "Deploy"] },
+  test: { package: "web", target: "test", jobs: ["Deploy Test", "Deploy"] },
+  "web-cloudflare": {
+    package: "web",
+    target: "test",
+    jobs: ["Deploy Test to Cloudflare"],
+  },
   "called-together": {
     package: "called-together",
+    target: "called-together",
     jobs: ["Deploy Called Together"],
   },
 };
@@ -100,7 +106,7 @@ export async function decideDeployments({
       if (!["test", "called-together", "both"].includes(target))
         throw new Error("Invalid deploy_target");
       decision = {
-        deploy: target === app || target === "both",
+        deploy: target === applications[app].target || target === "both",
         reason: `Manual selection: ${target}`,
       };
     } else if (!baseline?.sha) {

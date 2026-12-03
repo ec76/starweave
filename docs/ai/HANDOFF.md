@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-03 by Claude Code (session: A1–A4 and H1 merged, A3 login verified)
+Updated: 2026-12-03 by Codex (A5 Cloudflare deployment)
 
 ## Current state
 
@@ -19,15 +19,15 @@ Updated: 2026-12-03 by Claude Code (session: A1–A4 and H1 merged, A3 login ver
 
 ## In progress
 
-| Task | Owner | Branch | Notes                                                    |
-| ---- | ----- | ------ | -------------------------------------------------------- |
-| A5   | Codex | —      | Brief ready, not started; merge needs Cloudflare secrets |
+| Task | Owner | Branch                 | Notes                                                                        |
+| ---- | ----- | ---------------------- | ---------------------------------------------------------------------------- |
+| A5   | Codex | `codex/web-cloudflare` | PR #41 tracks Cloudflare retries independently and awaits live verification. |
 
 ## Next
 
-1. Codex: A5, from [`briefs/A5.md`](briefs/A5.md). Owner: add the Cloudflare
-   secrets (below) before merging its PR. Ready-to-paste briefs live in
-   [`docs/ai/briefs/`](briefs/).
+1. Owner: add the Cloudflare secrets below before merging PR #41, then verify
+   the `*.workers.dev` URL after the first successful deployment. Ready-to-paste
+   briefs live in [`docs/ai/briefs/`](briefs/).
 2. Claude: A7, design the hosted demo (ADR 0002). Detect the chosen host in
    `server/hosting.ts`, or set `DEPLOY_ENV=hosted` there (the match is exact).
 3. Either: H4, a small documentation follow-up (TASKS.md).
