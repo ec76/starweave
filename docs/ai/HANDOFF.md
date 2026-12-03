@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-03 by Claude Code (session: AI setup and Azure exit start)
+Updated: 2026-12-03 by Codex (session: PR #35 review)
 
 ## Current state
 
@@ -15,7 +15,7 @@ Updated: 2026-12-03 by Claude Code (session: AI setup and Azure exit start)
 
 | Task  | Owner  | Branch                           | Notes                                                         |
 | ----- | ------ | -------------------------------- | ------------------------------------------------------------- |
-| Setup | Claude | `claude/ai-setup`                | PR #35, awaiting owner review                                 |
+| Setup | Claude | `claude/ai-setup`                | PR #35 reviewed in GitHub. Four findings pending.             |
 | A1    | Claude | `claude/local-sql-without-azure` | Stacked on #35; all checks pass; live DB check pending Docker |
 
 A1 adds `SQL_AUTH=sql-password` (local SQL login), loopback-only certificate
@@ -24,7 +24,7 @@ section "Local SQL Server without Azure".
 
 ## Next
 
-1. Owner: merge #35, then the A1 PR; install Docker Desktop (below).
+1. Claude: address the [PR #35 review](https://github.com/ec76/starweave/pull/35#pullrequestreview-6172386454). Owner: review the updates before merging #35 and the A1 PR. Install Docker Desktop (below).
 2. Codex, ready-to-paste briefs in `docs/ai/briefs/`: H1 now; A5 once the
    Cloudflare secrets exist; A4 after the A1 PR merges.
 3. After Docker works: A3 local database (generate its brief with `/codex-brief A3`).
