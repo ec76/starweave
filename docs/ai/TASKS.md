@@ -45,7 +45,8 @@ in `AGENTS.md` before opening a PR.
       recorded in an ADR, to retire hosted Called Together. A5 alone is not enough.
       Removing only the Static Web Apps job after A5 is allowed as a separate PR.
 - [ ] **A10 `[owner]` Azure cleanup checklist** (`docs/ai/azure-cleanup-checklist.md`).
-      Gate met (A9, ADR 0002). Azure deletes the disabled subscription on 2027-01-01.
+      Gate: A9 merged and its `main` run green with only the Cloudflare deploy
+      (decision in ADR 0002). Azure deletes the disabled subscription on 2027-01-01.
 
 ## Housekeeping
 

@@ -23,8 +23,9 @@ None. A9 is ticked in PR #42; after it merges, confirm the `main` run is green
 
 ## Next
 
-1. Owner: A10 Azure cleanup ([checklist](azure-cleanup-checklist.md)), mainly the
-   GitHub secret/variables and the Entra deployment app.
+1. Owner: after #42 merges and its `main` run is green, A10 Azure cleanup
+   ([checklist](azure-cleanup-checklist.md)), mainly the GitHub secret/variables,
+   the Entra deployment app and the two Starweave resource groups.
 2. Claude: A7, design the hosted demo (ADR 0003). The Azure SQL free offer needs
    an active Azure subscription, so weigh it against a Postgres port. Detect the
    chosen host in `server/hosting.ts`, or set `DEPLOY_ENV=hosted` there (the match
@@ -43,4 +44,4 @@ Update the status here when a prerequisite is met; never record secret values.
 
 ## Owner checklists
 
-- Azure cleanup (A10): [`azure-cleanup-checklist.md`](azure-cleanup-checklist.md).
+- Azure cleanup (A10, only after #42 merges and `main` is green): [`azure-cleanup-checklist.md`](azure-cleanup-checklist.md).
