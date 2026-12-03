@@ -40,17 +40,17 @@ export function bootstrapOptions(args) {
   return [...args, "--apply"];
 }
 
-async function step(label, command, args, env = process.env) {
+async function step(label, hint, command, args, env = process.env) {
   console.log(label);
   await new Promise((done, fail) => {
-    // Child diagnostics can include local settings. Report only the failing step.
+    // Child diagnostics can include local settings. Use fixed messages.
     const child = spawn(command, args, { cwd: root, env, stdio: "ignore" });
     child.once("error", () =>
       fail(new Error(`${label} Could not start command.`)),
     );
     child.once("close", (code) => {
       if (code === 0) done();
-      else fail(new Error(`${label} Command failed.`));
+      else fail(new Error(`${label} Command failed. ${hint}`));
     });
   });
 }
@@ -72,14 +72,15 @@ async function setup(args) {
   if (!npm)
     throw new Error("Run npm run db:setup:called-together from the root.");
 
-  await step("Starting SQL Server and Mailpit.", "docker", [
-    "compose",
-    "up",
-    "-d",
-    "--wait",
-  ]);
+  await step(
+    "Starting SQL Server and Mailpit. The first image download can take a few minutes.",
+    "Check Docker Desktop and availability of ports 1433, 8025, and 1025.",
+    "docker",
+    ["compose", "up", "-d", "--wait"],
+  );
   await step(
     "Creating the local database if needed.",
+    "Check that the SQL container is healthy and uses the current local password.",
     "docker",
     [
       "compose",
@@ -100,25 +101,20 @@ async function setup(args) {
     ],
     { ...process.env, SQLCMDPASSWORD: process.env.SQL_PASSWORD },
   );
-  await step("Applying migrations.", process.execPath, [
-    npm,
-    "run",
-    "db:migrate:called-together",
-    "--",
-    "--apply",
-  ]);
+  await step(
+    "Applying migrations.",
+    "Check the local SQL settings and run npm run db:status:called-together.",
+    process.execPath,
+    [npm, "run", "db:migrate:called-together", "--", "--apply"],
+  );
   if (bootstrap.length)
-    await step("Bootstrapping the first administrator.", process.execPath, [
-      npm,
-      "run",
-      "auth:bootstrap:called-together",
-      "--",
-      ...bootstrap,
-    ]);
-  else
-    console.log(
-      `To bootstrap the first administrator, run:\n${bootstrapCommand}`,
+    await step(
+      "Bootstrapping the first administrator.",
+      "Check the local admin and Mailpit settings. If an account already exists, rerun setup without bootstrap flags.",
+      process.execPath,
+      [npm, "run", "auth:bootstrap:called-together", "--", ...bootstrap],
     );
+  else console.log(`If no administrator exists yet, run:\n${bootstrapCommand}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)

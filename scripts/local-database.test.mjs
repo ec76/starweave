@@ -37,16 +37,19 @@ test("rejects every hosted marker even with valid local SQL settings", () => {
 });
 
 test("rejects wrong auth modes, targets, and missing or different passwords", () => {
-  for (const values of [
-    { SQL_AUTH: "azure-cli" },
-    { SQL_AUTH: undefined },
-    { SQL_SERVER: "remote.example.invalid" },
-    { SQL_PORT: "1434" },
-    { SQL_PASSWORD: "" },
-    { SQL_PASSWORD: "different" },
-    { CALLED_TOGETHER_SQL_PASSWORD: undefined },
+  for (const [values, message] of [
+    [{ SQL_AUTH: "azure-cli" }, /SQL_AUTH=sql-password/],
+    [{ SQL_AUTH: undefined }, /SQL_AUTH=sql-password/],
+    [{ SQL_SERVER: "remote.example.invalid" }, /localhost or 127\.0\.0\.1/],
+    [{ SQL_PORT: "1434" }, /local Compose SQL port/],
+    [{ SQL_PASSWORD: "" }, /must match CALLED_TOGETHER_SQL_PASSWORD/],
+    [{ SQL_PASSWORD: "different" }, /must match CALLED_TOGETHER_SQL_PASSWORD/],
+    [
+      { CALLED_TOGETHER_SQL_PASSWORD: undefined },
+      /must match CALLED_TOGETHER_SQL_PASSWORD/,
+    ],
   ])
-    assert.throws(() => localDatabaseName({ ...local, ...values }));
+    assert.throws(() => localDatabaseName({ ...local, ...values }), message);
 });
 
 test("rejects database names outside the allowed identifier syntax", () => {

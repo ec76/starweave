@@ -54,7 +54,8 @@ other machines on the same network segment reach ports published on `127.0.0.1`.
    them differently, so the app and the operators would see different passwords.
    Called Together rejects SQL passwords outside this set. In
    `apps/called-together/.env.local`, set the local SQL and Mailpit values from
-   `.env.example`. Use the same SQL password and generate a private
+   `.env.example`. Set `SQL_PASSWORD` to the root `CALLED_TOGETHER_SQL_PASSWORD` value
+   and generate a private
    `ADMIN_AUTH_SECRET` from 32 random bytes encoded as unpadded base64url.
 2. From the repository root, run
    `npm run db:setup:called-together -- --email you@example.invalid --name "You"`.

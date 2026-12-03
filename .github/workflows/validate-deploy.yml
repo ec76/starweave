@@ -58,7 +58,7 @@ jobs:
         run: npm run check-types
       - name: Run unit tests
         run: npm test
-      - name: Test deployment selection
+      - name: Test repository scripts
         run: node --test scripts/deployment-decisions.test.mjs scripts/local-database.test.mjs
       - name: Export workspace dependency graph
         id: dependency-graph
