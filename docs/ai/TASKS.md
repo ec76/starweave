@@ -37,8 +37,12 @@ in `AGENTS.md` before opening a PR.
 - [ ] **A8 `[codex]` Implement the hosted demo** from A7.
 - [ ] **A9 `[codex]` Remove Azure deployment.** Delete the Static Web Apps and
       App Service jobs, rename `build:azure`, update README, AGENTS.md and the
-      development guide. After A5 (and A8 if hosting Called Together) are verified.
-- [ ] **A10 `[owner]` Azure cleanup checklist** (HANDOFF.md). After A9.
+      development guide. Gate, both required: (1) A5 verified, and (2) either A8
+      verified as the Called Together replacement **or** an explicit owner decision,
+      recorded in an ADR, to retire hosted Called Together. A5 alone is not enough.
+      Removing only the Static Web Apps job after A5 is allowed as a separate PR.
+- [ ] **A10 `[owner]` Azure cleanup checklist** (HANDOFF.md). After A9, under the
+      same gate; App Service and SQL resources stay until that gate is met.
 
 ## Housekeeping
 
