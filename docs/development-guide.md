@@ -619,8 +619,10 @@ to Azure without installing dependencies, rebuilding, or invoking Oryx.
 Only pushes to main and manual runs on main deploy. Pull requests validate
 without accessing the deployment secret or creating previews.
 
-Deploy Test to Cloudflare uses the same deployment conditions as Deploy Test
-and publishes the same `web-static` artifact to Cloudflare Workers static assets.
+Deploy Test to Cloudflare publishes `web-static` to Cloudflare Workers static
+assets. Automatic selection compares against its own last successful deployment,
+so a successful Azure deployment leaves a failed Cloudflare deployment eligible
+for retry on the next push to `main`. Manual `test` runs select both web deploy jobs.
 Before merging A5, add the repository secrets `CLOUDFLARE_API_TOKEN` (with
 Workers Scripts: Edit permission) and `CLOUDFLARE_ACCOUNT_ID`. After the first
 successful deployment, verify the site at the `*.workers.dev` URL reported by

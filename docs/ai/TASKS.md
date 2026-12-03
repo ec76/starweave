@@ -27,7 +27,7 @@ in `AGENTS.md` before opening a PR.
       and a loopback origin, but the operator CLIs (migrate, bootstrap,
       verify-auth-sql) rely on this check alone: tests must prove they still refuse
       every hosted environment. Claude reviews. Do before A8.
-- [x] **A5 `[codex]` Deploy `apps/web` to Cloudflare.** New CI job alongside the
+- [ ] **A5 `[codex]` Deploy `apps/web` to Cloudflare.** New CI job alongside the
       Azure job using `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
       Needs owner to create the token. Verify: preview URL serves `index.html`.
 - [ ] **A6 `[codex]` SQL-login runtime-permission verification.** SQL-login

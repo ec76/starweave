@@ -108,6 +108,7 @@ jobs:
       actions: read
     outputs:
       deploy-test: ${{ steps.selection.outputs.deploy-test }}
+      deploy-web-cloudflare: ${{ steps.selection.outputs.deploy-web-cloudflare }}
       deploy-called-together: ${{ steps.selection.outputs.deploy-called-together }}
     steps:
       - name: Check out full Git history
@@ -156,29 +157,50 @@ jobs:
   deploy-web-cloudflare:
     name: Deploy Test to Cloudflare
     needs: [validate, deployment-decisions]
-    if: needs.validate.result == 'success' && needs.deployment-decisions.outputs.deploy-test == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: needs.validate.result == 'success' && needs.deployment-decisions.outputs.deploy-web-cloudflare == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
     steps:
+      - name: Verify Cloudflare secrets are configured
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo '::error::Configure both CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets.'
+            exit 1
+          fi
       - name: Check out Wrangler configuration
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Set up project npm version
+        working-directory: ${{ runner.temp }}
+        run: npm install --global npm@11.19.1
       - name: Download website artifact
         uses: actions/download-artifact@v8
         with:
           name: web-static
-          path: apps/web/out
-      - name: Verify downloaded static export
-        run: test -f apps/web/out/index.html
+          path: ${{ runner.temp }}/starweave-web/out
+      - name: Prepare isolated Cloudflare deployment
+        run: |
+          test -f "$RUNNER_TEMP/starweave-web/out/index.html"
+          cp apps/web/wrangler.jsonc "$RUNNER_TEMP/starweave-web/"
+          cp apps/web/.assetsignore "$RUNNER_TEMP/starweave-web/out/"
       - name: Deploy static export to Cloudflare
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: apps/web
+          workingDirectory: ${{ runner.temp }}/starweave-web
+          wranglerVersion: "4.148.0"
+          packageManager: npm
           command: deploy
 
   deploy-called-together:

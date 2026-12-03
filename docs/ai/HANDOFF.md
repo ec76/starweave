@@ -19,9 +19,9 @@ Updated: 2026-12-03 by Codex (A5 Cloudflare deployment)
 
 ## In progress
 
-| Task | Owner | Branch                 | Notes                                                             |
-| ---- | ----- | ---------------------- | ----------------------------------------------------------------- |
-| A5   | Codex | `codex/web-cloudflare` | PR #41 adds the parallel deployment and awaits live verification. |
+| Task | Owner | Branch                 | Notes                                                                        |
+| ---- | ----- | ---------------------- | ---------------------------------------------------------------------------- |
+| A5   | Codex | `codex/web-cloudflare` | PR #41 tracks Cloudflare retries independently and awaits live verification. |
 
 ## Next
 
