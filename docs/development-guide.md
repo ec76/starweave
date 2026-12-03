@@ -98,7 +98,7 @@ npm run lint
 npm run check-types
 npm run storybook
 npm run build-storybook
-npm run build:azure
+npm run build:web
 npm run format
 npm run format:check
 npm test
@@ -110,31 +110,23 @@ Storybook runs at [http://localhost:6006](http://localhost:6006). The static
 build is written to `apps/storybook/storybook-static`.
 
 `npm run build` builds both websites. Each can also build independently:
-`npm run build:azure` targets only `web` and its dependencies, while
+`npm run build:web` targets only `web` and its dependencies, while
 `npm run build:called-together` targets only `called-together` and its dependencies.
 Both transpile `@repo/ui`. The test website retains Next.js static export in
 `apps/web/out`; serve that directory with a static file server for production preview.
 Called Together uses Next.js standalone server output in
 `apps/called-together/.next/standalone` and requires a Node.js server.
-The existing Azure workflow deploys `apps/web/out` to its Static Web App and
-the validated Called Together standalone package to its separate App Service,
-subject to the selective deployment decisions documented below.
+The Validate and Deploy workflow publishes `apps/web/out` to Cloudflare, subject
+to the selective deployment decisions documented below. Called Together is
+packaged and smoke-tested but not deployed until its hosted demo site exists
+(TASKS A8, [ADR 0002](adr/0002-retire-azure-hosting.md)).
 
-## Called Together: App Service Linux deployment
+## Called Together: standalone server package
 
-The intended target is separate from the existing Static Web App:
-
-| Setting        | Target                                                                           |
-| -------------- | -------------------------------------------------------------------------------- |
-| Web App        | `called-together-dev-ec76`                                                       |
-| Resource group | `rg-called-together-dev`                                                         |
-| Runtime        | Node 24 LTS on Linux                                                             |
-| URL            | https://called-together-dev-ec76-gyfufcfwg9etchgs.centralus-01.azurewebsites.net |
-
-The existing `Validate` check name and `apps/web` deployment are preserved.
-The separate `Deploy Called Together` job requires successful validation and
-an affirmative deployment decision. These instructions do not confirm that the
-Azure identity, permissions, runtime, or deployment have been verified live.
+Called Together has no hosted environment: its Azure App Service was retired
+([ADR 0002](adr/0002-retire-azure-hosting.md)), and the hosted demo site is
+designed in TASKS A7. Validation still builds and smoke-tests the standalone
+package described here, so a future host can run it unchanged.
 
 From the repository root, using Node.js 24 and npm 11.19.1:
 
@@ -170,23 +162,22 @@ artifacts/called-together/
 
 Additional traced workspace files retain their generated relative paths.
 Generated artifacts are ignored by Git and Prettier. Do not deploy the repository,
-the static `out` directory, or only the nested application directory. The
-deployment uploads the **contents** of `artifacts/called-together` to
-`/home/site/wwwroot`, including dotfiles and `node_modules`, and preserve this
-layout. Build on Linux for the Linux target so any native dependencies match the
-runtime. Deployment uses the prebuilt package without an Azure/Oryx rebuild or
-runtime npm installation.
+the static `out` directory, or only the nested application directory: a host must
+receive the **contents** of `artifacts/called-together`, including dotfiles and
+`node_modules`, with this layout preserved. Build on Linux for a Linux host so any
+native dependencies match the runtime, and run the prebuilt package without a
+rebuild or runtime npm installation.
 
-The exact Azure Linux startup command, from `/home/site/wwwroot`, is:
+The startup command, run from the package root, is:
 
 ```sh
 HOSTNAME=0.0.0.0 node apps/called-together/server.js
 ```
 
-The generated server reads Azure's `PORT` environment variable; do not hardcode it
-in the startup command. Explicit `HOSTNAME=0.0.0.0` overrides the container hostname
-and binds all interfaces. This follows the [Next.js standalone server guidance](https://nextjs.org/docs/app/api-reference/config/next-config-js/output)
-and [Azure Node.js port requirements](https://learn.microsoft.com/en-us/azure/app-service/quickstart-nodejs).
+The generated server reads the host's `PORT` environment variable; do not hardcode
+it in the startup command. Explicit `HOSTNAME=0.0.0.0` overrides the container
+hostname and binds all interfaces. This follows the
+[Next.js standalone server guidance](https://nextjs.org/docs/app/api-reference/config/next-config-js/output).
 For a manual local preview, change into `artifacts/called-together` and run:
 
 ```sh
@@ -210,70 +201,8 @@ failure. It does not rely on the checkout's `node_modules`. It is an HTTP smoke
 test, not a browser hydration or visual test.
 
 The Linux `Validate` job builds, packages, and smoke-tests Called Together using
-the pinned Node/npm setup. It then archives the exact smoke-tested folder with
-`tar -czf ... -C artifacts/called-together .` and uploads `called-together.tar.gz`
-with `actions/upload-artifact@v7` using `archive: false`. Tar retains hidden files,
-directory layout, symlinks, and permissions during transfer between jobs. The
-packager already dereferences internal runtime links; tar does not dereference
-links or flatten the resulting package. This follows GitHub's
-[artifact permission guidance](https://github.com/actions/download-artifact#maintaining-file-permissions).
-
-`Deploy Called Together` downloads by the immutable artifact ID from Validate
-using `actions/download-artifact@v8`, checks the archive SHA-256 against the
-validation job's output, and extracts with permissions preserved. It verifies
-the nested server, static directory, and Next.js runtime exist. It does not check
-out source, reinstall dependencies, or rebuild. It uses `azure/login@v3` with
-these existing GitHub repository **variables**, not secrets:
-
-- `CALLED_TOGETHER_AZURE_CLIENT_ID`
-- `CALLED_TOGETHER_AZURE_TENANT_ID`
-- `CALLED_TOGETHER_AZURE_SUBSCRIPTION_ID`
-
-Only this job receives `contents: read` and `id-token: write`. It has no GitHub
-environment because the configured Azure federated subject is
-`repo:ec76/starweave:ref:refs/heads/main`. Adding an environment would change that
-subject and require a matching Azure trust configuration. See
-[Azure Login's OIDC guidance](https://github.com/Azure/login#login-with-openid-connect-oidc-recommended).
-
-The job explicitly sets `SCM_DO_BUILD_DURING_DEPLOYMENT=false` and
-`ENABLE_ORYX_BUILD=false` on this Web App, with setting values suppressed from
-logs, then deploys the extracted folder using `azure/webapps-deploy@v3`.
-Its `startup-command` input sets the exact Linux command above. No publish
-profile, client secret, or Static Web App token is used by this job. The
-existing Static Web App job retains its own token and `web-static` artifact.
-
-After deployment, up to 18 attempts check both `/api/health` for successful JSON
-containing `status: "ok"` and `/` for a successful response containing
-`Called Together`. Each HTTP request has a 5-second connection timeout and
-10-second total timeout, with 5 seconds between failed attempts. The verification
-step has an 8-minute ceiling and fails the deployment job if readiness never
-passes. A failed verification does not automatically roll back the deployed app.
-
-### Called Together deployment troubleshooting
-
-- **Login fails:** check all three repository variables, the main-branch run,
-  the job's `id-token: write`, and the exact federated subject above. Do not
-  assign a GitHub environment to this job with the current branch trust.
-- **Authorization fails:** the existing identity needs permission on
-  `called-together-dev-ec76` in `rg-called-together-dev` to deploy content and
-  update app settings/startup configuration. Check its Azure role assignment;
-  no role or identity is created by this workflow.
-- **Missing artifact or checksum mismatch:** inspect Validate's packaging,
-  smoke-test, archive, and upload steps. Rerun the complete workflow if its
-  artifact has expired. The deployment job deliberately has no build fallback.
-- **Startup fails or readiness times out:** inspect App Service **Log stream**
-  and deployment logs. Confirm Node 24 LTS on Linux, the nested
-  `apps/called-together/server.js` under `/home/site/wwwroot`, the configured
-  startup command, and both remote-build settings set to false. Do not replace
-  Azure's `PORT` with a fixed port or bind only to localhost.
-- **Health passes but homepage fails:** inspect the server logs and confirm
-  the deployment retained `.next`, its static assets, and runtime dependencies.
-  App Service access restrictions or authentication can also block the public
-  GitHub-runner verification requests.
-
-Local checks cannot establish that OIDC login, Azure role permissions, deployment,
-startup settings, or public readiness work. These require a live GitHub run on
-`main`; this documentation does not claim the target has been deployed.
+the pinned Node/npm setup. It does not upload the package; the hosted demo
+(TASKS A8) decides how the package reaches its host.
 
 ## Called Together: private Azure SQL connectivity
 
@@ -286,7 +215,11 @@ remain independent of SQL. See the
 the module or building the app does not read SQL settings, authenticate, or open a connection.
 CI requires no SQL settings, Azure credentials, or database access.
 
-This section describes the Azure SQL target. For the local Docker container
+This section describes the Azure SQL path (`managed-identity` / `azure-cli`).
+The development Azure SQL database was retired with its subscription
+([ADR 0002](adr/0002-retire-azure-hosting.md)); the code path remains for a
+future Azure environment ([ADR 0001](adr/0001-leave-azure-for-free-dev-hosting.md)).
+For the local Docker container
 (`SQL_AUTH=sql-password`), see
 [Local SQL Server without Azure](#local-sql-server-without-azure).
 
@@ -298,8 +231,7 @@ with a 10-second CLI process timeout. These credentials are supplied through Ted
 [`token-credential` authentication](https://tediousjs.github.io/tedious/api-connection.html),
 which requests a token for each new physical connection. The application does
 not store a bearer token in the pool configuration; credential-library caching
-respects token expiry. The App Service runtime identity is separate from the
-OIDC identity used by GitHub deployment.
+respects token expiry.
 
 Connections require TLS encryption with server certificate validation (the only
 exception is an opted-in loopback SQL login, described in the local section). The
@@ -330,9 +262,10 @@ Service managed identity endpoint/header settings to a developer machine. (The
 local Docker container uses a SQL login password instead; see
 [Local SQL Server without Azure](#local-sql-server-without-azure).)
 
-For this development target, the server is
-`sql-called-together-dev-ec76.database.windows.net` and the database is
-`sqldb-called-together-dev`. Log in to the database's Entra tenant with Azure CLI:
+The retired development target used server
+`sql-called-together-dev-ec76.database.windows.net` and database
+`sqldb-called-together-dev` ([ADR 0002](adr/0002-retire-azure-hosting.md)).
+For any Azure SQL database, log in to its Entra tenant with Azure CLI:
 
 ```sh
 az login --tenant <sql-tenant-id>
@@ -344,35 +277,10 @@ Run npm from the repository root. It compiles the command and loads the app's
 `.env.local` (existing environment values take precedence). The logged-in user
 must already have an Entra database identity and permission to connect. Azure SQL
 must permit the developer's current public outbound IP, and local networking must
-allow SQL traffic on port 1433. The App Service outbound-IP firewall entries do
-not permit a developer's laptop automatically. Arrange local firewall access
-with the operator; this change adds no firewall rules or database permissions.
+allow SQL traffic on port 1433. Arrange firewall access with the database
+operator; the repository adds no firewall rules or database permissions.
 
-### Verify the deployed App Service identity
-
-Open **SSH into the application's running App Service Linux container**, then run:
-
-```sh
-cd /home/site/wwwroot/apps/called-together
-node --conditions=react-server build/sql/operators/verify-sql.js
-```
-
-The compiled entry point uses the same database implementation as application
-server code. `--conditions=react-server` enables the Node resolution condition for
-the `server-only` marker; the command is private and is not an HTTP endpoint.
-It uses the container's `SQL_SERVER`, `SQL_DATABASE`, and managed identity
-environment, runs only `SELECT 1 AS ok`, closes its pool, prints
-`SQL verification succeeded: ok=1.`, and exits zero. Failures exit nonzero with
-sanitized configuration/authentication/network/timeout diagnostics. Raw driver
-errors, tokens, credential headers, and full connection settings are never printed.
-
-The configured runtime principal is `644d0c08-c23e-4c4f-bf2d-0b6cf382ca1d`, with
-database user `called-together-dev-ec76` (`EXTERNAL_USER`). This is a principal
-object ID, not a user-assigned identity client ID; do not pass it to the credential.
-No table permissions are required for this probe, and none are added here.
-**Cloud Shell, a GitHub runner, or the separate SCM/Kudu container does not verify
-the Web App application's managed identity.** Live database access remains
-unverified until the command succeeds in the running application container.
+### Packaged SQL operator
 
 Every Called Together build compiles the private operator and shared SQL module
 into `build/sql`. Packaging explicitly traces the compiled operator with
@@ -382,7 +290,6 @@ isolated artifact verifier checks local dependency resolution and invokes the
 packaged command **without SQL settings**, requiring a sanitized configuration
 failure before any network access. Existing homepage/assets/health checks remain
 in place. Mocked SQL tests run through `npm test`; they do not call Azure or SQL.
-Selective deployment conditions and Azure deployment authentication are unchanged.
 
 ### MSAL Node advisory review (2026-10-29)
 
@@ -483,28 +390,26 @@ gates default closed without explicit configuration.
 Public pages/API/health remain anonymous; builds and isolated artifacts require
 no authentication credentials.
 
-## Current Azure resources for apps/web
+## Cloudflare deployment for apps/web
 
-The current web application deploys to Azure Static Web Apps Free. These existing
-Azure resource names, site URL, and deployment-secret reference remain unchanged
-by the Starweave repository rename. They identify the current web deployment,
-not the monorepo or future applications. The current static-export deployment
-architecture is preserved; an App Service migration is outside this change.
+The test website deploys its static export to Cloudflare Workers static assets
+([ADR 0001](adr/0001-leave-azure-for-free-dev-hosting.md)). It replaced Azure
+Static Web Apps, retired in [ADR 0002](adr/0002-retire-azure-hosting.md).
 
-| Azure resource       | Value                                                   |
-| -------------------- | ------------------------------------------------------- |
-| Static Web App       | `my-web-project`                                        |
-| Resource group       | `rg-my-web-project`                                     |
-| Hosting plan         | Free                                                    |
-| deploymentAuthPolicy | `DeploymentToken`                                       |
-| Site                 | https://victorious-bush-002c17210.3.azurestaticapps.net |
+| Setting       | Value                                        |
+| ------------- | -------------------------------------------- |
+| Worker        | `starweave-web`                              |
+| Configuration | `apps/web/wrangler.jsonc`                    |
+| Assets        | `./out` (relative to the configuration)      |
+| Missing pages | `404-page` (serves the export's `404.html`)  |
+| Site          | https://starweave-web.eric-crews.workers.dev |
 
 The website uses Next.js `output: "export"` and retains
 `transpilePackages: ["@repo/ui"]` for the shared Material UI components.
 Build the deployable static site from the repository root:
 
 ```sh
-npm run build:azure
+npm run build:web
 ```
 
 This runs the web build and required workspace dependencies through Turborepo,
@@ -513,50 +418,32 @@ Turborepo caches the workspace-relative `out/**` output; Git and Prettier
 ignore generated `out` directories. The existing `npm run build` command also
 produces the static export, so CI's website build validates this output mode.
 
-The deployment workflow builds on the GitHub runner using Node.js 24 and
-npm 11.19.1, runs `npm ci` and `npm run build:azure`, and verifies the exported
-entry point. Azure uploads these prebuilt files without an Oryx app build:
+The workflow builds on the GitHub runner, uploads `apps/web/out` as the
+`web-static` artifact, and `Deploy Test to Cloudflare` publishes it without
+rebuilding. That job copies only `wrangler.jsonc` and the export into an
+isolated folder under `runner.temp`, so the pinned Wrangler (installed by
+`cloudflare/wrangler-action`) never resolves the monorepo workspace.
 
-| Setting                  | Value                   |
-| ------------------------ | ----------------------- |
-| Plan                     | Free                    |
-| Build preset             | Custom                  |
-| App location             | `apps/web/out`          |
-| API location             | Empty                   |
-| Output location          | Empty                   |
-| Skip app build           | `true`                  |
-| Static export deployment | `IS_STATIC_EXPORT=true` |
+The job reads two repository secrets and fails early, naming them, if either
+is empty:
 
-The upload step retains `IS_STATIC_EXPORT: "true"`. Its app build command is
-omitted because the runner has already built the site. OIDC helper steps are
-no longer needed; production upload uses the existing deployment-token
-secret. If Azure disables deployment-token authentication, select the deployment
-token policy under the Static Web App's **Settings > Configuration > Deployment
-configuration**. If the GitHub secret is missing, add the deployment token under
-the repository's **Settings > Secrets and variables > Actions**, named
-`AZURE_STATIC_WEB_APPS_API_TOKEN_VICTORIOUS_BUSH_002C17210`. Do not put the token
-in source code or chat.
+- `CLOUDFLARE_API_TOKEN`: an API token with **Workers Scripts: Edit**.
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID.
 
-To update the deployment token:
+To rotate the token:
 
-1. In the Azure portal, open `my-web-project` in `rg-my-web-project` and choose
-   **Manage deployment token**. Copy the current token, or reset it if rotating
-   credentials. Resetting invalidates the previous token.
+1. In the Cloudflare dashboard, open **My Profile > API Tokens**, then roll the
+   token or create a new one with **Workers Scripts: Edit**.
 2. In GitHub, open **Settings > Secrets and variables > Actions** and update
-   `AZURE_STATIC_WEB_APPS_API_TOKEN_VICTORIOUS_BUSH_002C17210` with the token.
-   Keep its value out of logs, documentation, source files, and chat.
-3. Open **Actions > Validate and Deploy**, select the failed run on `main`,
-   and choose **Re-run failed jobs**. Alternatively, use **Run workflow** on
-   `main` to validate and deploy again. Token rotation does not require a commit.
+   `CLOUDFLARE_API_TOKEN`. Keep its value out of logs, documentation, source
+   files, and chat.
+3. Open **Actions > Validate and Deploy**, select the failed run on `main`, and
+   choose **Re-run failed jobs**, or use **Run workflow** on `main` with
+   `deploy_target` `test`. Token rotation does not require a commit.
 
-See Microsoft's [deployment token management guide](https://learn.microsoft.com/en-us/azure/static-web-apps/deployment-token-management)
-for the portal steps.
-
-There is currently no `staticwebapp.config.json`. If needed, place it in
-`apps/web/public/staticwebapp.config.json` so Next.js includes it at the root of
-`apps/web/out`. No Azure resources or credentials are created by these changes.
-See Microsoft's
-[static Next.js deployment guide](https://learn.microsoft.com/en-us/azure/static-web-apps/deploy-nextjs-static-export).
+To keep a file in `apps/web/out` from being published, list it in a
+[`.assetsignore`](https://developers.cloudflare.com/workers/static-assets/binding/#ignoring-assets)
+file inside the assets directory.
 
 The current app has no static-export blockers: no request-time APIs, Server
 Actions, dynamic routes, middleware, or server-dependent redirects. The shared
@@ -595,74 +482,60 @@ and select Prettier for the project's supported languages.
 
 The workflow in `.github/workflows/validate-deploy.yml` runs on pushes to
 `main`, pull requests targeting `main`, and manual runs. Its flow is
-**Validate -> Select deployments -> Deploy Test / Deploy Test to Cloudflare / Deploy Called Together**.
+**Validate -> Select deployments -> Deploy Test to Cloudflare**.
 
 Work on a feature branch, push it, and open a pull request targeting `main`.
 Wait for Validate and review to pass, then merge. The resulting push to `main`
 runs Validate again; only after success do selected deployment jobs publish
-their corresponding build artifacts. Open each site URL to confirm visibility.
+the website artifact. Open the site URL to confirm visibility.
 
 Validate uses Node.js 24 and npm 11.19.1, bootstrapped from `runner.temp`
 before repository npm commands. It caches npm downloads using the root lockfile,
 runs `npm ci`, formatting checks, lint, TypeScript checks, unit tests,
-`npm run build:azure`, `npm run package:called-together`,
+`npm run build:web`, `npm run package:called-together`,
 `npm run verify:called-together`, and the Storybook build.
 Lint and TypeScript checks include both websites through their workspace scripts.
 Each website builds independently, so the overlapping `npm run build` does not
 run again. Validation verifies the test website's exported `index.html` and
 smoke-tests Called Together's isolated standalone package on Linux.
 
-Validate verifies `apps/web/out/index.html` and uploads the entire export as
-`web-static`, including hidden files and `staticwebapp.config.json` if used.
-Deploy Test requires successful validation, downloads the artifact, and uploads it
-to Azure without installing dependencies, rebuilding, or invoking Oryx.
+Validate verifies `apps/web/out/index.html` and uploads the entire export,
+including hidden files, as `web-static`. Deploy Test to Cloudflare requires
+successful validation, downloads the artifact, and publishes it without
+rebuilding (see [Cloudflare deployment for apps/web](#cloudflare-deployment-for-appsweb)).
 Only pushes to main and manual runs on main deploy. Pull requests validate
-without accessing the deployment secret or creating previews.
-
-Deploy Test to Cloudflare publishes `web-static` to Cloudflare Workers static
-assets. Automatic selection compares against its own last successful deployment,
-so a successful Azure deployment leaves a failed Cloudflare deployment eligible
-for retry on the next push to `main`. Manual `test` runs select both web deploy jobs.
-Before merging A5, add the repository secrets `CLOUDFLARE_API_TOKEN` (with
-Workers Scripts: Edit permission) and `CLOUDFLARE_ACCOUNT_ID`. After the first
-successful deployment, verify the site at the `*.workers.dev` URL reported by
-the job.
+without accessing the deployment secrets or creating previews.
 
 Validation and deployment jobs have 20-minute timeouts; selection has 5 minutes.
 All jobs have read-only repository contents permissions.
 New runs cancel outdated runs for the same branch or pull request. Validation
-needs no deployment or Turborepo remote cache credentials; Deploy Test uses the
-existing Azure deployment-token secret. Called Together uses the OIDC variables
-and job-scoped token permission described above. Only Select deployments has
-`actions: read`, for baseline discovery; validation has no Actions history access.
-
-The superseded CI and Azure workflows and preview cleanup job are removed.
-Any preview environments created by the old workflow may need one-time cleanup
-in the Azure portal under the Static Web App's Environments page. This change
-does not delete those environments automatically.
+needs no deployment or Turborepo remote cache credentials; only the Cloudflare
+job reads the Cloudflare secrets. Only Select deployments has `actions: read`,
+for baseline discovery; validation has no Actions history access.
 
 View results under **Actions > Validate and Deploy**, or the pull request's
-**Checks** tab. Manual runs are available through **Run workflow**. The job
-names include **Validate**, **Select deployments**, **Deploy Test**, and
-**Deploy Called Together**. Review branch-protection required checks
-if they reference old workflow/job names; require Validate rather than Deploy Test,
-which is intentionally skipped on pull requests.
+**Checks** tab. Manual runs are available through **Run workflow**. The jobs
+are **Validate**, **Select deployments**, and **Deploy Test to Cloudflare**.
+Branch protection should require Validate, not the deployment job, which is
+intentionally skipped on pull requests.
 
 ### Automatic deployment selection and recovery
 
 Validation always runs the existing checks, both application builds, Storybook,
-Called Together packaging and isolated smoke tests, and both artifact uploads.
+Called Together packaging and isolated smoke tests, and the website artifact upload.
 Selection optimizes deployment only. Pull requests and manual runs off `main`
 never deploy; their selection job is skipped.
 
 On a push to `main`, `scripts/select-deployments.mjs` uses GitHub Actions history
-for this workflow to find each application's last **successful deployment job**:
-`Deploy Test` (job ID `deploy`) for workspace `web`, and `Deploy Called Together`
-for workspace `called-together`. Historical test deployments named `Deploy` are
-also recognized, so renaming the display name preserves existing baselines.
-Overall run success is not used: a successful website deployment
-counts even if the other deployment fails. Skipped, cancelled, and failed deployment
-jobs do not advance a baseline. Keep the deployment job names stable.
+for this workflow to find each application's last **successful deployment job**.
+The deployed applications are listed in `applications` in
+`scripts/deployment-decisions.mjs`; today there is one, `web-cloudflare`
+(workspace `web`, job `Deploy Test to Cloudflare`), and the workflow output is
+`deploy-web-cloudflare`. Successes of the retired Azure jobs (`Deploy Test`,
+`Deploy`, `Deploy Called Together`) are ignored. Overall run success is not used,
+and skipped, cancelled, and failed deployment jobs do not advance a baseline.
+Keep the deployment job names stable. When the hosted Called Together demo
+(TASKS A8) adds a deploy job, add its entry to `applications`.
 
 History enumeration paginates workflow runs and attempt-specific job lists, examines
 all rerun attempts, and excludes the currently running attempt. Earlier attempts of
@@ -688,15 +561,14 @@ graph exported by Validate is used without installing dependencies in selection.
 Git provides the per-application SHA ranges; explicit path classification prevents
 Turbo's default documentation hashing from triggering unnecessary deployments.
 
-| Change since each app's successful deployment                                    | Automatic result       |
-| -------------------------------------------------------------------------------- | ---------------------- |
-| `apps/web` source/config/assets                                                  | Test website           |
-| `apps/called-together` source/config/assets                                      | Called Together        |
-| Workspace dependency, including transitive dependency                            | Each consuming website |
-| Root lockfile, root configuration, workflow, selection logic, or uncertain input | Both conservatively    |
-| Called Together packaging/smoke scripts                                          | Called Together        |
-| Conventional documentation only, with no pending application changes             | Neither                |
-| `apps/storybook` only, with no website dependency on it                          | Neither                |
+| Change since the website's successful deployment                                 | Automatic result      |
+| -------------------------------------------------------------------------------- | --------------------- |
+| `apps/web` source/config/assets                                                  | Deploy                |
+| Workspace dependency of `web`, including transitive dependency                   | Deploy                |
+| Root lockfile, root configuration, workflow, selection logic, or uncertain input | Deploy (conservative) |
+| `apps/called-together` or its packaging/smoke scripts only                       | No deploy             |
+| Conventional documentation only, with no pending application changes             | No deploy             |
+| `apps/storybook` only, with no website dependency on it                          | No deploy             |
 
 Documentation exclusions cover conventional README/changelog/contribution/license/
 agent documents at root or workspace roots, their `docs/` directories, root text
@@ -717,19 +589,17 @@ repository write permissions are required.
 For recovery, open **Actions > Validate and Deploy > Run workflow**, select branch
 `main`, and choose `deploy_target`:
 
-- `auto` (default): compare against each successful deployment baseline.
-- `test`: force only the test website after full validation.
-- `called-together`: force only Called Together after full validation.
-- `both`: force both after full validation.
+- `auto` (default): compare against the last successful deployment baseline.
+- `test`: force the test website deployment after full validation.
 
 Manual forced choices override missing history and change selection, but do not
 bypass validation or the main-branch restriction. Use them after an out-of-band
-Azure change, when deliberately redeploying unchanged code, or when recovering
+Cloudflare change, when deliberately redeploying unchanged code, or when recovering
 from expired artifacts (run the whole workflow to regenerate them). **Re-run failed
 jobs** can retry a failed deployment while its original artifacts remain available;
-rerun attempts are included in future baseline discovery. Azure OIDC authentication,
-artifact handoff across GitHub jobs, historical API access, and live readiness still
-require a GitHub Actions run on `main` to verify.
+rerun attempts are included in future baseline discovery. Cloudflare authentication,
+artifact handoff across GitHub jobs, and historical API access still require a
+GitHub Actions run on `main` to verify.
 
 Run the focused selection tests locally with:
 

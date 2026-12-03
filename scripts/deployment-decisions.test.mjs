@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  applications,
   decideDeployments,
   discoverBaselines,
   decisionSummary,
@@ -28,6 +29,16 @@ const graph = [
     dependencies: ["@repo/ui"],
   },
 ];
+// Two-application fixture exercising the generic selection logic. Production
+// deploys only `applications` (see the production-map tests below).
+const fixtureApps = {
+  test: { package: "web", target: "test", jobs: ["Deploy Test", "Deploy"] },
+  "called-together": {
+    package: "called-together",
+    target: "called-together",
+    jobs: ["Deploy Called Together"],
+  },
+};
 const baseline = { test: { sha: sha(1) }, "called-together": { sha: sha(1) } };
 async function decisions(files, options = {}) {
   return decideDeployments({
@@ -36,6 +47,7 @@ async function decisions(files, options = {}) {
     baselines: baseline,
     graph,
     changedFiles: async () => files,
+    apps: fixtureApps,
     ...options,
   });
 }
@@ -246,6 +258,7 @@ function history(runs, jobs, options = {}) {
       runId: 100,
       attempt: 1,
       pageSize: 2,
+      apps: fixtureApps,
       ...options,
     }),
   };
@@ -269,25 +282,38 @@ test("mixed deployment names select the latest success, ignoring failed renamed 
   assert.equal(result.test.sha, sha(2));
 });
 
-test("Cloudflare retries outstanding web changes after Azure succeeds", async () => {
-  const baselines = await history([run(2), run(1)], {
-    "2/1": [
-      job("Deploy Test", 3),
-      job("Deploy Test to Cloudflare", 4, { conclusion: "failure" }),
-    ],
-    "1/1": [
-      job("Deploy Test to Cloudflare", 1),
-      job("Deploy Called Together", 2),
-    ],
-  }).result;
+test("production deploys only the Cloudflare website", () => {
+  assert.deepEqual(Object.keys(applications), ["web-cloudflare"]);
+  assert.equal(applications["web-cloudflare"].package, "web");
+});
+
+test("Cloudflare baseline ignores retired Azure deployment jobs", async () => {
+  const baselines = await history(
+    [run(3), run(2), run(1)],
+    {
+      "3/1": [job("Deploy Test", 5), job("Deploy Called Together", 6)],
+      "2/1": [job("Deploy Test to Cloudflare", 4, { conclusion: "failure" })],
+      "1/1": [job("Deploy Test to Cloudflare", 1)],
+    },
+    { apps: applications },
+  ).result;
+  assert.deepEqual(Object.keys(baselines), ["web-cloudflare"]);
+  assert.equal(baselines["web-cloudflare"].sha, sha(1));
   const result = await decisions([], {
+    apps: applications,
     baselines,
     changedFiles: async (base) =>
       base === sha(1) ? ["apps/web/app/page.tsx", "README.md"] : ["README.md"],
   });
-  assert.deepEqual(flags(result), [false, false]);
   assert.equal(result["web-cloudflare"].baseline, sha(1));
   assert.equal(result["web-cloudflare"].deploy, true);
+});
+
+test("production manual targets accept test and reject called-together", async () => {
+  const manual = (target) =>
+    decisions([], { apps: applications, event: "workflow_dispatch", target });
+  assert.equal((await manual("test"))["web-cloudflare"].deploy, true);
+  await assert.rejects(manual("called-together"), /Invalid deploy_target/);
 });
 
 test("a later successful legacy-name rerun takes precedence over the new name", async () => {
@@ -381,6 +407,7 @@ test("history failure discards partial results conservatively", async () => {
     repository: "ec76/starweave",
     runId: 100,
     attempt: 1,
+    apps: fixtureApps,
     request: async () => {
       if (++calls === 1) return { workflow_runs: [run(1)] };
       throw new Error("HTTP 403");
@@ -479,9 +506,8 @@ for (const scenario of [
       assert.equal(result.status, 0, result.stdout + result.stderr);
       const expected = scenario !== "unchanged";
       const decisions = readFileSync(output, "utf8");
-      assert(decisions.includes(`deploy-test=${expected}`));
+      assert.equal(decisions.match(/^deploy-/gm)?.length, 1, decisions);
       assert(decisions.includes(`deploy-web-cloudflare=${expected}`));
-      assert(decisions.includes(`deploy-called-together=${expected}`));
       assert(
         readFileSync(summary, "utf8").includes(
           expected ? "Conservative fallback" : head,

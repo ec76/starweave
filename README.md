@@ -1,7 +1,7 @@
 # Starweave
 
 A TypeScript monorepo for independent Next.js applications with shared
-React components, Storybook, automated tests, and Azure deployment workflows.
+React components, Storybook, automated tests, and Cloudflare deployment.
 
 The main application is Called Together, a ministry website under active
 development. A separate web application provides a place to develop and
@@ -27,7 +27,8 @@ explore shared interface patterns.
 - Test shared components with Vitest and React Testing Library.
 - Validate formatting, lint, types, tests, builds, and packaged application
   smoke checks through GitHub Actions.
-- Deploy the static web application and Called Together independently.
+- Deploy the static web application to Cloudflare. Called Together runs locally
+  until its hosted demo site is built.
 
 ## Development workflow
 

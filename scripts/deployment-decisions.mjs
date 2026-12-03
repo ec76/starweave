@@ -1,14 +1,11 @@
+// Each deployed application: its workspace, its manual deploy_target, and the
+// deployment job names whose success establishes its baseline. Keep job names
+// stable. Called Together has no hosted deployment until TASKS A8 (ADR 0002).
 export const applications = {
-  test: { package: "web", target: "test", jobs: ["Deploy Test", "Deploy"] },
   "web-cloudflare": {
     package: "web",
     target: "test",
     jobs: ["Deploy Test to Cloudflare"],
-  },
-  "called-together": {
-    package: "called-together",
-    target: "called-together",
-    jobs: ["Deploy Called Together"],
   },
 };
 
@@ -30,7 +27,13 @@ function documentation(file, owner, buildInputs) {
   );
 }
 
-export function affectedApplication(app, files, graph, buildInputs = []) {
+export function affectedApplication(
+  app,
+  files,
+  graph,
+  buildInputs = [],
+  apps = applications,
+) {
   const packages = new Map(graph.map((item) => [item.name, item]));
   const dependencies = new Set();
   function visit(name) {
@@ -40,7 +43,7 @@ export function affectedApplication(app, files, graph, buildInputs = []) {
     dependencies.add(name);
     for (const dependency of item.dependencies) visit(dependency);
   }
-  visit(applications[app].package);
+  visit(apps[app].package);
   const owners = graph
     .filter((item) => item.path)
     .sort((a, b) => b.path.length - a.path.length);
@@ -60,7 +63,7 @@ export function affectedApplication(app, files, graph, buildInputs = []) {
         file,
       )
     ) {
-      if (app === "called-together")
+      if (apps[app].package === "called-together")
         return {
           deploy: true,
           reason: `Changed application deployment script: ${file}`,
@@ -89,9 +92,14 @@ export async function decideDeployments({
   graph,
   changedFiles,
   buildInputs = [],
+  apps = applications,
 }) {
+  const targets = new Set([
+    ...Object.values(apps).map((item) => item.target),
+    "both",
+  ]);
   const decisions = {};
-  for (const app of Object.keys(applications)) {
+  for (const app of Object.keys(apps)) {
     const baseline = baselines[app];
     let decision;
     if (
@@ -103,10 +111,9 @@ export async function decideDeployments({
         reason: "Only pushes and manual runs on main may deploy",
       };
     } else if (event === "workflow_dispatch" && target !== "auto") {
-      if (!["test", "called-together", "both"].includes(target))
-        throw new Error("Invalid deploy_target");
+      if (!targets.has(target)) throw new Error("Invalid deploy_target");
       decision = {
-        deploy: target === applications[app].target || target === "both",
+        deploy: target === apps[app].target || target === "both",
         reason: `Manual selection: ${target}`,
       };
     } else if (!baseline?.sha) {
@@ -117,7 +124,7 @@ export async function decideDeployments({
     } else {
       try {
         const files = await changedFiles(baseline.sha);
-        decision = affectedApplication(app, files, graph, buildInputs);
+        decision = affectedApplication(app, files, graph, buildInputs, apps);
       } catch (error) {
         decision = {
           deploy: true,
@@ -139,6 +146,7 @@ export async function discoverBaselines({
   runId,
   attempt,
   pageSize = 100,
+  apps = applications,
 }) {
   const baselines = {};
   const prefix = `/repos/${repository}/actions`;
@@ -168,8 +176,8 @@ export async function discoverBaselines({
             for (const job of result.jobs) {
               if (job.status !== "completed" || job.conclusion !== "success")
                 continue;
-              const app = Object.keys(applications).find((key) =>
-                applications[key].jobs.includes(job.name),
+              const app = Object.keys(apps).find((key) =>
+                apps[key].jobs.includes(job.name),
               );
               if (!app) continue;
               // Some rerun responses include jobs carried forward from earlier
@@ -208,7 +216,7 @@ export async function discoverBaselines({
       }
       if (response.workflow_runs.length < pageSize) break;
     }
-    for (const app of Object.keys(applications))
+    for (const app of Object.keys(apps))
       baselines[app] ??= {
         reason: "no successful deployment job in available history",
       };
@@ -216,7 +224,7 @@ export async function discoverBaselines({
   } catch (error) {
     // A partially scanned history cannot establish the most recent deployment.
     return Object.fromEntries(
-      Object.keys(applications).map((app) => [
+      Object.keys(apps).map((app) => [
         app,
         {
           reason: `deployment history unavailable or incomplete: ${error.message}`,
