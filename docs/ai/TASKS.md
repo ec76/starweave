@@ -45,8 +45,8 @@ in `AGENTS.md` before opening a PR.
       recorded in an ADR, to retire hosted Called Together. A5 alone is not enough.
       Removing only the Static Web Apps job after A5 is allowed as a separate PR.
 - [ ] **A10 `[owner]` Azure cleanup checklist** (`docs/ai/azure-cleanup-checklist.md`).
-      Gate: A9 merged and its `main` run green with only the Cloudflare deploy
-      (decision in ADR 0002). Azure deletes the disabled subscription on 2027-01-01.
+      Gate met 2026-12-03: A9 merged (#42) and its `main` run was green with only the
+      Cloudflare deploy (ADR 0002). Azure deletes the disabled subscription on 2027-01-01.
 
 ## Housekeeping
 
@@ -66,3 +66,11 @@ in `AGENTS.md` before opening a PR.
 - [ ] **H5 `[owner]` Delete merged branches.** Remote `claude/ai-setup` and the ~30
       local `chore/*`, `feat/*` and `codex/*` branches already merged into `main`
       (Claude can list them: `git branch --merged main`).
+- [ ] **H6 `[codex]` Stop `.claude/` changes from redeploying the website.** The
+      #42 `main` run redeployed because `.claude/commands/codex-brief.md` counted as
+      an "unclassified build/deployment input". Treat `.claude/` (and root
+      `CLAUDE.md`) as documentation in `documentation()` in
+      `scripts/deployment-decisions.mjs`, add a case to
+      `scripts/deployment-decisions.test.mjs`, and update the selection table in
+      `docs/development-guide.md`. Verify:
+      `node --test scripts/deployment-decisions.test.mjs`.
