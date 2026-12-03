@@ -34,12 +34,13 @@ The Starweave resource groups, all in that subscription in `centralus`:
    In Entra ID, delete both app registrations:
    - ~~`github-starweave-called-together-dev`, the GitHub deployment app, with
      its federated credential.~~ Done 2026-12-03.
-   - `called-together-dev-admin`, the old admin sign-in app, with its client
-     secret `called-together-dev-local`. Nothing uses it: admin login is now
-     Better Auth password accounts with email codes (development guide, "MSAL
-     reassessment for admin authentication"), no tracked file references the app,
-     and the Cloudflare deploy serves only the `apps/web` static export. Remove
-     any copy of its client ID or secret from local `.env*` files.
+   - ~~`called-together-dev-admin`, the old admin sign-in app, with its client
+     secret `called-together-dev-local`.~~ Done 2026-12-03. Nothing used it:
+     admin login is now Better Auth password accounts with email codes
+     (development guide, "MSAL reassessment for admin authentication"), no
+     tracked file referenced the app, and the Cloudflare deploy serves only the
+     `apps/web` static export. Remove any copy of its client ID or secret from
+     local `.env*` files.
 4. Nothing to run. The subscription is disabled, so `az group delete` fails with
    `ReadOnlyDisabledSubscription`; Azure deletes all three groups on 2027-01-01.
 5. In Cost Management, confirm the current period shows $0; check again next month.
