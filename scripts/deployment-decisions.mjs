@@ -94,10 +94,9 @@ export async function decideDeployments({
   buildInputs = [],
   apps = applications,
 }) {
-  const targets = new Set([
-    ...Object.values(apps).map((item) => item.target),
-    "both",
-  ]);
+  // "both" selects every application; offer it only when there is a choice.
+  const targets = new Set(Object.values(apps).map((item) => item.target));
+  if (Object.keys(apps).length > 1) targets.add("both");
   const decisions = {};
   for (const app of Object.keys(apps)) {
     const baseline = baselines[app];

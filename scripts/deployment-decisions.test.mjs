@@ -309,11 +309,12 @@ test("Cloudflare baseline ignores retired Azure deployment jobs", async () => {
   assert.equal(result["web-cloudflare"].deploy, true);
 });
 
-test("production manual targets accept test and reject called-together", async () => {
+test("production manual targets accept only test", async () => {
   const manual = (target) =>
     decisions([], { apps: applications, event: "workflow_dispatch", target });
   assert.equal((await manual("test"))["web-cloudflare"].deploy, true);
   await assert.rejects(manual("called-together"), /Invalid deploy_target/);
+  await assert.rejects(manual("both"), /Invalid deploy_target/);
 });
 
 test("a later successful legacy-name rerun takes precedence over the new name", async () => {

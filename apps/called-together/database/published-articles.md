@@ -162,7 +162,7 @@ npm.cmd run lint
 npm.cmd run check-types
 npm.cmd test
 node --test scripts/deployment-decisions.test.mjs
-npm.cmd run build:azure
+npm.cmd run build:web
 npm.cmd run build-storybook
 npm.cmd run package:called-together
 npm.cmd run verify:called-together
@@ -176,54 +176,13 @@ fail safely with configuration errors before network access. Unit tests mock the
 SQL boundary and cover successful lists/details, public DTOs, paging, validation,
 404, content-envelope failures and database unavailability without Azure.
 
-## Deployment through the existing protected workflow
+## Deployment and live verification
 
-After review, commit/push a feature branch and open a PR through the normal
-repository process. This implementation task does not do those actions. Once the
-owner approves merging to protected `main`, the existing **Validate and Deploy**
-workflow builds, packages and smoke-tests, then deploys Called Together according
-to deployment selection. For an explicitly requested manual deployment, use
-GitHub Actions -> Validate and Deploy -> Run workflow -> branch `main` ->
-`deploy_target = called-together`. Do not deploy directly from an unreviewed local
-working tree or change Azure roles/startup/deployment configuration.
-
-Confirm that Validate and Deploy Called Together succeeded for the intended
-commit, and that the running app is configured with the existing SQL_SERVER and
-SQL_DATABASE server-side settings. The standalone artifact includes the compiled
-SQL operator and its view-query projection. No migration, grant or database seed
-runs during deployment, build or app startup.
-
-## Live managed-identity verification (run inside the application container)
-
-Use **Azure Portal -> called-together-dev-ec76 -> SSH** into the running App
-Service Linux application container. Cloud Shell, your laptop and SCM/Kudu are
-not substitutes for the application's system-assigned identity context.
-
-```sh
-cd /home/site/wwwroot/apps/called-together
-node --conditions=react-server build/sql/operators/verify-sql.js --public-articles
-printf 'Exit status: %s\n' "$?"
-```
-
-Expected: the success message above and exit status 0, even with an empty view.
-Any nonzero result leaves access unverified: review server settings, identity,
-network/firewall and the existing view grant with an authorized operator. Do not
-print tokens or add broad runtime grants as a troubleshooting shortcut.
-
-Finally, from your local terminal, test the deployed public HTTP endpoints:
-
-```powershell
-$LiveBase = 'https://called-together-dev-ec76-gyfufcfwg9etchgs.centralus-01.azurewebsites.net'
-curl.exe -i "$LiveBase/api/articles?page=1&pageSize=20"
-curl.exe -i "$LiveBase/api/articles/not-a-published-article"
-curl.exe -i "$LiveBase/api/articles?page=0"
-curl.exe -i "$LiveBase/api/health"
-```
-
-With an empty view expect 200/empty list, 404, 400 and health 200. Check no-store
-headers on both success/error article responses. Record the deployment commit,
-operator exit code and HTTP statuses without content/tokens before marking live
-view/API access verified. No write, authentication or CORS workaround is needed.
+Called Together has no hosted environment: its Azure App Service and SQL
+database were retired ([ADR 0002](../../../docs/adr/0002-retire-azure-hosting.md)),
+so the earlier App Service deployment and managed-identity live checks no longer
+apply. Live verification of these endpoints waits for the hosted demo site
+(TASKS A7/A8). Until then, use the local developer verification above.
 
 ## Public server-rendered article pages
 

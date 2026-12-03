@@ -18,9 +18,8 @@ Updated: 2026-12-03 by Claude Code (A5 verified, A9 Azure deployment removed)
 
 ## In progress
 
-| Task | Owner  | Branch                       | Notes                                                            |
-| ---- | ------ | ---------------------------- | ---------------------------------------------------------------- |
-| A9   | Claude | `claude/remove-azure-deploy` | PR removes the Azure jobs; after merge, confirm `main` is green. |
+None. A9 is ticked in PR #42; after it merges, confirm the `main` run is green
+(Validate, Select deployments, Deploy Test to Cloudflare only).
 
 ## Next
 

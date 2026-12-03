@@ -441,9 +441,11 @@ To rotate the token:
    choose **Re-run failed jobs**, or use **Run workflow** on `main` with
    `deploy_target` `test`. Token rotation does not require a commit.
 
-To keep a file in `apps/web/out` from being published, list it in a
-[`.assetsignore`](https://developers.cloudflare.com/workers/static-assets/binding/#ignoring-assets)
-file inside the assets directory.
+To keep a file in the export from being published, list it in
+`apps/web/public/.assetsignore`
+([format](https://developers.cloudflare.com/workers/static-assets/binding/#ignoring-assets)).
+Next.js copies `public/` into `apps/web/out`, the assets directory Wrangler reads;
+do not edit `out/` directly, because every build regenerates it.
 
 The current app has no static-export blockers: no request-time APIs, Server
 Actions, dynamic routes, middleware, or server-dependent redirects. The shared
