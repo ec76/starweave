@@ -41,7 +41,15 @@ function authentication(
   if (mode === "sql-password") {
     const userName = env.SQL_USER?.trim();
     const password = env.SQL_PASSWORD;
-    if (!userName || userName.length > 128 || !password)
+    // Next expands `$NAME` in .env files, Node's --env-file does not, and Docker
+    // Compose interpolates `$`; quotes, `#`, `\` and spaces also differ. Allow only
+    // characters every loader reads identically so the app and operators agree.
+    if (
+      !userName ||
+      userName.length > 128 ||
+      !password ||
+      !/^[A-Za-z0-9!@%*_.-]{12,128}$/.test(password)
+    )
       throw new SqlConfigurationError();
     return { type: "default", options: { userName, password } };
   }

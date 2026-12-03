@@ -15,7 +15,12 @@ vi.mock("./migrations.js", async (original) => ({
   ...(await original<typeof import("./migrations.js")>()),
   loadMigrations: mocks.load,
 }));
-import { migrate, migrationConfig, migrationMode } from "./migrate.js";
+import {
+  credentialSource,
+  migrate,
+  migrationConfig,
+  migrationMode,
+} from "./migrate.js";
 import { historyQuery, migration } from "./migrations.js";
 const file = migration("0001_test.sql", "SELECT 1;");
 function fixture(database = "example-db") {
@@ -76,6 +81,22 @@ describe("private migration operator", () => {
     );
     expect(mocks.cli).not.toHaveBeenCalled();
     expect(mocks.managed).not.toHaveBeenCalled();
+  });
+  it("refuses managed identity and names the selected credential source", () => {
+    const target = { SQL_SERVER: "localhost", SQL_DATABASE: "called_together" };
+    expect(() =>
+      migrationConfig({ ...target, SQL_AUTH: "managed-identity" }),
+    ).toThrow(/never managed identity/);
+    expect(mocks.managed).not.toHaveBeenCalled();
+    const local = {
+      ...target,
+      SQL_AUTH: "sql-password",
+      SQL_USER: "sa",
+      SQL_PASSWORD: "Local-only-1234",
+    };
+    expect(migrationConfig(local).authentication?.type).toBe("default");
+    expect(credentialSource("sql-password")).toBe("SQL login");
+    expect(credentialSource("azure-cli")).toBe("Azure CLI developer");
   });
   it.each([{ args: [] }, { args: ["--status"] }, { args: ["--dry-run"] }])(
     "runs only a history read without the apply option ($args)",
