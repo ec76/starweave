@@ -5,7 +5,7 @@ import { emailOTP } from "better-auth/plugins";
 import { Kysely, MssqlDialect } from "kysely";
 import * as Tedious from "tedious";
 import * as Tarn from "tarn";
-import { connectionConfig } from "../database.ts";
+import { connectionConfig, guardCertificateTrust } from "../database.ts";
 import { adminConfig } from "./config.ts";
 import { configuredDelivery, type EmailDelivery } from "./delivery.ts";
 
@@ -165,6 +165,8 @@ export function createAuthDatabase(onQueryError?: (error: unknown) => void) {
               appName: "Called Together authentication",
             },
           });
+          if (connection.config.options.trustServerCertificate)
+            guardCertificateTrust(connection);
           connection.once("connect", (error) =>
             authDiagnostic(
               "database_connection",

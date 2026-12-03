@@ -1,6 +1,8 @@
 import "server-only";
 import { AzureCliCredential, ManagedIdentityCredential } from "@azure/identity";
+import type { EventEmitter } from "node:events";
 import sql from "mssql";
+import type { Connection as TediousConnection } from "tedious";
 
 export class SqlConfigurationError extends Error {
   constructor() {
@@ -81,6 +83,23 @@ function trustServerCertificate(
   return true;
 }
 
+/**
+ * Tedious follows a server's routing response to another host and reuses
+ * `trustServerCertificate` for the new TLS handshake (tedious 20.3.8 reads the
+ * option when that handshake starts, after emitting "rerouting"). Keep the
+ * loopback-only policy for redirects: a non-loopback destination gets full
+ * certificate validation, so a self-signed certificate there fails the connection.
+ */
+export function guardCertificateTrust(connection: TediousConnection): void {
+  // Tedious emits "rerouting" but its typings declare no matching listener overload.
+  const events: EventEmitter = connection;
+  events.on("rerouting", () => {
+    const destination = connection.routingData?.server?.toLowerCase();
+    if (!destination || !loopbackHosts.has(destination))
+      connection.config.options.trustServerCertificate = false;
+  });
+}
+
 export function connectionConfig(env: Env = process.env): sql.config {
   const server = env.SQL_SERVER?.trim();
   const database = env.SQL_DATABASE?.trim();
@@ -94,14 +113,17 @@ export function connectionConfig(env: Env = process.env): sql.config {
     throw new SqlConfigurationError();
   }
   const mode = sqlAuthMode(env);
+  const trust = trustServerCertificate(mode, server, env);
   return {
     server,
     database,
     port: sqlPort(env),
     authentication: authentication(mode, env),
+    // mssql calls this for each new pool connection before it can be redirected.
+    ...(trust ? { beforeConnect: guardCertificateTrust } : {}),
     options: {
       encrypt: true,
-      trustServerCertificate: trustServerCertificate(mode, server, env),
+      trustServerCertificate: trust,
       cancelTimeout: 5000,
       appName: "Called Together",
     },

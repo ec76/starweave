@@ -43,7 +43,9 @@ Start the component catalog separately with `npm run storybook`.
 
 Called Together's database features can run against SQL Server 2025 Developer
 edition in Docker instead of Azure SQL
-([ADR 0001](adr/0001-leave-azure-for-free-dev-hosting.md)). Requires Docker Desktop.
+([ADR 0001](adr/0001-leave-azure-for-free-dev-hosting.md)). Requires Docker Desktop
+with Docker Engine 28.0.0 or later (`docker version`): earlier engines could let
+other machines on the same network segment reach ports published on `127.0.0.1`.
 
 1. Create an ignored root `.env` containing `CALLED_TOGETHER_SQL_PASSWORD=<strong password>`.
 2. Start the container from the repository root: `docker compose up -d --wait`.
@@ -55,8 +57,10 @@ edition in Docker instead of Azure SQL
 5. Apply migrations with `npm run db:migrate:called-together -- --apply`.
 
 `SQL_TRUST_SERVER_CERTIFICATE=1` is accepted only for `sql-password` on
-`localhost` or `127.0.0.1`; App Service always uses its managed identity. The
-`sa` login is for disposable local data only.
+`localhost` or `127.0.0.1`; App Service always uses its managed identity. If the
+server redirects a trusting connection to any other host, that connection
+validates the certificate normally (`guardCertificateTrust` in
+`server/database.ts`). The `sa` login is for disposable local data only.
 
 ## Commands
 

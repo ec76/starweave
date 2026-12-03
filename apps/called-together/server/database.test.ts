@@ -12,10 +12,12 @@ vi.mock("@azure/identity", () => ({
   AzureCliCredential: mocks.cli,
 }));
 
+import { Connection } from "tedious";
 import {
   connectionConfig,
   createDatabase,
   database,
+  guardCertificateTrust,
   sqlFailureMessage,
 } from "./database.js";
 import { verifySql, sqlVerificationMode } from "../operators/verify-sql.js";
@@ -163,6 +165,53 @@ describe("SQL authentication selection", () => {
     expect(mocks.managed).toHaveBeenCalledWith();
     connectionConfig({ ...local, SQL_AUTH: "azure-cli" });
     expect(mocks.cli).toHaveBeenCalledWith({ processTimeoutInMs: 10000 });
+  });
+});
+
+describe("certificate trust after a server redirect", () => {
+  // A real, unconnected Tedious connection pins the internals the guard relies on.
+  function trustingConnection() {
+    return new Connection({
+      server: "localhost",
+      authentication: {
+        type: "default",
+        options: { userName: "sa", password: "local-only-password" },
+      },
+      options: { encrypt: true, trustServerCertificate: true },
+    });
+  }
+  function reroute(connection: Connection, server: string) {
+    connection.routingData = { server, port: 1433, instance: "" };
+    connection.emit("rerouting");
+  }
+  it.each(["example.database.windows.net", "10.0.0.5", "LOCALHOST.evil.test"])(
+    "validates the certificate of a non-loopback destination (%s)",
+    (server) => {
+      const connection = trustingConnection();
+      guardCertificateTrust(connection);
+      reroute(connection, server);
+      expect(connection.config.options.trustServerCertificate).toBe(false);
+    },
+  );
+  it("keeps trust for a loopback destination", () => {
+    const connection = trustingConnection();
+    guardCertificateTrust(connection);
+    reroute(connection, "127.0.0.1");
+    expect(connection.config.options.trustServerCertificate).toBe(true);
+  });
+  it("installs the guard on pool connections only when trust is enabled", () => {
+    const local = {
+      SQL_SERVER: "localhost",
+      SQL_DATABASE: "called_together",
+      SQL_AUTH: "sql-password",
+      SQL_USER: "sa",
+      SQL_PASSWORD: "local-only-password",
+    };
+    expect(connectionConfig(local).beforeConnect).toBeUndefined();
+    expect(
+      connectionConfig({ ...local, SQL_TRUST_SERVER_CERTIFICATE: "1" })
+        .beforeConnect,
+    ).toBe(guardCertificateTrust);
   });
 });
 
