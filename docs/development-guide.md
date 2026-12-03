@@ -39,6 +39,25 @@ and Called Together at [http://localhost:3001](http://localhost:3001).
 Start just one with `npm run dev:test` or `npm run dev:called-together`.
 Start the component catalog separately with `npm run storybook`.
 
+### Local SQL Server without Azure
+
+Called Together's database features can run against SQL Server 2025 Developer
+edition in Docker instead of Azure SQL
+([ADR 0001](adr/0001-leave-azure-for-free-dev-hosting.md)). Requires Docker Desktop.
+
+1. Create an ignored root `.env` containing `CALLED_TOGETHER_SQL_PASSWORD=<strong password>`.
+2. Start the container from the repository root: `docker compose up -d --wait`.
+3. Create the database once:
+   `docker compose exec called-together-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$CALLED_TOGETHER_SQL_PASSWORD" -Q "CREATE DATABASE called_together"`
+   (load the password into your shell first; never paste it into prompts or logs).
+4. In `apps/called-together/.env.local`, set the local SQL login values shown in
+   `.env.example` (`SQL_AUTH=sql-password`, `SQL_TRUST_SERVER_CERTIFICATE=1`).
+5. Apply migrations with `npm run db:migrate:called-together -- --apply`.
+
+`SQL_TRUST_SERVER_CERTIFICATE=1` is accepted only for `sql-password` on
+`localhost` or `127.0.0.1`; App Service always uses its managed identity. The
+`sa` login is for disposable local data only.
+
 ## Commands
 
 Run these from the repository root:

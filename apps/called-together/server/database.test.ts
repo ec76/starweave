@@ -40,6 +40,10 @@ beforeEach(() => {
   vi.stubEnv("SQL_DATABASE", "example-db");
   vi.stubEnv("WEBSITE_INSTANCE_ID", "");
   vi.stubEnv("WEBSITE_SITE_NAME", "");
+  // Keep a developer's local SQL settings out of the default-environment tests.
+  vi.stubEnv("SQL_AUTH", "");
+  vi.stubEnv("SQL_PORT", "");
+  vi.stubEnv("SQL_TRUST_SERVER_CERTIFICATE", "");
   mocks.managed.mockImplementation(function () {
     return { getToken: vi.fn() };
   });
@@ -59,7 +63,7 @@ describe("SQL configuration", () => {
     expect(mocks.Pool).not.toHaveBeenCalled();
     vi.stubEnv("SQL_SERVER", "https://sensitive-host;token=secret");
     expect(() => connectionConfig()).toThrow(
-      "SQL_SERVER and SQL_DATABASE must contain valid SQL settings.",
+      "SQL connection settings are missing or invalid.",
     );
     await expect(connection.getPool()).rejects.toThrow();
     expect(mocks.Pool).not.toHaveBeenCalled();
@@ -101,6 +105,64 @@ describe("SQL configuration", () => {
       requestTimeout: 10000,
       pool: { min: 0, max: 3, acquireTimeoutMillis: 20000 },
     });
+  });
+});
+
+describe("SQL authentication selection", () => {
+  const local = {
+    SQL_SERVER: "localhost",
+    SQL_DATABASE: "called_together",
+    SQL_AUTH: "sql-password",
+    SQL_USER: "sa",
+    SQL_PASSWORD: "local-only-password",
+  };
+  it("uses a SQL login without creating Azure credentials", () => {
+    const config = connectionConfig(local);
+    expect(mocks.cli).not.toHaveBeenCalled();
+    expect(mocks.managed).not.toHaveBeenCalled();
+    expect(config.authentication).toEqual({
+      type: "default",
+      options: { userName: "sa", password: "local-only-password" },
+    });
+    expect(config.port).toBe(1433);
+    expect(config.options?.trustServerCertificate).toBe(false);
+  });
+  it("trusts a self-signed certificate only for an opted-in loopback SQL login", () => {
+    const config = connectionConfig({
+      ...local,
+      SQL_PORT: "14333",
+      SQL_TRUST_SERVER_CERTIFICATE: "1",
+    });
+    expect(config.port).toBe(14333);
+    expect(config.options).toMatchObject({
+      encrypt: true,
+      trustServerCertificate: true,
+    });
+  });
+  it.each([
+    {
+      ...local,
+      SQL_SERVER: "example.database.windows.net",
+      SQL_TRUST_SERVER_CERTIFICATE: "1",
+    },
+    { ...local, SQL_AUTH: "azure-cli", SQL_TRUST_SERVER_CERTIFICATE: "1" },
+    { ...local, SQL_TRUST_SERVER_CERTIFICATE: "true" },
+    { ...local, SQL_PASSWORD: "" },
+    { ...local, SQL_USER: undefined },
+    { ...local, SQL_PORT: "70000" },
+    { ...local, SQL_AUTH: "client-secret" },
+    { ...local, WEBSITE_INSTANCE_ID: "instance" },
+    { ...local, SQL_AUTH: "azure-cli", WEBSITE_SITE_NAME: "site" },
+  ])("rejects unsafe or incomplete authentication settings", (env) => {
+    expect(() => connectionConfig(env)).toThrow(
+      "SQL connection settings are missing or invalid.",
+    );
+  });
+  it("honors an explicit Azure mode", () => {
+    connectionConfig({ ...local, SQL_AUTH: "managed-identity" });
+    expect(mocks.managed).toHaveBeenCalledWith();
+    connectionConfig({ ...local, SQL_AUTH: "azure-cli" });
+    expect(mocks.cli).toHaveBeenCalledWith({ processTimeoutInMs: 10000 });
   });
 });
 

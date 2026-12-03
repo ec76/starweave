@@ -1,0 +1,28 @@
+# Local SQL Server for Called Together development (ADR 0001).
+# Start: docker compose up -d   Stop: docker compose down   Reset data: docker compose down -v
+# Put CALLED_TOGETHER_SQL_PASSWORD in the ignored root .env file (8+ chars with
+# upper, lower, digit and symbol). Developer edition is free for development only.
+name: starweave
+
+services:
+  called-together-sql:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${CALLED_TOGETHER_SQL_PASSWORD:?Set CALLED_TOGETHER_SQL_PASSWORD in the root .env file}
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - called-together-sql:/var/opt/mssql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" -b -o /dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  called-together-sql:

@@ -157,7 +157,9 @@ export function createAuthDatabase(onQueryError?: (error: unknown) => void) {
               database: settings.database,
               port: settings.port,
               encrypt: true,
-              trustServerCertificate: false,
+              // false unless a loopback SQL login explicitly opts in.
+              trustServerCertificate:
+                settings.options?.trustServerCertificate === true,
               connectTimeout: 15000,
               requestTimeout: 10000,
               appName: "Called Together authentication",

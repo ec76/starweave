@@ -4,14 +4,84 @@ import sql from "mssql";
 
 export class SqlConfigurationError extends Error {
   constructor() {
-    super("SQL_SERVER and SQL_DATABASE must contain valid SQL settings.");
+    super("SQL connection settings are missing or invalid.");
     this.name = "SqlConfigurationError";
   }
 }
 
-export function connectionConfig(
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): sql.config {
+type Env = Readonly<Record<string, string | undefined>>;
+export type SqlAuthMode = "managed-identity" | "azure-cli" | "sql-password";
+const sqlAuthModes: readonly SqlAuthMode[] = [
+  "managed-identity",
+  "azure-cli",
+  "sql-password",
+];
+const loopbackHosts = new Set(["localhost", "127.0.0.1"]);
+
+/** Unset keeps the original Azure behavior: managed identity in App Service, CLI locally. */
+export function sqlAuthMode(env: Env = process.env): SqlAuthMode {
+  const inAppService = Boolean(
+    env.WEBSITE_INSTANCE_ID || env.WEBSITE_SITE_NAME,
+  );
+  const selected = env.SQL_AUTH?.trim();
+  if (!selected) return inAppService ? "managed-identity" : "azure-cli";
+  const mode = sqlAuthModes.find((candidate) => candidate === selected);
+  // App Service keeps its passwordless system-assigned identity.
+  if (!mode || (inAppService && mode !== "managed-identity"))
+    throw new SqlConfigurationError();
+  return mode;
+}
+
+function authentication(
+  mode: SqlAuthMode,
+  env: Env,
+): NonNullable<sql.config["authentication"]> {
+  if (mode === "sql-password") {
+    const userName = env.SQL_USER?.trim();
+    const password = env.SQL_PASSWORD;
+    if (!userName || userName.length > 128 || !password)
+      throw new SqlConfigurationError();
+    return { type: "default", options: { userName, password } };
+  }
+  // A direct credential avoids environment/client-secret fallback in Azure and
+  // avoids accidentally trying managed identity on a developer's machine.
+  const credential =
+    mode === "managed-identity"
+      ? new ManagedIdentityCredential()
+      : new AzureCliCredential({ processTimeoutInMs: 10000 });
+  return { type: "token-credential", options: { credential } };
+}
+
+function sqlPort(env: Env): number {
+  const raw = env.SQL_PORT?.trim();
+  if (!raw) return 1433;
+  const port = Number(raw);
+  if (!/^\d{1,5}$/.test(raw) || port < 1 || port > 65535)
+    throw new SqlConfigurationError();
+  return port;
+}
+
+/**
+ * Trusting a self-signed certificate is limited to a local SQL login, because the
+ * local SQL Server container cannot present a publicly trusted certificate.
+ */
+function trustServerCertificate(
+  mode: SqlAuthMode,
+  server: string,
+  env: Env,
+): boolean {
+  const raw = env.SQL_TRUST_SERVER_CERTIFICATE?.trim();
+  if (!raw || raw === "0") return false;
+  if (
+    raw !== "1" ||
+    mode !== "sql-password" ||
+    !loopbackHosts.has(server.toLowerCase())
+  )
+    throw new SqlConfigurationError();
+  return true;
+}
+
+export function connectionConfig(env: Env = process.env): sql.config {
   const server = env.SQL_SERVER?.trim();
   const database = env.SQL_DATABASE?.trim();
   if (
@@ -23,20 +93,15 @@ export function connectionConfig(
   ) {
     throw new SqlConfigurationError();
   }
-  // A direct credential avoids environment/client-secret fallback in Azure and
-  // avoids accidentally trying managed identity on a developer's machine.
-  const credential =
-    env.WEBSITE_INSTANCE_ID || env.WEBSITE_SITE_NAME
-      ? new ManagedIdentityCredential()
-      : new AzureCliCredential({ processTimeoutInMs: 10000 });
+  const mode = sqlAuthMode(env);
   return {
     server,
     database,
-    port: 1433,
-    authentication: { type: "token-credential", options: { credential } },
+    port: sqlPort(env),
+    authentication: authentication(mode, env),
     options: {
       encrypt: true,
-      trustServerCertificate: false,
+      trustServerCertificate: trustServerCertificate(mode, server, env),
       cancelTimeout: 5000,
       appName: "Called Together",
     },
@@ -96,7 +161,7 @@ export const database = (state.calledTogetherDatabase ??= createDatabase());
 
 export function sqlFailureMessage(error: unknown): string {
   if (error instanceof SqlConfigurationError)
-    return "SQL verification failed: set valid SQL_SERVER and SQL_DATABASE settings.";
+    return "SQL verification failed: set valid SQL connection settings (see .env.example).";
   const code =
     error && typeof error === "object" && "code" in error
       ? error.code
