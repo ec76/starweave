@@ -4,38 +4,33 @@ Updated: 2026-12-03 by Codex (A5 Cloudflare deployment)
 
 ## Current state
 
-- Repository now lives at `C:\dev\starweave` (moved out of OneDrive). The OneDrive
-  copy is untouched until the owner retires it (TASKS H3).
+- Repository lives at `C:\dev\starweave`. The OneDrive copy is untouched until the
+  owner retires it (TASKS H3).
 - Shared AI context: `AGENTS.md` (source of truth), `CLAUDE.md`, `docs/ai/`,
   `docs/adr/0001-leave-azure-for-free-dev-hosting.md`, `.claude/` settings,
   commands and formatter hook.
 - Azure still deploys `apps/web` and Called Together from `main`.
-- A5 adds a parallel Cloudflare Workers static assets deployment for `apps/web`
-  on `codex/web-cloudflare`. Live verification follows merge.
+- Merged today: #36 A1 (local SQL login, `compose.yaml`), #37 H1, #38 A4
+  (`server/hosting.ts` hosted-environment guard), #39 A3
+  (`npm run db:setup:called-together`, SQL Server and Mailpit in Docker).
+- A3 was verified end to end by the owner on 2026-12-03: a fresh local setup reached the admin
+  login (setup code from Mailpit, then password sign-in at `https://localhost:3001/admin`).
+  Local steps: development guide, "Local SQL Server without Azure".
 
 ## In progress
 
-| Task | Owner | Branch                       | Notes                                                                                                       |
-| ---- | ----- | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| A3   | Codex | `codex/local-database-setup` | Setup starts SQL Server and Mailpit, applies migrations, and optionally bootstraps the first administrator. |
-
-A1 merged in #36 and adds `SQL_AUTH=sql-password` (local SQL login), loopback-only certificate
-trust, root `compose.yaml` (SQL Server 2025 Developer) and a development-guide
-section "Local SQL Server without Azure". A4 merged in #38 and supplies the shared
-hosted-environment guard reused by A3.
-
-A3 passed the disposable Docker check on Windows. Initial setup delivered one
-Mailpit notification, setup without bootstrap succeeded on the same database,
-and migration status reported zero pending migrations.
+| Task | Owner | Branch                 | Notes                                                             |
+| ---- | ----- | ---------------------- | ----------------------------------------------------------------- |
+| A5   | Codex | `codex/web-cloudflare` | PR #41 adds the parallel deployment and awaits live verification. |
 
 ## Next
 
-1. Claude: review the A3 SQL and operator flow.
-2. Owner: run the end-to-end local HTTPS admin login check using the development guide.
-3. Owner: add the two Cloudflare repository secrets before merging A5, then
-   verify the `*.workers.dev` URL after the first successful deployment.
-
-Ready-to-paste Codex briefs live in [`docs/ai/briefs/`](briefs/).
+1. Owner: add the Cloudflare secrets below before merging PR #41, then verify
+   the `*.workers.dev` URL after the first successful deployment. Ready-to-paste
+   briefs live in [`docs/ai/briefs/`](briefs/).
+2. Claude: A7, design the hosted demo (ADR 0002). Detect the chosen host in
+   `server/hosting.ts`, or set `DEPLOY_ENV=hosted` there (the match is exact).
+3. Either: H4, a small documentation follow-up (TASKS.md).
 
 ## Owner prerequisites
 
@@ -49,36 +44,4 @@ Update the status here when a prerequisite is met; never record secret values.
 
 ## Owner checklists
 
-### Install Docker Desktop (Windows 11 Home)
-
-1. Open PowerShell **as Administrator** and run `wsl --install`. Restart when asked.
-2. Run `winget install -e --id Docker.DockerDesktop` (or download the installer
-   from docker.com). Docker Desktop is free for personal use.
-3. Start Docker Desktop, accept the terms, keep "Use WSL 2" enabled. Sign-in is optional.
-4. In a new terminal: `docker run --rm hello-world` should print "Hello from Docker!".
-
-### Azure cleanup (only after TASKS A9 is merged and the new sites work)
-
-1. Back up data: in Azure Data Studio or SSMS, export the SQL database as a
-   `.bacpac` (or `SqlPackage /a:Export`). Save the App Service settings straight
-   to a private file outside the repository. The values may be secrets, so the
-   command prints nothing to the terminal (PowerShell):
-
-   ```powershell
-   $backup = Join-Path $HOME "azure-backup"
-   New-Item -ItemType Directory -Force $backup | Out-Null
-   az webapp config appsettings list --name called-together-dev-ec76 --resource-group rg-called-together-dev --output json |
-     Out-File -Encoding utf8 (Join-Path $backup "called-together-appsettings.json")
-   ```
-
-   Do not open or paste this file into an AI session.
-
-2. List what exists: `az group list -o table` and `az resource list -o table`.
-   Expect `rg-my-web-project` and `rg-called-together-dev`; note any SQL server
-   in another group.
-3. In GitHub settings, delete the secret
-   `AZURE_STATIC_WEB_APPS_API_TOKEN_VICTORIOUS_BUSH_002C17210` and the variables
-   `CALLED_TOGETHER_AZURE_CLIENT_ID`, `_TENANT_ID`, `_SUBSCRIPTION_ID`. In Entra ID,
-   delete the GitHub deployment app registration and its federated credential.
-4. Delete resources: `az group delete -n <group>` for each group from step 2.
-5. In Cost Management, confirm the current period shows $0; check again next month.
+- Azure cleanup (A10, only after A9): [`azure-cleanup-checklist.md`](azure-cleanup-checklist.md).

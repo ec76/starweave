@@ -9,13 +9,13 @@ in `AGENTS.md` before opening a PR.
 
 ## Azure exit ([ADR 0001](../adr/0001-leave-azure-for-free-dev-hosting.md))
 
-- [x] **A1 `[claude]` Local SQL without Azure.** Done in
-      `claude/local-sql-without-azure`; live database check happens in A3. Add `SQL_AUTH`
+- [x] **A1 `[claude]` Local SQL without Azure.** Done in #36
+      (verified live in A3). Add `SQL_AUTH`
       (`managed-identity` | `azure-cli` | `sql-password`) to
       `apps/called-together/server/database.ts`; loopback-only certificate trust;
       use the shared TLS setting in `server/admin/auth.ts`; Docker Compose for SQL
       Server 2025; `.env.example` and development-guide section. Verify: unit tests.
-- [x] **A2 `[owner]` Install Docker Desktop** (guided steps in HANDOFF.md).
+- [x] **A2 `[owner]` Install Docker Desktop** (done 2026-12-03).
 - [x] **A3 `[codex]` One-command local database.** Root scripts to start the
       container, create the database, run migrations and bootstrap an admin
       against it. Depends on A1, A2. Verify: fresh clone reaches the admin login.
@@ -42,7 +42,7 @@ in `AGENTS.md` before opening a PR.
       verified as the Called Together replacement **or** an explicit owner decision,
       recorded in an ADR, to retire hosted Called Together. A5 alone is not enough.
       Removing only the Static Web Apps job after A5 is allowed as a separate PR.
-- [ ] **A10 `[owner]` Azure cleanup checklist** (HANDOFF.md). After A9, under the
+- [ ] **A10 `[owner]` Azure cleanup checklist** (`docs/ai/azure-cleanup-checklist.md`). After A9, under the
       same gate; App Service and SQL resources stay until that gate is met.
 
 ## Housekeeping
@@ -53,3 +53,13 @@ in `AGENTS.md` before opening a PR.
       or remove them (`git grep -n -E "TODO|FIXME|HACK"`).
 - [ ] **H3 `[owner]` Retire the OneDrive copy** after confirming `C:\dev\starweave`
       has your stashes, local branches and uncommitted work.
+- [ ] **H4 `[codex]` Documentation follow-ups from A3/A4.**
+      `apps/called-together/docs/email-delivery.md` (~line 88) still names only
+      `WEBSITE_*` as the hosted check: point it to `server/hosting.ts`. In
+      `docs/development-guide.md` ("Local SQL Server without Azure", step 1), add how
+      to generate `ADMIN_AUTH_SECRET`:
+      `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`,
+      and note that the setup page sends an 8-digit code to Mailpit. Verify: `npm run format:check`.
+- [ ] **H5 `[owner]` Delete merged branches.** Remote `claude/ai-setup` and the ~30
+      local `chore/*`, `feat/*` and `codex/*` branches already merged into `main`
+      (Claude can list them: `git branch --merged main`).
