@@ -72,8 +72,9 @@ other machines on the same network segment reach ports published on `127.0.0.1`.
 This local SQL login password is the one exception to the "no passwords in
 `.env.local`" rule in [Local operator verification](#local-operator-verification),
 which applies to Azure SQL. It protects only a disposable container bound to
-`127.0.0.1`; never reuse it elsewhere. The migration summary reports
-`identity=SQL login` for this target.
+`127.0.0.1`; never reuse it elsewhere. Run
+`npm run db:status:called-together` to check for pending migrations and confirm
+the SQL connection reports `identity=SQL login`.
 
 `SQL_TRUST_SERVER_CERTIFICATE=1` is accepted only for `sql-password` on
 `localhost` or `127.0.0.1`; App Service always uses its managed identity. If the

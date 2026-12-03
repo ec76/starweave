@@ -32,6 +32,9 @@ and migration status reported zero pending migrations.
 2. Owner: run the end-to-end local HTTPS admin login check using the development guide.
 3. A5 deployment verification requires the Cloudflare secrets listed in "Owner prerequisites".
 
+Ready-to-paste Codex briefs live in [`docs/ai/briefs/`](briefs/).
+The [A5 brief](briefs/A5.md) is ready.
+
 ## Owner prerequisites
 
 | Prerequisite                                                                              | Needed by       | Status                   |
