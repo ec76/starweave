@@ -1,4 +1,5 @@
 import "server-only";
+import { isHostedEnvironment } from "../hosting.ts";
 import { emailConfig } from "./email-config.ts";
 export class AdminConfigurationError extends Error {
   constructor() {
@@ -32,8 +33,7 @@ export function adminConfig(
     const delivery = emailConfig(env);
     const local =
       env.NODE_ENV === "development" &&
-      !env.WEBSITE_INSTANCE_ID &&
-      !env.WEBSITE_SITE_NAME &&
+      !isHostedEnvironment(env) &&
       ["localhost", "127.0.0.1"].includes(origin.hostname);
     if (delivery.provider === "mailpit" && !local) throw new Error();
     // Configuration alone must never open deployed authentication.

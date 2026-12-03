@@ -1,5 +1,6 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
 import sql from "mssql";
+import { isHostedEnvironment } from "../server/hosting.ts";
 import {
   connectionConfig,
   sqlAuthMode,
@@ -19,7 +20,7 @@ import {
 export function migrationConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): sql.config {
-  if (env.WEBSITE_INSTANCE_ID || env.WEBSITE_SITE_NAME)
+  if (isHostedEnvironment(env))
     throw new MigrationValidationError(
       "Migrations require an authorized developer Azure CLI identity outside App Service.",
     );

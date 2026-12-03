@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { disposableAuthDatabase } from "./prepare-auth-verification.js";
 import { accountEmail } from "../domain/accounts.ts";
+import { isHostedEnvironment } from "../server/hosting.ts";
 const verificationStages = [
   "target",
   "bootstrap_setup",
@@ -67,11 +68,7 @@ export function authSqlArguments(
     throw new Error(
       "Audit continuation requires active-account mode and page-only mode disabled.",
     );
-  if (
-    env.SQL_DATABASE !== database ||
-    env.WEBSITE_INSTANCE_ID ||
-    env.WEBSITE_SITE_NAME
-  )
+  if (env.SQL_DATABASE !== database || isHostedEnvironment(env))
     throw new Error(
       "Explicit local disposable target must match SQL_DATABASE.",
     );

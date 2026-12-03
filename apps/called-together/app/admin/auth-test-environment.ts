@@ -7,4 +7,6 @@ export function stubAuthTestEnvironment() {
   vi.stubEnv("ADMIN_AUTH_SECRET", Buffer.alloc(32, 7).toString("base64url"));
   vi.stubEnv("WEBSITE_SITE_NAME", "");
   vi.stubEnv("WEBSITE_INSTANCE_ID", "");
+  vi.stubEnv("RENDER", "");
+  vi.stubEnv("DEPLOY_ENV", "");
 }
