@@ -47,7 +47,12 @@ edition in Docker instead of Azure SQL
 with Docker Engine 28.0.0 or later (`docker version`): earlier engines could let
 other machines on the same network segment reach ports published on `127.0.0.1`.
 
-1. Create an ignored root `.env` containing `CALLED_TOGETHER_SQL_PASSWORD=<strong password>`.
+1. Create an ignored root `.env` containing `CALLED_TOGETHER_SQL_PASSWORD=<password>`.
+   Use 12–128 characters from `A-Z a-z 0-9 ! @ % * _ . -`, with at least three of
+   upper case, lower case, digits and symbols (SQL Server's rule). Avoid `$`, `#`,
+   quotes and spaces: Next.js, Node's `--env-file` and Docker Compose interpret
+   them differently, so the app and the operators would see different passwords.
+   Called Together rejects SQL passwords outside this set.
 2. Start the container from the repository root: `docker compose up -d --wait`.
 3. Create the database once:
    `docker compose exec called-together-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$CALLED_TOGETHER_SQL_PASSWORD" -Q "CREATE DATABASE called_together"`
@@ -55,6 +60,12 @@ other machines on the same network segment reach ports published on `127.0.0.1`.
 4. In `apps/called-together/.env.local`, set the local SQL login values shown in
    `.env.example` (`SQL_AUTH=sql-password`, `SQL_TRUST_SERVER_CERTIFICATE=1`).
 5. Apply migrations with `npm run db:migrate:called-together -- --apply`.
+
+This local SQL login password is the one exception to the "no passwords in
+`.env.local`" rule in [Local operator verification](#local-operator-verification),
+which applies to Azure SQL. It protects only a disposable container bound to
+`127.0.0.1`; never reuse it elsewhere. The migration summary reports
+`identity=SQL login` for this target.
 
 `SQL_TRUST_SERVER_CERTIFICATE=1` is accepted only for `sql-password` on
 `localhost` or `127.0.0.1`; App Service always uses its managed identity. If the
@@ -266,18 +277,23 @@ remain independent of SQL. See the
 the module or building the app does not read SQL settings, authenticate, or open a connection.
 CI requires no SQL settings, Azure credentials, or database access.
 
+This section describes the Azure SQL target. For the local Docker container
+(`SQL_AUTH=sql-password`), see
+[Local SQL Server without Azure](#local-sql-server-without-azure).
+
 On first use, the module reads `SQL_SERVER` and `SQL_DATABASE` from the server
 environment. In App Service (`WEBSITE_INSTANCE_ID` / `WEBSITE_SITE_NAME`), it uses
 a direct, system-assigned `ManagedIdentityCredential`, without a client ID or
-client secret. Locally it uses `AzureCliCredential` with a 10-second CLI process
-timeout. These credentials are supplied through Tedious's supported
+client secret. Elsewhere, with `SQL_AUTH` unset, it uses `AzureCliCredential`
+with a 10-second CLI process timeout. These credentials are supplied through Tedious's supported
 [`token-credential` authentication](https://tediousjs.github.io/tedious/api-connection.html),
 which requests a token for each new physical connection. The application does
 not store a bearer token in the pool configuration; credential-library caching
 respects token expiry. The App Service runtime identity is separate from the
 OIDC identity used by GitHub deployment.
 
-Connections require TLS encryption with server certificate validation. The
+Connections require TLS encryption with server certificate validation (the only
+exception is an opted-in loopback SQL login, described in the local section). The
 lazy pool has a maximum of 3 connections, minimum 0, and a 30-second idle timeout.
 Connection and query timeouts are 15 and 10 seconds, pool acquisition/creation
 timeouts are 20 seconds, and cancellation/destruction timeouts are 5 seconds.
@@ -299,9 +315,11 @@ managed identity receives no schema-administration permissions.
 
 Use Node.js 24 and npm 11.19.1. Copy `apps/called-together/.env.example` to
 `apps/called-together/.env.local` and replace the placeholders. The example is
-tracked; real environment files remain ignored. Do not prefix SQL settings with
-`NEXT_PUBLIC_`, put tokens/passwords in these files, or copy App Service managed
-identity endpoint/header settings to a developer machine.
+tracked; real environment files remain ignored. For Azure SQL, do not prefix SQL
+settings with `NEXT_PUBLIC_`, put tokens/passwords in these files, or copy App
+Service managed identity endpoint/header settings to a developer machine. (The
+local Docker container uses a SQL login password instead; see
+[Local SQL Server without Azure](#local-sql-server-without-azure).)
 
 For this development target, the server is
 `sql-called-together-dev-ec76.database.windows.net` and the database is

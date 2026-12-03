@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-03 by Claude Code (session: PR #35 review fixes)
+Updated: 2026-12-03 by Claude Code (session: PR #36 review fixes)
 
 ## Current state
 
@@ -13,10 +13,9 @@ Updated: 2026-12-03 by Claude Code (session: PR #35 review fixes)
 
 ## In progress
 
-| Task  | Owner  | Branch                           | Notes                                                               |
-| ----- | ------ | -------------------------------- | ------------------------------------------------------------------- |
-| Setup | Claude | `claude/ai-setup`                | PR #35: four Codex findings fixed in 23cc7ed; awaiting owner review |
-| A1    | Claude | `claude/local-sql-without-azure` | Stacked on #35; all checks pass; live DB check pending Docker       |
+| Task | Owner  | Branch                           | Notes                                                                                       |
+| ---- | ------ | -------------------------------- | ------------------------------------------------------------------------------------------- |
+| A1   | Claude | `claude/local-sql-without-azure` | PR #36 (targets `main`): all Codex findings fixed; owner merge pending; live DB check in A3 |
 
 A1 adds `SQL_AUTH=sql-password` (local SQL login), loopback-only certificate
 trust, root `compose.yaml` (SQL Server 2025 Developer) and a development-guide
@@ -24,9 +23,10 @@ section "Local SQL Server without Azure".
 
 ## Next
 
-1. Owner: review the [PR #35 review fixes](https://github.com/ec76/starweave/pull/35#pullrequestreview-6172386454)
-   (commit 23cc7ed, replies on each thread), then merge #35 and the A1 PR (#36).
-   Install Docker Desktop (below).
+1. PR #35 is merged. The [PR #36 review](https://github.com/ec76/starweave/pull/36#pullrequestreview-6172674853)
+   and [password parsing follow-up](https://github.com/ec76/starweave/pull/36#pullrequestreview-6172677322)
+   are addressed (replies on each thread). Owner: review and merge PR #36, install
+   Docker Desktop (below), and delete the merged `claude/ai-setup` branch.
 2. Codex, ready-to-paste briefs in `docs/ai/briefs/`: H1 now. A5 can be written
    now, but its deployment cannot be verified until the Cloudflare secrets in
    "Owner prerequisites" exist. A4 after the A1 PR merges.

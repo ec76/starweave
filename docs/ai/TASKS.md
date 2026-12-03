@@ -23,9 +23,10 @@ in `AGENTS.md` before opening a PR.
       `server/database.ts`, `server/admin/config.ts`, `server/admin/diagnostics.ts`,
       `operators/migrate.ts`, `operators/bootstrap-admin.ts`,
       `operators/verify-auth-sql.ts`, `app/admin/auth-test-environment.ts` and their
-      tests. Development-only features already also require `NODE_ENV=development`
-      and a loopback origin; this replaces the App Service-only second check with a
-      host-neutral one. Claude reviews. Do before A8.
+      tests. Web development-only features also require `NODE_ENV=development`
+      and a loopback origin, but the operator CLIs (migrate, bootstrap,
+      verify-auth-sql) rely on this check alone: tests must prove they still refuse
+      every hosted environment. Claude reviews. Do before A8.
 - [ ] **A5 `[codex]` Deploy `apps/web` to Cloudflare.** New CI job alongside the
       Azure job using `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
       Needs owner to create the token. Verify: preview URL serves `index.html`.
