@@ -5,7 +5,7 @@ import { emailOTP } from "better-auth/plugins";
 import { Kysely, MssqlDialect } from "kysely";
 import * as Tedious from "tedious";
 import * as Tarn from "tarn";
-import { connectionConfig } from "../database.ts";
+import { connectionConfig, guardCertificateTrust } from "../database.ts";
 import { adminConfig } from "./config.ts";
 import { configuredDelivery, type EmailDelivery } from "./delivery.ts";
 
@@ -157,12 +157,16 @@ export function createAuthDatabase(onQueryError?: (error: unknown) => void) {
               database: settings.database,
               port: settings.port,
               encrypt: true,
-              trustServerCertificate: false,
+              // false unless a loopback SQL login explicitly opts in.
+              trustServerCertificate:
+                settings.options?.trustServerCertificate === true,
               connectTimeout: 15000,
               requestTimeout: 10000,
               appName: "Called Together authentication",
             },
           });
+          if (connection.config.options.trustServerCertificate)
+            guardCertificateTrust(connection);
           connection.once("connect", (error) =>
             authDiagnostic(
               "database_connection",

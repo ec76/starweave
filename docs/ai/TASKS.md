@@ -9,7 +9,8 @@ in `AGENTS.md` before opening a PR.
 
 ## Azure exit ([ADR 0001](../adr/0001-leave-azure-for-free-dev-hosting.md))
 
-- [ ] **A1 `[claude]` Local SQL without Azure.** Add `SQL_AUTH`
+- [x] **A1 `[claude]` Local SQL without Azure.** Done in
+      `claude/local-sql-without-azure`; live database check happens in A3. Add `SQL_AUTH`
       (`managed-identity` | `azure-cli` | `sql-password`) to
       `apps/called-together/server/database.ts`; loopback-only certificate trust;
       use the shared TLS setting in `server/admin/auth.ts`; Docker Compose for SQL
@@ -21,8 +22,11 @@ in `AGENTS.md` before opening a PR.
 - [ ] **A4 `[codex]` Replace `WEBSITE_*` checks with `DEPLOY_ENV`.** Files:
       `server/database.ts`, `server/admin/config.ts`, `server/admin/diagnostics.ts`,
       `operators/migrate.ts`, `operators/bootstrap-admin.ts`,
-      `operators/verify-auth-sql.ts` and their tests. Development-only features must
-      fail closed off-machine. Claude reviews. **Blocks any non-Azure hosting.**
+      `operators/verify-auth-sql.ts`, `app/admin/auth-test-environment.ts` and their
+      tests. Web development-only features also require `NODE_ENV=development`
+      and a loopback origin, but the operator CLIs (migrate, bootstrap,
+      verify-auth-sql) rely on this check alone: tests must prove they still refuse
+      every hosted environment. Claude reviews. Do before A8.
 - [ ] **A5 `[codex]` Deploy `apps/web` to Cloudflare.** New CI job alongside the
       Azure job using `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
       Needs owner to create the token. Verify: preview URL serves `index.html`.

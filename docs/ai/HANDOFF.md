@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-03 by Claude Code (session: AI setup and Azure exit start)
+Updated: 2026-12-03 by Claude Code (session: PR #36 review fixes)
 
 ## Current state
 
@@ -13,16 +13,24 @@ Updated: 2026-12-03 by Claude Code (session: AI setup and Azure exit start)
 
 ## In progress
 
-| Task | Owner | Branch | Notes |
-| ---- | ----- | ------ | ----- |
-| —    | —     | —      | —     |
+| Task | Owner  | Branch                           | Notes                                                                                       |
+| ---- | ------ | -------------------------------- | ------------------------------------------------------------------------------------------- |
+| A1   | Claude | `claude/local-sql-without-azure` | PR #36 (targets `main`): all Codex findings fixed; owner merge pending; live DB check in A3 |
+
+A1 adds `SQL_AUTH=sql-password` (local SQL login), loopback-only certificate
+trust, root `compose.yaml` (SQL Server 2025 Developer) and a development-guide
+section "Local SQL Server without Azure".
 
 ## Next
 
-1. Owner: install Docker Desktop (below).
-2. Codex: H1 can start now. A5 (Cloudflare for `apps/web`) can be written now,
-   but its deployment cannot be verified until the owner step below is done.
-3. After Docker works: A3 local database.
+1. PR #35 is merged. The [PR #36 review](https://github.com/ec76/starweave/pull/36#pullrequestreview-6172674853)
+   and [password parsing follow-up](https://github.com/ec76/starweave/pull/36#pullrequestreview-6172677322)
+   are addressed (replies on each thread). Owner: review and merge PR #36, install
+   Docker Desktop (below), and delete the merged `claude/ai-setup` branch.
+2. Codex, ready-to-paste briefs in `docs/ai/briefs/`: H1 now. A5 can be written
+   now, but its deployment cannot be verified until the Cloudflare secrets in
+   "Owner prerequisites" exist. A4 after the A1 PR merges.
+3. After Docker works: A3 local database (generate its brief with `/codex-brief A3`).
 
 ## Owner prerequisites
 

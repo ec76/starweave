@@ -101,22 +101,26 @@ Status and default/dry-run read history and verify the local files. They do not
 create the history table or change schema. The sole `--apply` argument enables
 writes. Unknown/conflicting flags fail before connection. Each command compiles
 the private operator via the existing `build:sql` toolchain; compilation itself
-never opens SQL. The selected server/database, mode and Azure CLI credential
-source are printed before connecting or applying changes. Review the target
+never opens SQL. The selected server/database, mode and credential source
+(`identity=Azure CLI developer` or `identity=SQL login`, never the credential
+itself) are printed before connecting or applying changes. Review the target
 before invoking `--apply`; there is no subsequent interactive prompt.
 
-Settings are the existing `SQL_SERVER` and `SQL_DATABASE`, loaded from
-`apps/called-together/.env.local` if present (existing environment variables take
-precedence). No new secret settings are required. Do not use `NEXT_PUBLIC_`,
+Settings are `SQL_SERVER` and `SQL_DATABASE`, plus the optional `SQL_AUTH`
+selection, loaded from `apps/called-together/.env.local` if present (existing
+environment variables take precedence). For the local Docker container, use
+`SQL_AUTH=sql-password` as described in the development guide's
+"Local SQL Server without Azure"; that disposable password is the only secret
+allowed in `.env.local`. For Azure SQL, do not use `NEXT_PUBLIC_`,
 store tokens/passwords, or copy App Service identity settings locally. Follow the
 root README's `az login --tenant ...` and subscription selection instructions.
 The authorized developer must already have an Entra database user and deliberately
 scoped schema-migration privileges for this database, plus required SQL firewall
 access. Azure subscription membership alone is insufficient.
 
-The migration command refuses `WEBSITE_INSTANCE_ID`/`WEBSITE_SITE_NAME` and uses
-only the existing local `AzureCliCredential` path, never managed identity or a
-client-secret fallback. Do not bypass that refusal by removing App Service
+The migration command refuses `WEBSITE_INSTANCE_ID`/`WEBSITE_SITE_NAME` and
+`SQL_AUTH=managed-identity`. It uses the local `AzureCliCredential` path (or a
+local container SQL login), never managed identity or a client-secret fallback. Do not bypass that refusal by removing App Service
 settings. Keep the runtime managed identity out of `db_owner`, `db_ddladmin` and
 schema-admin privileges. This change makes no role, grant, firewall or Azure
 resource changes. Future runtime grants should be narrowly scoped to the needed

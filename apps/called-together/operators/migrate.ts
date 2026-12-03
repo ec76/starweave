@@ -1,6 +1,11 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
 import sql from "mssql";
-import { connectionConfig, sqlFailureMessage } from "../server/database.js";
+import {
+  connectionConfig,
+  sqlAuthMode,
+  sqlFailureMessage,
+  type SqlAuthMode,
+} from "../server/database.js";
 import {
   createApplyBatch,
   historyQuery,
@@ -18,6 +23,11 @@ export function migrationConfig(
     throw new MigrationValidationError(
       "Migrations require an authorized developer Azure CLI identity outside App Service.",
     );
+  // Never apply schema changes as the runtime managed identity, even if selected.
+  if (sqlAuthMode(env) === "managed-identity")
+    throw new MigrationValidationError(
+      "Migrations require SQL_AUTH=azure-cli or sql-password, never managed identity.",
+    );
   const config = connectionConfig(env);
   return {
     ...config,
@@ -25,6 +35,10 @@ export function migrationConfig(
     options: { ...config.options, appName: "Called Together migrations" },
     pool: { ...config.pool, max: 1 },
   };
+}
+/** Names the credential source for the pre-connection summary; never the credential. */
+export function credentialSource(mode: SqlAuthMode): string {
+  return mode === "sql-password" ? "SQL login" : "Azure CLI developer";
 }
 export function migrationMode(
   args: readonly string[],
@@ -101,7 +115,7 @@ export async function migrate(
     const mode = migrationMode(args);
     const config = migrationConfig();
     console.log(
-      `SQL target: server=${config.server}; database=${JSON.stringify(config.database)}; mode=${mode}; identity=Azure CLI developer.`,
+      `SQL target: server=${config.server}; database=${JSON.stringify(config.database)}; mode=${mode}; identity=${credentialSource(sqlAuthMode())}.`,
     );
     const files = await loadMigrations(
       fileURLToPath(new URL("../../../database/migrations/", import.meta.url)),

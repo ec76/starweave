@@ -86,7 +86,7 @@ try {
     assert.equal(sqlCheck.stdout, "");
     assert.equal(
       sqlCheck.stderr.trim(),
-      "SQL verification failed: set valid SQL_SERVER and SQL_DATABASE settings.",
+      "SQL verification failed: set valid SQL connection settings (see .env.example).",
     );
   }
 
