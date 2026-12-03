@@ -15,8 +15,8 @@ in `AGENTS.md` before opening a PR.
       `apps/called-together/server/database.ts`; loopback-only certificate trust;
       use the shared TLS setting in `server/admin/auth.ts`; Docker Compose for SQL
       Server 2025; `.env.example` and development-guide section. Verify: unit tests.
-- [ ] **A2 `[owner]` Install Docker Desktop** (guided steps in HANDOFF.md).
-- [ ] **A3 `[codex]` One-command local database.** Root scripts to start the
+- [x] **A2 `[owner]` Install Docker Desktop** (guided steps in HANDOFF.md).
+- [x] **A3 `[codex]` One-command local database.** Root scripts to start the
       container, create the database, run migrations and bootstrap an admin
       against it. Depends on A1, A2. Verify: fresh clone reaches the admin login.
 - [x] **A4 `[codex]` Use host-neutral environment detection.** Files:

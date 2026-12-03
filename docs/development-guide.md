@@ -52,14 +52,21 @@ other machines on the same network segment reach ports published on `127.0.0.1`.
    upper case, lower case, digits and symbols (SQL Server's rule). Avoid `$`, `#`,
    quotes and spaces: Next.js, Node's `--env-file` and Docker Compose interpret
    them differently, so the app and the operators would see different passwords.
-   Called Together rejects SQL passwords outside this set.
-2. Start the container from the repository root: `docker compose up -d --wait`.
-3. Create the database once:
-   `docker compose exec called-together-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$CALLED_TOGETHER_SQL_PASSWORD" -Q "CREATE DATABASE called_together"`
-   (load the password into your shell first; never paste it into prompts or logs).
-4. In `apps/called-together/.env.local`, set the local SQL login values shown in
-   `.env.example` (`SQL_AUTH=sql-password`, `SQL_TRUST_SERVER_CERTIFICATE=1`).
-5. Apply migrations with `npm run db:migrate:called-together -- --apply`.
+   Called Together rejects SQL passwords outside this set. In
+   `apps/called-together/.env.local`, set the local SQL and Mailpit values from
+   `.env.example`. Use the same SQL password and generate a private
+   `ADMIN_AUTH_SECRET` from 32 random bytes encoded as unpadded base64url.
+2. From the repository root, run
+   `npm run db:setup:called-together -- --email you@example.invalid --name "You"`.
+   Setup starts SQL Server and Mailpit, creates the database if needed, applies
+   migrations, and bootstraps the first administrator. Omit both flags for
+   database setup alone or when applying migrations to an initialized database.
+3. Start the app with
+   `npm run dev --workspace=called-together -- --experimental-https`. Open
+   Mailpit at <http://127.0.0.1:8025> and follow the account setup flow at
+   <https://localhost:3001/admin>. The
+   [local email guide](../apps/called-together/docs/email-delivery.md)
+   covers the development certificate and password setup.
 
 This local SQL login password is the one exception to the "no passwords in
 `.env.local`" rule in [Local operator verification](#local-operator-verification),

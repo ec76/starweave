@@ -1,7 +1,7 @@
-# Local SQL Server for Called Together development (ADR 0001).
+# Local SQL Server and Mailpit for Called Together development (ADR 0001).
 # Start: docker compose up -d   Stop: docker compose down   Reset data: docker compose down -v
-# Put CALLED_TOGETHER_SQL_PASSWORD in the ignored root .env file (8+ chars with
-# upper, lower, digit and symbol). Developer edition is free for development only.
+# Put CALLED_TOGETHER_SQL_PASSWORD in the ignored root .env file as described in
+# docs/development-guide.md. SQL Server Developer is free for development only.
 name: starweave
 
 services:
@@ -18,11 +18,17 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" -b -o /dev/null
+        - SQLCMDPASSWORD="$$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -Q "SELECT 1" -b -o /dev/null
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 20s
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
 
 volumes:
   called-together-sql:

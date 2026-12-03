@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-03 by Codex (A4 hosted environment detection)
+Updated: 2026-12-03 by Codex (A3 local database setup)
 
 ## Current state
 
@@ -13,25 +13,30 @@ Updated: 2026-12-03 by Codex (A4 hosted environment detection)
 
 ## In progress
 
-| Task | Owner | Branch                           | Notes                                                               |
-| ---- | ----- | -------------------------------- | ------------------------------------------------------------------- |
-| A4   | Codex | `codex/hosted-environment-check` | Implementation complete. Claude to review auth and operator guards. |
+| Task | Owner | Branch                       | Notes                                                                                                       |
+| ---- | ----- | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| A3   | Codex | `codex/local-database-setup` | Setup starts SQL Server and Mailpit, applies migrations, and optionally bootstraps the first administrator. |
 
 A1 merged in #36 and adds `SQL_AUTH=sql-password` (local SQL login), loopback-only certificate
 trust, root `compose.yaml` (SQL Server 2025 Developer) and a development-guide
-section "Local SQL Server without Azure".
+section "Local SQL Server without Azure". A4 merged in #38 and supplies the shared
+hosted-environment guard reused by A3.
+
+A3 passed the disposable Docker check on Windows. Initial setup delivered one
+Mailpit notification, setup without bootstrap succeeded on the same database,
+and migration status reported zero pending migrations.
 
 ## Next
 
-1. Claude: review A4’s hosted-environment guards for migrate, bootstrap, and SQL auth verification, and the SQL auth defaults.
-2. Owner: install Docker Desktop (below). A5 deployment verification requires the Cloudflare secrets listed in "Owner prerequisites".
-3. After Docker works: A3 local database (generate its brief with `/codex-brief A3`).
+1. Claude: review the A3 SQL and operator flow.
+2. Owner: run the end-to-end local HTTPS admin login check using the development guide.
+3. A5 deployment verification requires the Cloudflare secrets listed in "Owner prerequisites".
 
 ## Owner prerequisites
 
 | Prerequisite                                                                              | Needed by       | Status                   |
 | ----------------------------------------------------------------------------------------- | --------------- | ------------------------ |
-| Docker Desktop installed                                                                  | A3              | Pending                  |
+| Docker Desktop installed                                                                  | A3              | Done                     |
 | GitHub secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit) and `CLOUDFLARE_ACCOUNT_ID` | A5 verification | Pending (not configured) |
 | Decision: replace or retire hosted Called Together                                        | A9, A10         | Pending (decide at A7)   |
 
