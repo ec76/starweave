@@ -31,6 +31,7 @@ storybook-static/
 
 
 # Debug
+debug-storybook.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

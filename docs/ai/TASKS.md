@@ -47,7 +47,7 @@ in `AGENTS.md` before opening a PR.
 
 ## Housekeeping
 
-- [ ] **H1 `[codex]` Untrack `apps/storybook/debug-storybook.log`** and ignore
+- [x] **H1 `[codex]` Untrack `apps/storybook/debug-storybook.log`** and ignore
       `debug-storybook.log`.
 - [ ] **H2 `[either]` Triage the 8 TODO/FIXME/HACK comments** into GitHub Issues
       or remove them (`git grep -n -E "TODO|FIXME|HACK"`).

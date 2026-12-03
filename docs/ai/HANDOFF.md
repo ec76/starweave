@@ -27,7 +27,7 @@ section "Local SQL Server without Azure".
    and [password parsing follow-up](https://github.com/ec76/starweave/pull/36#pullrequestreview-6172677322)
    are addressed (replies on each thread). Owner: review and merge PR #36, install
    Docker Desktop (below), and delete the merged `claude/ai-setup` branch.
-2. Codex, ready-to-paste briefs in `docs/ai/briefs/`: H1 now. A5 can be written
+2. Codex completed H1 on `codex/untrack-storybook-log`. A5 can be written
    now, but its deployment cannot be verified until the Cloudflare secrets in
    "Owner prerequisites" exist. A4 after the A1 PR merges.
 3. After Docker works: A3 local database (generate its brief with `/codex-brief A3`).
