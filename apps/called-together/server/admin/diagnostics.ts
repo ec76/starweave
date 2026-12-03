@@ -1,5 +1,6 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { isHostedEnvironment } from "../hosting.ts";
 import { classifyVerificationError } from "./error-classification.ts";
 
 const stages = [
@@ -53,8 +54,7 @@ export function diagnosticsEnabled(env: NodeJS.ProcessEnv = process.env) {
   return (
     env.NODE_ENV === "development" &&
     env.AUTH_DEBUG === "1" &&
-    !env.WEBSITE_INSTANCE_ID &&
-    !env.WEBSITE_SITE_NAME
+    !isHostedEnvironment(env)
   );
 }
 export function authDiagnostic(

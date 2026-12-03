@@ -3,6 +3,7 @@ import { AzureCliCredential, ManagedIdentityCredential } from "@azure/identity";
 import type { EventEmitter } from "node:events";
 import sql from "mssql";
 import type { Connection as TediousConnection } from "tedious";
+import { isAppServiceEnvironment, isHostedEnvironment } from "./hosting.ts";
 
 export class SqlConfigurationError extends Error {
   constructor() {
@@ -20,13 +21,15 @@ const sqlAuthModes: readonly SqlAuthMode[] = [
 ];
 const loopbackHosts = new Set(["localhost", "127.0.0.1"]);
 
-/** Unset keeps the original Azure behavior: managed identity in App Service, CLI locally. */
+/** Defaults to managed identity in App Service and Azure CLI locally. */
 export function sqlAuthMode(env: Env = process.env): SqlAuthMode {
-  const inAppService = Boolean(
-    env.WEBSITE_INSTANCE_ID || env.WEBSITE_SITE_NAME,
-  );
+  const inAppService = isAppServiceEnvironment(env);
   const selected = env.SQL_AUTH?.trim();
-  if (!selected) return inAppService ? "managed-identity" : "azure-cli";
+  if (!selected) {
+    if (inAppService) return "managed-identity";
+    if (isHostedEnvironment(env)) throw new SqlConfigurationError();
+    return "azure-cli";
+  }
   const mode = sqlAuthModes.find((candidate) => candidate === selected);
   // App Service keeps its passwordless system-assigned identity.
   if (!mode || (inAppService && mode !== "managed-identity"))

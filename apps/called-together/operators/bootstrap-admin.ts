@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
 import sql from "mssql";
+import { isHostedEnvironment } from "../server/hosting.ts";
 import { adminConfig } from "../server/admin/config.ts";
 import { deliverAccountNotifications } from "../server/admin/notifications.ts";
 import { database, connectionConfig } from "../server/database.js";
@@ -26,7 +27,7 @@ export function bootstrapArguments(args: readonly string[]) {
   };
 }
 export async function run(args: readonly string[]) {
-  if (process.env.WEBSITE_INSTANCE_ID || process.env.WEBSITE_SITE_NAME)
+  if (isHostedEnvironment())
     throw new Error(
       "Bootstrap requires an authorized local operator identity.",
     );

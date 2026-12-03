@@ -19,7 +19,7 @@ in `AGENTS.md` before opening a PR.
 - [ ] **A3 `[codex]` One-command local database.** Root scripts to start the
       container, create the database, run migrations and bootstrap an admin
       against it. Depends on A1, A2. Verify: fresh clone reaches the admin login.
-- [ ] **A4 `[codex]` Replace `WEBSITE_*` checks with `DEPLOY_ENV`.** Files:
+- [x] **A4 `[codex]` Use host-neutral environment detection.** Files:
       `server/database.ts`, `server/admin/config.ts`, `server/admin/diagnostics.ts`,
       `operators/migrate.ts`, `operators/bootstrap-admin.ts`,
       `operators/verify-auth-sql.ts`, `app/admin/auth-test-environment.ts` and their

@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-03 by Claude Code (session: PR #36 review fixes)
+Updated: 2026-12-03 by Codex (A4 hosted environment detection)
 
 ## Current state
 
@@ -13,23 +13,18 @@ Updated: 2026-12-03 by Claude Code (session: PR #36 review fixes)
 
 ## In progress
 
-| Task | Owner  | Branch                           | Notes                                                                                       |
-| ---- | ------ | -------------------------------- | ------------------------------------------------------------------------------------------- |
-| A1   | Claude | `claude/local-sql-without-azure` | PR #36 (targets `main`): all Codex findings fixed; owner merge pending; live DB check in A3 |
+| Task | Owner | Branch                           | Notes                                                               |
+| ---- | ----- | -------------------------------- | ------------------------------------------------------------------- |
+| A4   | Codex | `codex/hosted-environment-check` | Implementation complete. Claude to review auth and operator guards. |
 
-A1 adds `SQL_AUTH=sql-password` (local SQL login), loopback-only certificate
+A1 merged in #36 and adds `SQL_AUTH=sql-password` (local SQL login), loopback-only certificate
 trust, root `compose.yaml` (SQL Server 2025 Developer) and a development-guide
 section "Local SQL Server without Azure".
 
 ## Next
 
-1. PR #35 is merged. The [PR #36 review](https://github.com/ec76/starweave/pull/36#pullrequestreview-6172674853)
-   and [password parsing follow-up](https://github.com/ec76/starweave/pull/36#pullrequestreview-6172677322)
-   are addressed (replies on each thread). Owner: review and merge PR #36, install
-   Docker Desktop (below), and delete the merged `claude/ai-setup` branch.
-2. Codex completed H1 on `codex/untrack-storybook-log`. A5 can be written
-   now, but its deployment cannot be verified until the Cloudflare secrets in
-   "Owner prerequisites" exist. A4 after the A1 PR merges.
+1. Claude: review A4’s hosted-environment guards for migrate, bootstrap, and SQL auth verification, and the SQL auth defaults.
+2. Owner: install Docker Desktop (below). A5 deployment verification requires the Cloudflare secrets listed in "Owner prerequisites".
 3. After Docker works: A3 local database (generate its brief with `/codex-brief A3`).
 
 ## Owner prerequisites
