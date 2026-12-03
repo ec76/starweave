@@ -27,23 +27,26 @@ in `AGENTS.md` before opening a PR.
       and a loopback origin, but the operator CLIs (migrate, bootstrap,
       verify-auth-sql) rely on this check alone: tests must prove they still refuse
       every hosted environment. Claude reviews. Do before A8.
-- [ ] **A5 `[codex]` Deploy `apps/web` to Cloudflare.** New CI job alongside the
-      Azure job using `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
-      Needs owner to create the token. Verify: preview URL serves `index.html`.
+- [x] **A5 `[codex]` Deploy `apps/web` to Cloudflare.** Done in #41; verified
+      2026-12-03 at https://starweave-web.eric-crews.workers.dev (`/` serves
+      `index.html`). New CI job using `CLOUDFLARE_API_TOKEN` and
+      `CLOUDFLARE_ACCOUNT_ID` secrets.
 - [ ] **A6 `[codex]` SQL-login runtime-permission verification.** SQL-login
       equivalents of `database/verification/password-runtime-*.sql` for local use.
-- [ ] **A7 `[claude]` Design the hosted demo/dev site.** ADR 0002: Render free web
+- [ ] **A7 `[claude]` Design the hosted demo/dev site.** ADR 0003: Render free web
       service plus Azure SQL free offer (or Postgres port), secrets, health check,
       cold starts. Depends on A4.
 - [ ] **A8 `[codex]` Implement the hosted demo** from A7.
-- [ ] **A9 `[codex]` Remove Azure deployment.** Delete the Static Web Apps and
+- [x] **A9 `[codex]` Remove Azure deployment.** Done by Claude; gate met by A5
+      and [ADR 0002](../adr/0002-retire-azure-hosting.md). Delete the Static Web Apps and
       App Service jobs, rename `build:azure`, update README, AGENTS.md and the
       development guide. Gate, both required: (1) A5 verified, and (2) either A8
       verified as the Called Together replacement **or** an explicit owner decision,
       recorded in an ADR, to retire hosted Called Together. A5 alone is not enough.
       Removing only the Static Web Apps job after A5 is allowed as a separate PR.
-- [ ] **A10 `[owner]` Azure cleanup checklist** (`docs/ai/azure-cleanup-checklist.md`). After A9, under the
-      same gate; App Service and SQL resources stay until that gate is met.
+- [ ] **A10 `[owner]` Azure cleanup checklist** (`docs/ai/azure-cleanup-checklist.md`).
+      Gate: A9 merged and its `main` run green with only the Cloudflare deploy
+      (decision in ADR 0002). Azure deletes the disabled subscription on 2027-01-01.
 
 ## Housekeeping
 

@@ -15,10 +15,10 @@ Starweave ([ec76/starweave](https://github.com/ec76/starweave)) is a generic
 monorepo for independent applications with their own pages and deployments.
 Preserve workspace package names such as `@repo/ui` and the current `apps/web`
 and `apps/storybook` paths unless a task explicitly changes them.
-The current Azure resources for `apps/web` retain their original names and URL
-as documented in README.md. Preserve their deployment-secret reference and
-static-export deployment configuration until the Azure exit tasks in
-`docs/ai/TASKS.md` replace them ([ADR 0001](docs/adr/0001-leave-azure-for-free-dev-hosting.md)).
+`apps/web` deploys its static export to Cloudflare (`apps/web/wrangler.jsonc`,
+worker `starweave-web`). Called Together has no hosted environment until TASKS
+A8 ([ADR 0001](docs/adr/0001-leave-azure-for-free-dev-hosting.md),
+[ADR 0002](docs/adr/0002-retire-azure-hosting.md)).
 
 - Run commands from the repository root using Node.js 24 and npm 11.19.1.
   Install fresh clones with `npm ci`; preserve version requirements and the lockfile.
@@ -28,15 +28,16 @@ static-export deployment configuration until the Azure exit tasks in
 - Use Prettier's root configuration and keep generated output untracked.
   Do not add tests solely for static text or test Material UI implementation details.
 - Validate changes with `npm run format`, `npm run format:check`, `npm run lint`,
-  `npm run check-types`, `npm test`, `npm run build:azure`, and
+  `npm run check-types`, `npm test`, `npm run build:web`, and
   `npm run build-storybook`. Verify `apps/web/out/index.html` exists.
   On PowerShell with script execution disabled, use `npm.cmd` instead of `npm`.
 - Next.js uses static export and transpiles `@repo/ui`; preserve both settings.
   Report features requiring a server before changing application behavior.
 - Use a feature branch and PR to `main`. The combined Validate and Deploy
   workflow validates PRs and deploys successful main builds using `web-static`.
-  The runner builds; Azure uploads without Oryx. Keep token values out of logs
-  and source. Do not commit, push, or change Azure resources unless requested.
+  The runner builds; Cloudflare uploads the prebuilt export. Keep token values
+  out of logs and source. Do not commit, push, or change hosting resources
+  unless requested.
 
 - Called Together visual work follows [the design standards](docs/called-together-design-system.md); keep brand tokens and content in apps/called-together.
 
