@@ -32,8 +32,8 @@ The Starweave resource groups, all in that subscription in `centralus`:
    `AZURE_STATIC_WEB_APPS_API_TOKEN_VICTORIOUS_BUSH_002C17210` and the variables
    `CALLED_TOGETHER_AZURE_CLIENT_ID`, `_TENANT_ID`, `_SUBSCRIPTION_ID`.~~ Done.
    In Entra ID, delete both app registrations:
-   - `github-starweave-called-together-dev`, the GitHub deployment app, with its
-     federated credential.
+   - ~~`github-starweave-called-together-dev`, the GitHub deployment app, with
+     its federated credential.~~ Done 2026-12-03.
    - `called-together-dev-admin`, the old admin sign-in app, with its client
      secret `called-together-dev-local`. Nothing uses it: admin login is now
      Better Auth password accounts with email codes (development guide, "MSAL

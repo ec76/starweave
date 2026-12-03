@@ -26,8 +26,9 @@ None.
 
 1. Owner: A10 Azure cleanup; the gate is met
    ([checklist](azure-cleanup-checklist.md)). The GitHub secret/variables are
-   deleted. Delete both Entra app registrations (GitHub deployment and old admin
-   sign-in); Azure deletes all three resource groups on 2027-01-01.
+   deleted, and so is the Entra GitHub deployment app. Delete the Entra
+   `called-together-dev-admin` app; Azure deletes all three resource groups on
+   2027-01-01.
 2. Claude: A7, design the hosted demo (ADR 0003). The Azure SQL free offer needs
    an active Azure subscription, so weigh it against a Postgres port. Detect the
    chosen host in `server/hosting.ts`, or set `DEPLOY_ENV=hosted` there (the match
