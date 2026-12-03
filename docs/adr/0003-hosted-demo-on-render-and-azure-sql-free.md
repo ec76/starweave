@@ -27,7 +27,9 @@ The owner chose to keep SQL Server.
   using database for additional charges". A **$1 monthly budget alert** on the
   subscription is required.
 - **Host:** a Render free web service using the native Node runtime (Node 24),
-  in the Render region closest to the Azure SQL region (Virginia with East US).
+  in Render's Virginia region. The database is in Azure Central US because East
+  US and East US 2 were not offered to the subscription; the extra latency is
+  acceptable for a demo.
   Render builds the standalone package from the repository
   (`npm run package:called-together`) and starts it from the artifact root with
   `HOSTNAME=0.0.0.0 node apps/called-together/server.js`. Render sets `PORT`.
@@ -45,16 +47,25 @@ The owner chose to keep SQL Server.
     admin login.
   - Both passwords use only the characters `database.ts` accepts:
     12–128 of `A-Z a-z 0-9 ! @ % * _ . -`.
-- **Network:** connections use TLS with certificate validation; the
-  loopback-only certificate trust does not apply. Render's free tier has no
-  dedicated outbound IP address. The SQL firewall allows the region's published
-  Render outbound ranges if Render shows them for the service. Otherwise it
-  allows all IPv4 addresses, and the strong password plus TLS carry the risk.
-  "Allow Azure services" stays off; it would not cover Render anyway.
+- **Network:** connections use TLS 1.2 or later with certificate validation;
+  the loopback-only certificate trust does not apply. Public access is limited
+  to selected networks, and "Allow Azure services" stays off. The firewall
+  admits only Render's published outbound ranges for Virginia (74.220.49.0/24
+  and 74.220.57.0/24 on 2026-12-03). Render can change these. If the demo
+  suddenly cannot reach SQL, compare the firewall with the service's outbound
+  list in Render.
+- **Operator access:** migrations, permission grants and bootstrap run from the
+  owner's machine. A temporary firewall rule admits only the owner's current
+  public IPv4 address (/32) and is deleted afterwards. The admin password never
+  goes to Render or GitHub. GitHub Actions and Render were rejected for this:
+  runners have no fixed IP and would need Azure credentials to open the
+  firewall, and Render's free tier has no shell.
 - **Secrets:** `SQL_PASSWORD`, `ADMIN_AUTH_SECRET` and `RESEND_API_KEY` exist
   only as Render environment variables (secret) and in the owner's password
   manager. They never appear in the repository, CI logs or prompts.
-  `ADMIN_AUTH_SECRET` is new for this environment.
+  `ADMIN_AUTH_SECRET` is new for this environment and must be exactly 32 bytes
+  as unpadded base64url (43 characters), generated locally. A value from
+  Render's "Generate" button does not meet that check.
 - **Email:** Resend, as previously verified on App Service, with
   `AUTH_EMAIL_RECIPIENT_ALLOWLIST` limited to the owner's address.
 - **Authentication:** it starts closed (`ADMIN_AUTH_ENABLED=0`). The owner

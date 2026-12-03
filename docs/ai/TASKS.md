@@ -37,7 +37,8 @@ in `AGENTS.md` before opening a PR.
       [ADR 0003](../adr/0003-hosted-demo-on-render-and-azure-sql-free.md) (Render
       free web service plus a new Azure SQL free-offer database; Postgres port
       rejected) and the owner guide [`hosted-demo-setup.md`](hosted-demo-setup.md).
-- [ ] **A7a `[owner]` Hosted demo cloud setup**, parts 1 and 2 of
+- [x] **A7a `[owner]` Hosted demo cloud setup** (done 2026-12-03; replace the
+      Render-generated `ADMIN_AUTH_SECRET` before enabling sign-in), parts 1 and 2 of
       [`hosted-demo-setup.md`](hosted-demo-setup.md): Azure subscription, $1
       budget, free-offer database, `ct_runtime` user, Render service with
       authentication closed, `RENDER_DEPLOY_HOOK_URL` GitHub secret.
