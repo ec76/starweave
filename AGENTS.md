@@ -17,7 +17,8 @@ Preserve workspace package names such as `@repo/ui` and the current `apps/web`
 and `apps/storybook` paths unless a task explicitly changes them.
 The current Azure resources for `apps/web` retain their original names and URL
 as documented in README.md. Preserve their deployment-secret reference and
-static-export deployment configuration; an App Service migration is separate work.
+static-export deployment configuration until the Azure exit tasks in
+`docs/ai/TASKS.md` replace them ([ADR 0001](docs/adr/0001-leave-azure-for-free-dev-hosting.md)).
 
 - Run commands from the repository root using Node.js 24 and npm 11.19.1.
   Install fresh clones with `npm ci`; preserve version requirements and the lockfile.
@@ -38,6 +39,24 @@ static-export deployment configuration; an App Service migration is separate wor
   and source. Do not commit, push, or change Azure resources unless requested.
 
 - Called Together visual work follows [the design standards](docs/called-together-design-system.md); keep brand tokens and content in apps/called-together.
+
+## Architecture map
+
+- `apps/web`: static-export test site. `apps/called-together`: Next.js standalone
+  server; `app/` routes, `server/` server-only logic (SQL in `server/database.ts`),
+  `domain/` pure logic, `operators/` CLIs (migrate, bootstrap), `database/migrations/`
+  T-SQL. `packages/ui`: shared MUI components. `scripts/`: packaging and CI deploy selection.
+- Long-form reference: `docs/development-guide.md`. Read only the section you need.
+
+## AI workflow (Claude Code and Codex)
+
+- Both tools share this file. Start a session by reading `docs/ai/HANDOFF.md`;
+  pick work from `docs/ai/TASKS.md` (tagged `[claude]`, `[codex]`, `[either]`).
+- Branches: `claude/<topic>` or `codex/<topic>`, one task per branch, PR to `main`.
+- End every session by updating `docs/ai/HANDOFF.md` (state, in progress, next, owner)
+  and ticking finished tasks in `docs/ai/TASKS.md`.
+- Record architecture decisions as ADRs in `docs/adr/` (see `docs/agents/domain.md`).
+- Never paste secrets, `.env.local` contents or connection details into prompts, PRs or logs.
 
 ## Agent skills
 
