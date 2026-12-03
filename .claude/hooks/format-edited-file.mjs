@@ -1,16 +1,38 @@
 // PostToolUse hook: format the file Claude just edited with the repository's
 // Prettier configuration. Unsupported and ignored files are skipped silently.
 import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+/** Canonical path with symlinks and junctions resolved; undefined if missing. */
+function canonical(target) {
+  try {
+    return realpathSync.native(target);
+  } catch {
+    return undefined;
+  }
+}
+
+const root = canonical(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
 
-const file = JSON.parse(input || "{}")?.tool_input?.file_path;
-const relative = file ? path.relative(root, path.resolve(root, file)) : "";
-if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
+let file;
+try {
+  file = JSON.parse(input.replace(/^﻿/, "") || "{}")?.tool_input?.file_path;
+} catch {
+  process.exit(0); // Formatting is best effort; never block on malformed input.
+}
+// Compare canonical paths so a link inside the checkout cannot reach outside it.
+const target = root && file ? canonical(path.resolve(root, file)) : undefined;
+const relative = target ? path.relative(root, target) : "";
+if (
+  !relative ||
+  relative === ".." ||
+  relative.startsWith(`..${path.sep}`) ||
+  path.isAbsolute(relative)
+)
   process.exit(0);
 
 const prettier = createRequire(path.join(root, "package.json")).resolve(
