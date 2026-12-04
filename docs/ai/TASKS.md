@@ -96,7 +96,7 @@ in `AGENTS.md` before opening a PR.
       `scripts/deployment-decisions.test.mjs`, and update the selection table in
       `docs/development-guide.md`. Verify:
       `node --test scripts/deployment-decisions.test.mjs`.
-- [ ] **H7 `[codex]` Post-A8 documentation cleanup.** `AGENTS.md` (~line 19) still
+- [x] **H7 `[codex]` Post-A8 documentation cleanup.** `AGENTS.md` (~line 19) still
       says Called Together has no hosted environment until A8: point it to the Render
       demo and ADR 0003. In `docs/ai/hosted-demo-setup.md` part 3, offer the portal's
       "Add your client IPv4 address" as the simple firewall path beside `az`, pass

@@ -376,7 +376,7 @@ managed identity for SQL and GitHub OIDC deployment are retained. See
 [admin authentication architecture/setup](../apps/called-together/database/admin-auth.md)
 for library/security evidence, operator bootstrap, immutable migrations,
 development-only email preview, runtime permissions and verification results.
-On November 11, 2026 the owner reported migrations 0001?0007 and targeted/full
+On November 11, 2026 the owner reported migrations 0001–0007 and targeted/full
 application HTTP/SQL/Mailpit verification passed in `ct_password_auth_test`;
 fixtures and append-only audit remain for review. Production authentication and
 least-privilege runtime access remain unverified. No deployment-time migrations.
