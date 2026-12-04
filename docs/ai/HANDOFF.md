@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-04 by Claude Code (H3: OneDrive copy checked and retired)
+Updated: 2026-12-04 by Claude Code (#23 reviewed; Matt Pocock skills installed)
 
 ## Current state
 
@@ -31,8 +31,8 @@ Updated: 2026-12-04 by Claude Code (H3: OneDrive copy checked and retired)
   A10, #51 H4, #52 H6, #53 handoff, #54 A6, #55 handoff, #56 H9 brief, #57 brief
   workflow, #58 H9. Owner 2026-12-04: merged branches deleted (H5), Vercel
   removed (H8). H2/H3: no TODO/FIXME/HACK in source here or in the OneDrive copy.
-- Stashes `stash@{0}` (password accounts) and `stash@{1}` (Entra foundation) are
-  kept; drop them when that work is no longer wanted.
+- #23 reviewed 2026-12-04: decisions on the issues, `GLOSSARY-MAP.md`, app ADR 0001.
+  Matt Pocock's skills are plugins in Claude Code and Codex; stashes dropped.
 
 ## In progress
 
@@ -40,7 +40,8 @@ None.
 
 ## Next
 
-1. Owner + Claude: review GitHub Issues for `ec76/starweave` and add new tasks here.
+1. Claude: E1 (#26 profile approval and self-approval fix), then E2 (#27).
+   Called Together milestone tasks E1–E5 are in TASKS.md.
 
 ## Owner prerequisites
 
