@@ -88,7 +88,10 @@ in `AGENTS.md` before opening a PR.
       and note that the setup page sends an 8-digit code to Mailpit. Verify: `npm run format:check`.
 - [ ] **H5 `[owner]` Delete merged branches.** Remote `claude/ai-setup` and the ~30
       local `chore/*`, `feat/*` and `codex/*` branches already merged into `main`
-      (Claude can list them: `git branch --merged main`).
+      (Claude can list them: `git branch --merged main`). 2026-12-04: the 16 local
+      branches whose remotes were gone are deleted; squash-merged branches don't show
+      in `--merged`, so check each PR's state instead. Consider enabling GitHub's
+      "Automatically delete head branches" setting.
 - [x] **H6 `[codex]` Stop `.claude/` changes from redeploying the website.** The
       #42 `main` run redeployed because `.claude/commands/codex-brief.md` counted as
       an "unclassified build/deployment input". Treat `.claude/` (and root
