@@ -73,6 +73,8 @@ for (const [name, files, expected] of [
       "docs/hosting.md",
       "packages/ui/README.md",
       "apps/web/docs/guide.md",
+      "apps/called-together/GLOSSARY.md",
+      "GLOSSARY-MAP.md",
       "AGENTS.md",
     ],
     [false, false],

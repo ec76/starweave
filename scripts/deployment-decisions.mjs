@@ -23,7 +23,7 @@ function documentation(file, owner, buildInputs) {
     return false;
   const local = owner ? file.slice(owner.path.length + 1) : file;
   return (
-    /^(?:README|CHANGELOG|CONTRIBUTING|LICENSE|AGENTS)(?:\.[^/]*)?$/i.test(
+    /^(?:README|CHANGELOG|CONTRIBUTING|LICENSE|AGENTS|GLOSSARY)(?:\.[^/]*)?$/i.test(
       local,
     ) ||
     local.startsWith("docs/") ||
