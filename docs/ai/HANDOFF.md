@@ -33,7 +33,7 @@ Updated: 2026-12-04 by Codex (H9 implementation)
 
 ## In progress
 
-H9 is implemented on `codex/local-scripts-no-deploy` and awaits Claude review.
+H9 is implemented in [PR #58](https://github.com/ec76/starweave/pull/58) and awaits Claude review.
 
 ## Next
 
