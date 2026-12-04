@@ -27,13 +27,14 @@ Updated: 2026-12-04 by Codex (H6 deployment selection)
 
 ## In progress
 
-- H6 deployment selection is ready for Claude review.
+- H6 deployment selection is ready for Claude review in
+  [PR #52](https://github.com/ec76/starweave/pull/52).
 
 ## Next
 
 1. Owner: check the new (demo) subscription's cost stays $0 after a few days.
    A10 is done: the old subscription showed $0 on 2026-12-04.
-2. Claude: review the H6 deployment selection change.
+2. Claude: review PR #52 before it merges.
 3. Owner: H8, decide whether the Vercel GitHub app should keep watching this
    repository (it adds a pending check suite to PRs).
 
