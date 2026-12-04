@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { configureSql, isSqlLoginName } from "./local-runtime-permissions.mjs";
+import {
+  configureSql,
+  isSqlLoginName,
+  verificationFailure,
+} from "./local-runtime-permissions.mjs";
 
 const options = { database: "Local_Test", login: "ct_runtime_local" };
 const database = "DECLARE @ExpectedDatabase AS sysname = NULL;";
@@ -74,4 +78,19 @@ test("rejects missing or repeated declaration placeholders", () => {
     () => configureSql(`${database}\n${user}`, { ...options, login: "x';--" }),
     /identifier/,
   );
+});
+
+test("shows only the verification scripts' own SQL messages", () => {
+  assert.equal(
+    verificationFailure(
+      "Msg 53231, Level 16, State 1, Server host, Line 9\nServer-level authority is unsafe or unobservable.\n",
+    ),
+    "Server-level authority is unsafe or unobservable.",
+  );
+  for (const stderr of [
+    undefined,
+    "Msg 18456, Level 14, State 1\nLogin failed for user 'sa'.",
+    "Msg 53230, Level 16, State 1\n",
+  ])
+    assert.equal(verificationFailure(stderr), undefined);
 });

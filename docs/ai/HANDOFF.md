@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-04 by Codex (A6 opened for review)
+Updated: 2026-12-04 by Claude Code (A6 review fix)
 
 ## Current state
 
@@ -30,17 +30,19 @@ Updated: 2026-12-04 by Codex (A6 opened for review)
 
 ## In progress
 
-- A6 (#54) is open for Claude review. Local Docker setup and login provisioning
-  passed. SQL Server 2025 returned `NULL` for the owner preflight server check
-  under database-user impersonation, so apply, runtime status and probes did
-  not run.
+- A6 (#54): Claude reviewed it and fixed two server-level checks that return
+  `NULL` on SQL Server 2025. The owner template now checks the runtime login in
+  the server catalog instead of under `EXECUTE AS USER`. The status script drops
+  `HAS_PERMS_BY_NAME(..., 'SERVER', 'CONTROL SERVER')` and relies on
+  `fn_my_permissions`. A full local run passed on 2026-12-04 (preflight, apply,
+  status, all probes; final transaction count/state 0/0). Ready to merge.
 
 ## Next
 
 1. Owner: confirm Render built `66ebedc` (#52) in the dashboard; check the demo
    subscription's cost stays $0 after a few days; then H8 (Vercel app), H5, H3.
-2. Claude: review the SQL and CI changes in A6 (#54), including the local
-   SQL Server preflight blocker.
+2. Owner: merge A6 (#54). In Git Bash, Docker's CLI may need
+   `/c/Program Files/Docker/Docker/resources/bin` on `PATH`.
 3. Either: H2 (triage TODO/FIXME/HACK comments into GitHub Issues).
 
 ## Owner prerequisites

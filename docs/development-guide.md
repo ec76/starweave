@@ -87,10 +87,11 @@ runs status and rolled-back denial probes through actual runtime login
 connections. It prints step names and verification flags and exits non-zero
 if a check fails. The local app keeps using `sa`.
 
-On the local SQL Server 2025 image tested for A6, the owner preflight stopped
-because SQL Server returned `NULL` for the server-authority check under
-database-user impersonation. This prevents applying the grants and running the
-runtime status and probes.
+Outside Azure SQL Database, the owner template checks the runtime login's
+server roles and permissions in the server catalog, because database-user
+impersonation cannot see server scope. The runtime status script repeats that
+check through the actual login, using `fn_my_permissions`, because
+`HAS_PERMS_BY_NAME` returns `NULL` for server permissions of a plain SQL login.
 
 `SQL_TRUST_SERVER_CERTIFICATE=1` is accepted only for `sql-password` on
 `localhost` or `127.0.0.1`; App Service always uses its managed identity. If the

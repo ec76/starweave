@@ -48,6 +48,26 @@ export function configureSql(sql, { database, login, apply }) {
   );
 }
 
+export function verificationFailure(stderr) {
+  const lines = (stderr ?? "").split(/\r?\n/);
+  const index = lines.findIndex((line) => /^Msg 5323\d,/.test(line));
+  const message = index < 0 ? "" : (lines[index + 1] ?? "").trim();
+  return /^[\w ,.'/-]{1,200}$/.test(message) ? message : undefined;
+}
+
+// Error number and batch line only: safe to print, unlike SQL message text.
+export function sqlErrorReference(stderr) {
+  const match = /^Msg (\d+), Level \d+, State \d+(?:, .*)?, Line (\d+)/m.exec(
+    stderr ?? "",
+  );
+  if (match) return `Msg ${match[1]}, line ${match[2]}`;
+  if (/Cannot open database/i.test(stderr ?? ""))
+    return "database not found; run npm run db:setup:called-together";
+  if (/Login failed/i.test(stderr ?? ""))
+    return "SQL login failed; check the local SQL password settings";
+  return undefined;
+}
+
 function runSql(label, { database, login, password }, sql, expectedFlags = {}) {
   console.log(label);
   const result = spawnSync(
@@ -103,15 +123,16 @@ function runSql(label, { database, login, password }, sql, expectedFlags = {}) {
     if (seen.has(flag))
       console.log(`${flag}=${seen.get(flag) ? expected : "FAILED"}`);
   }
-  // SQL and Docker diagnostics can contain credentials or local settings.
-  if (
-    result.stderr?.includes("Server-level authority is unsafe or unobservable.")
-  )
-    throw new Error(
-      `${label} Server-level authority is unsafe or unobservable.`,
-    );
+  // SQL and Docker diagnostics can contain credentials or local settings, so
+  // only the verification scripts' own messages (53230-53239) are shown.
+  const failure = verificationFailure(result.stderr);
+  if (failure) throw new Error(`${label}: ${failure}`);
+  if (result.error?.code === "ENOENT")
+    throw new Error(`${label}: Docker CLI not found on PATH.`);
   if (result.error || result.status !== 0)
-    throw new Error(`${label} SQL command failed.`);
+    throw new Error(
+      `${label} SQL command failed (${sqlErrorReference(result.stderr) ?? `exit ${result.status}`}).`,
+    );
   if (Object.keys(expectedFlags).some((flag) => seen.get(flag) !== true))
     throw new Error(`${label} Required flags missing or failed.`);
 }
@@ -145,6 +166,7 @@ IF SUSER_ID(N'${login}') IS NULL
     CREATE LOGIN [${login}] WITH PASSWORD = '${password}', CHECK_POLICY = ON;
 ELSE
     ALTER LOGIN [${login}] WITH PASSWORD = '${password}', CHECK_POLICY = ON;
+ALTER LOGIN [${login}] ENABLE;
 
 IF USER_ID(N'${login}') IS NULL
     CREATE USER [${login}] FOR LOGIN [${login}];
