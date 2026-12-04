@@ -129,6 +129,10 @@ ADMIN_AUTH_ENABLED=1
 ADMIN_AUTH_OWNER_VERIFIED=1
 ```
 
+Bootstrap needs all five `SQL_*` settings plus the Resend settings
+(`AUTH_EMAIL_DELIVERY`, `RESEND_API_KEY`, `AUTH_EMAIL_FROM_*`, and
+`AUTH_EMAIL_RECIPIENT_ALLOWLIST`).
+
 The two flags here apply only to the local bootstrap command and let it validate
 and send the configured Resend email. Set the same new auth secret in Render
 using the generation command in part 2. Leave Render's two flags at `0` for now.
@@ -138,7 +142,10 @@ password for `SQL_PASSWORD`.
 
 ### Open temporary access and check migrations
 
-Authenticate Azure CLI to the subscription containing the demo SQL server.
+In the Azure portal, open the SQL server's **Networking** page, choose
+**Add your client IPv4 address**, and save the rule.
+
+Alternatively, authenticate Azure CLI to the subscription containing the demo SQL server.
 Use the current public IPv4 shown by **Add your client IPv4 address** on the
 Azure SQL logical server Networking page. Use it for both ends of the rule
 so it admits only that address (/32). [Azure CLI firewall-rule reference](https://learn.microsoft.com/en-us/cli/azure/sql/server/firewall-rule)
@@ -154,7 +161,11 @@ if ($DemoIp -notmatch '^(\d{1,3}\.){3}\d{1,3}$' -or $DemoIp -eq '0.0.0.0') {
 }
 az sql server firewall-rule create --subscription $DemoSubscription --resource-group $DemoResourceGroup --server sql-called-together-demo --name $DemoRule --start-ip-address $DemoIp --end-ip-address $DemoIp --output none
 if ($LASTEXITCODE -ne 0) { throw 'Temporary firewall rule creation failed.' }
+```
 
+With either method, check migration status once the rule is in place.
+
+```powershell
 npm.cmd run db:status:called-together -- --env-file=.env.demo
 ```
 
@@ -199,16 +210,16 @@ npm.cmd run verify:public-articles --workspace=called-together -- --env-file=.en
 
 Bootstrap once for an empty account store. The default invocation is a dry run
 that prints the target. Check the database before running with `--apply`.
+Replace both placeholders in the commands below with the allowed owner email and
+administrator display name. Keep the quotation marks around each value.
 
 ```powershell
-$DemoAdminEmail = Read-Host 'Allowed owner email'
-$DemoAdminName = Read-Host 'Administrator display name'
-npm.cmd run auth:bootstrap:called-together -- --env-file=.env.demo --email "$DemoAdminEmail" --name "$DemoAdminName"
+npm.cmd run auth:bootstrap:called-together -- --env-file=.env.demo --email "<allowed owner email>" --name "<administrator display name>"
 if ($LASTEXITCODE -ne 0) { throw 'Bootstrap dry run failed.' }
 ```
 
 ```powershell
-npm.cmd run auth:bootstrap:called-together -- --env-file=.env.demo --email "$DemoAdminEmail" --name "$DemoAdminName" --apply
+npm.cmd run auth:bootstrap:called-together -- --env-file=.env.demo --email "<allowed owner email>" --name "<administrator display name>" --apply
 ```
 
 Expect the pending-account message naming Resend and confirm receipt of the email.
@@ -222,6 +233,10 @@ npm.cmd run auth:notify --workspace=called-together -- --env-file=.env.demo --ru
 Close the SQL sessions and remove the temporary rule whether the work succeeds or
 fails. Delete the local operator files after use and keep the credentials in the
 password manager.
+
+If you created the rule in the Azure portal, return to the SQL server's
+**Networking** page, delete the temporary rule, and save. If you used Azure CLI,
+run the commands below.
 
 ```powershell
 az sql server firewall-rule delete --subscription $DemoSubscription --resource-group $DemoResourceGroup --server sql-called-together-demo --name $DemoRule --output none

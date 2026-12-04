@@ -16,9 +16,9 @@ monorepo for independent applications with their own pages and deployments.
 Preserve workspace package names such as `@repo/ui` and the current `apps/web`
 and `apps/storybook` paths unless a task explicitly changes them.
 `apps/web` deploys its static export to Cloudflare (`apps/web/wrangler.jsonc`,
-worker `starweave-web`). Called Together has no hosted environment until TASKS
-A8 ([ADR 0001](docs/adr/0001-leave-azure-for-free-dev-hosting.md),
-[ADR 0002](docs/adr/0002-retire-azure-hosting.md)).
+worker `starweave-web`). The Called Together demo runs on Render with the Azure
+SQL free offer ([ADR 0003](docs/adr/0003-hosted-demo-on-render-and-azure-sql-free.md)).
+The previous Azure hosting was retired ([ADR 0002](docs/adr/0002-retire-azure-hosting.md)).
 
 - Run commands from the repository root using Node.js 24 and npm 11 (11.19.1 or later).
   Install fresh clones with `npm ci`; preserve version requirements and the lockfile.
