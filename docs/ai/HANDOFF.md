@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-04 by Claude Code (H4, H6, H7 and A10 closed)
+Updated: 2026-12-04 by Codex (A6 opened for review)
 
 ## Current state
 
@@ -30,13 +30,17 @@ Updated: 2026-12-04 by Claude Code (H4, H6, H7 and A10 closed)
 
 ## In progress
 
-None.
+- A6 (#54) is open for Claude review. Local Docker setup and login provisioning
+  passed. SQL Server 2025 returned `NULL` for the owner preflight server check
+  under database-user impersonation, so apply, runtime status and probes did
+  not run.
 
 ## Next
 
 1. Owner: confirm Render built `66ebedc` (#52) in the dashboard; check the demo
    subscription's cost stays $0 after a few days; then H8 (Vercel app), H5, H3.
-2. Codex: A6 (SQL-login runtime-permission verification); run `/codex-brief A6` first.
+2. Claude: review the SQL and CI changes in A6 (#54), including the local
+   SQL Server preflight blocker.
 3. Either: H2 (triage TODO/FIXME/HACK comments into GitHub Issues).
 
 ## Owner prerequisites
