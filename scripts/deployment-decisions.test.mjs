@@ -105,7 +105,28 @@ for (const [name, files, expected] of [
     ["scripts/package-called-together.mjs"],
     [false, true],
   ],
+  [
+    "local developer scripts",
+    [
+      "scripts/local-database.mjs",
+      "scripts/local-database.test.mjs",
+      "scripts/local-runtime-permissions.mjs",
+      "scripts/local-runtime-permissions.test.mjs",
+    ],
+    [false, false],
+  ],
+  [
+    "local developer script and root package manifest",
+    ["scripts/local-database.mjs", "package.json"],
+    [true, true],
+  ],
+  [
+    "local developer script and web application",
+    ["scripts/local-runtime-permissions.mjs", "apps/web/app/page.tsx"],
+    [true, false],
+  ],
   ["unknown root script", ["scripts/new-deployment.mjs"], [true, true]],
+  ["unknown local-prefixed script", ["scripts/local-new.mjs"], [true, true]],
   [
     "deleted or unknown package",
     ["packages/removed/src/index.ts"],

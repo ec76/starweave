@@ -64,6 +64,13 @@ export function affectedApplication(
         };
       continue;
     }
+    // Local developer and operator scripts are not deployed.
+    if (
+      /^scripts\/(?:local-database|local-runtime-permissions)(?:\.test)?\.mjs$/.test(
+        file,
+      )
+    )
+      continue;
     if (
       /^scripts\/(?:package-called-together|verify-called-together|called-together-artifact)\.mjs$/.test(
         file,
