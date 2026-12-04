@@ -20,8 +20,7 @@ Updated: 2026-12-04 by Claude Code (H2 triaged; H5, H8 done by owner)
 - The old Azure subscription is disabled and is deleted on 2027-01-01 (ADR 0002).
 - `.claude/**`, `CLAUDE.md` and the local developer scripts
   (`scripts/local-database.mjs`, `scripts/local-runtime-permissions.mjs` and tests)
-  no longer deploy (H6 #52, H9 #58). The H9 merge itself redeployed both apps
-  (selection logic changed); run green.
+  no longer deploy (H6 #52, H9 #58). Render deployed `84bed47` (#58); cost $0.
 - Brief workflow (#57): `/codex-brief` prints the brief only; Codex saves it to
   `docs/ai/briefs/<id>.md` in its own PR. `/handoff` starts a fresh branch when
   the current one is merged. Codex and Claude shared one checkout this session:
@@ -30,9 +29,8 @@ Updated: 2026-12-04 by Claude Code (H2 triaged; H5, H8 done by owner)
   (passed 2026-12-04). Local scripts need `apps/called-together/.env.local` (or `.off`).
 - Merged 2026-12-03/04: #44 A7, #45 npm range, #46 A8, #48 H7, #49–#50 briefs and
   A10, #51 H4, #52 H6, #53 handoff, #54 A6, #55 handoff, #56 H9 brief, #57 brief
-  workflow, #58 H9. Local `[gone]` branches deleted; merged branches deleted (H5).
-- H2: no TODO/FIXME/HACK markers in tracked files or history; the OneDrive copy
-  is the remaining place to check (H3).
+  workflow, #58 H9. Owner 2026-12-04: merged branches deleted (H5), Vercel
+  removed (H8). H2: no TODO/FIXME/HACK in tracked files; check OneDrive (H3).
 - Stashes `stash@{0}` (password accounts) and `stash@{1}` (Entra foundation) are
   kept; decide whether to drop them before H3.
 
@@ -44,10 +42,6 @@ None.
 
 1. Owner: H3 (retire the OneDrive copy; grep it for TODO/FIXME/HACK first).
 2. Then: review GitHub Issues for `ec76/starweave` and add new tasks here.
-
-Owner-verified 2026-12-04: Render deployed `84bed47` (#58); demo subscription
-cost $0; Vercel app access removed (H8);
-merged local and remote branches deleted (H5).
 
 ## Owner prerequisites
 
