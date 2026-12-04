@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-04 by Claude Code (A6 review fix)
+Updated: 2026-12-04 by Claude Code (A6 merged and deployed)
 
 ## Current state
 
@@ -14,35 +14,32 @@ Updated: 2026-12-04 by Claude Code (A6 review fix)
   (ADR 0003), backed by an Azure SQL free-offer database (Central US) in a new
   pay-as-you-go subscription with a $1 budget alert. A green `main` run that
   selects Called Together calls the Render deploy hook (#46).
-- Owner-verified 2026-12-04: migrations 0001–0008 applied; `ct_runtime` permissions
-  applied and status-checked; `/api/health` and `/api/articles` (empty list) work;
-  administrator bootstrapped via Resend; setup code, password sign-in, `/admin` and
-  sign-out all work. Render sign-in flags are on.
-- The SQL firewall admits only Render's Virginia ranges. Owner operators use a
-  temporary /32 rule, deleted after use (done).
-- After every Render deploy-hook run, check the Render dashboard: CI only sees that
-  the hook was accepted, not whether Render's build succeeded.
+- Demo owner-verified 2026-12-04: migrations 0001–0008, `ct_runtime` permissions,
+  health and articles APIs, bootstrap via Resend, sign-in, `/admin`, sign-out.
+- The SQL firewall admits only Render's ranges (owner uses a temporary /32 rule).
+  CI only sees that the Render deploy hook was accepted: check Render's dashboard.
 - The old Azure subscription is disabled and is deleted on 2027-01-01 (ADR 0002).
-- `.claude/**` and `CLAUDE.md` changes no longer deploy (H6, #52). The #52 `main`
-  run deployed both apps once (selection script changed) and both checks passed.
+- `.claude/**` and `CLAUDE.md` changes no longer deploy (H6, #52).
+- Local runtime-permission check (A6, #54): `npm run db:runtime-permissions:called-together`
+  provisions `ct_runtime_local` on Docker SQL and runs the owner template, status
+  and denial probes as a real SQL login. Full run passed 2026-12-04. Outside Azure,
+  server checks use the server catalog (owner) and `fn_my_permissions` (runtime),
+  because `HAS_PERMS_BY_NAME` server checks return `NULL` on SQL Server 2025.
+- The A6 `main` run deployed both apps (green) although no app code changed: root
+  `scripts/*` count as build inputs (H9).
+- Local scripts need `apps/called-together/.env.local` (sometimes parked as `.off`).
 - Merged 2026-12-03/04: #44 A7, #45 npm range, #46 A8, #48 H7, #49–#50 briefs and
-  A10, #51 H4, #52 H6.
+  A10, #51 H4, #52 H6, #53 handoff, #54 A6.
 
 ## In progress
 
-- A6 (#54): Claude reviewed it and fixed two server-level checks that return
-  `NULL` on SQL Server 2025. The owner template now checks the runtime login in
-  the server catalog instead of under `EXECUTE AS USER`. The status script drops
-  `HAS_PERMS_BY_NAME(..., 'SERVER', 'CONTROL SERVER')` and relies on
-  `fn_my_permissions`. A full local run passed on 2026-12-04 (preflight, apply,
-  status, all probes; final transaction count/state 0/0). Ready to merge.
+None.
 
 ## Next
 
 1. Owner: confirm Render built `66ebedc` (#52) in the dashboard; check the demo
    subscription's cost stays $0 after a few days; then H8 (Vercel app), H5, H3.
-2. Owner: merge A6 (#54). In Git Bash, Docker's CLI may need
-   `/c/Program Files/Docker/Docker/resources/bin` on `PATH`.
+2. Codex: H9 (local developer scripts shouldn't deploy); run `/codex-brief H9` first.
 3. Either: H2 (triage TODO/FIXME/HACK comments into GitHub Issues).
 
 ## Owner prerequisites
