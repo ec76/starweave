@@ -10,45 +10,72 @@ import {
   Typography,
 } from "@mui/material";
 import type {
-  PendingProfile,
   ProfileHistory,
   ProfileReviewOutcome,
+  ProfileReviewQueue,
 } from "../../../domain/profiles";
 import { useCsrf } from "../auth-controls";
 import { ActivityTime } from "../activity-time";
+import { AdminPageHeader } from "../admin-shell";
 import {
+  panelSx,
   postProfileAction,
   ProfileContentView,
   RevisionCard,
+  touchLinkSx,
 } from "../profiles/profile-revision";
 
-export function PendingProfiles({
-  pending,
+const backLink = (
+  <Link href="/admin/reviews" sx={touchLinkSx}>
+    Back to profile reviews
+  </Link>
+);
+
+/** A page-level state that still has one H1: restricted, unavailable or empty. */
+export function ReviewNotice({
+  title,
+  severity,
+  children,
+  back = true,
 }: {
-  pending: readonly PendingProfile[];
+  title: string;
+  severity: "error" | "info";
+  children: React.ReactNode;
+  back?: boolean;
 }) {
   return (
+    <Stack spacing={2}>
+      <AdminPageHeader title={title} />
+      <Alert severity={severity}>{children}</Alert>
+      {back && backLink}
+    </Stack>
+  );
+}
+
+export function PendingProfiles({ queue }: { queue: ProfileReviewQueue }) {
+  return (
     <Stack spacing={3}>
-      <Typography component="h1" variant="h3">
-        Profile reviews
+      <AdminPageHeader
+        title="Profile reviews"
+        description="Approving a submitted revision publishes it immediately."
+      />
+      <Typography component="h2" variant="h2">
+        Awaiting review
       </Typography>
-      {pending.length === 0 && (
+      {queue.pending.length === 0 && (
         <Typography>No author profiles are awaiting review.</Typography>
       )}
-      {pending.map((profile) => (
-        <Paper
-          key={profile.submissionId}
-          variant="outlined"
-          sx={{ p: { xs: 2, sm: 3 } }}
-        >
+      {queue.pending.map((profile) => (
+        <Paper key={profile.submissionId} variant="outlined" sx={panelSx}>
           <Stack spacing={1}>
-            <Link
-              href={`/admin/reviews?profile=${profile.id}`}
-              variant="h5"
-              component="a"
-            >
-              {profile.displayName}
-            </Link>
+            <Typography component="h3" variant="h3">
+              <Link
+                href={`/admin/reviews?profile=${profile.id}`}
+                sx={touchLinkSx}
+              >
+                {profile.displayName}
+              </Link>
+            </Typography>
             <Typography>
               Revision {profile.revisionNumber} · submitted by{" "}
               {profile.submittedBy} ·{" "}
@@ -62,14 +89,44 @@ export function PendingProfiles({
           </Stack>
         </Paper>
       ))}
+      <Typography component="h2" variant="h2">
+        Recently reviewed
+      </Typography>
+      {queue.recent.length === 0 && (
+        <Typography>No completed reviews yet.</Typography>
+      )}
+      {queue.recent.map((review) => (
+        <Paper key={review.decisionId} variant="outlined" sx={panelSx}>
+          <Stack spacing={1}>
+            <Typography component="h3" variant="h3">
+              <Link
+                href={`/admin/reviews?profile=${review.id}`}
+                sx={touchLinkSx}
+              >
+                {review.displayName}
+              </Link>
+            </Typography>
+            <Typography>
+              Revision {review.revisionNumber} ·{" "}
+              {review.outcome === "approved" ? "approved" : "changes requested"}{" "}
+              by {review.reviewedBy}
+              {review.selfReview && review.outcome === "approved"
+                ? " (self-approval)"
+                : ""}{" "}
+              · <ActivityTime instant={review.decidedAt} />
+            </Typography>
+          </Stack>
+        </Paper>
+      ))}
     </Stack>
   );
 }
 
 /**
  * The submitted snapshot beside what visitors see now, with the decision form.
- * `selfReview` and `canDecide` mirror the server rule so the form can explain it;
- * the database enforces it again when the decision is recorded.
+ * Without an open submission it shows the profile's review history read-only.
+ * `selfReview` and `canDecide` come from `reviewIndependence`, the same rule the
+ * service and database enforce.
  */
 export function ProfileReview({
   profile,
@@ -94,15 +151,30 @@ export function ProfileReview({
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<ProfileReviewOutcome | null>(null);
   const [error, setError] = useState("");
-  if (!submission || !submitted)
+  const history = (
+    <>
+      <Typography component="h2" variant="h2">
+        Revision history
+      </Typography>
+      {profile.revisions.map((revision) => (
+        <RevisionCard key={revision.id} profile={profile} revision={revision} />
+      ))}
+    </>
+  );
+  if (!submission || !submitted) {
+    const name = (approved ?? profile.revisions[0])?.displayName ?? "Profile";
     return (
-      <Stack spacing={2}>
+      <Stack spacing={3}>
+        <AdminPageHeader title={`Review history: ${name}`} />
         <Alert severity="info">
-          This profile has no submission awaiting review.
+          No submission is awaiting review. Earlier revisions and decisions are
+          listed below.
         </Alert>
-        <Link href="/admin/reviews">Back to profile reviews</Link>
+        {backLink}
+        {history}
       </Stack>
     );
+  }
   const decide = async (outcome: ProfileReviewOutcome) => {
     if (outcome === "changes_requested" && !feedback.trim()) {
       setError("Describe the changes needed before requesting them.");
@@ -127,32 +199,26 @@ export function ProfileReview({
   };
   return (
     <Stack spacing={3}>
-      <Typography component="h1" variant="h3">
-        Review {submitted.displayName}
-      </Typography>
+      <AdminPageHeader
+        title={`Review ${submitted.displayName}`}
+        description="Approval publishes the submitted revision immediately."
+      />
       <Typography>
         Revision {submitted.number} submitted by {submission.submittedBy} ·{" "}
-        <ActivityTime instant={submission.submittedAt} />. Approval publishes it
-        immediately.
+        <ActivityTime instant={submission.submittedAt} />
       </Typography>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-        <Paper
-          variant="outlined"
-          sx={{ p: { xs: 2, sm: 3 }, flex: 1, overflowWrap: "anywhere" }}
-        >
+      <Stack direction={{ xs: "column", md: "row" }} spacing={3}>
+        <Paper variant="outlined" sx={{ ...panelSx, flex: 1, minWidth: 0 }}>
           <Stack spacing={2}>
-            <Typography component="h2" variant="h5">
+            <Typography component="h2" variant="h3">
               Submitted revision {submitted.number}
             </Typography>
             <ProfileContentView revision={submitted} />
           </Stack>
         </Paper>
-        <Paper
-          variant="outlined"
-          sx={{ p: { xs: 2, sm: 3 }, flex: 1, overflowWrap: "anywhere" }}
-        >
+        <Paper variant="outlined" sx={{ ...panelSx, flex: 1, minWidth: 0 }}>
           <Stack spacing={2}>
-            <Typography component="h2" variant="h5">
+            <Typography component="h2" variant="h3">
               {approved
                 ? `Currently public: revision ${approved.number}`
                 : "Currently public"}
@@ -180,11 +246,11 @@ export function ProfileReview({
               ? `Revision ${submitted.number} approved and published.`
               : "Changes requested. The writer can now see your feedback."}
           </Typography>
-          <Link href="/admin/reviews">Back to profile reviews</Link>
+          {backLink}
         </Stack>
       ) : (
         canDecide && (
-          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+          <Paper variant="outlined" sx={panelSx}>
             <Stack spacing={2}>
               <TextField
                 label="Feedback for the writer"
@@ -218,12 +284,7 @@ export function ProfileReview({
           </Paper>
         )
       )}
-      <Typography component="h2" variant="h4">
-        Revision history
-      </Typography>
-      {profile.revisions.map((revision) => (
-        <RevisionCard key={revision.id} profile={profile} revision={revision} />
-      ))}
+      {history}
     </Stack>
   );
 }

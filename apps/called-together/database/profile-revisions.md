@@ -39,7 +39,9 @@ writer may keep saving while it waits, but cannot submit again until an Approver
 decides. A revision is submitted at most once, so resubmission after feedback
 requires a new save.
 
-Approvers find pending profiles at `/admin/reviews` and either request changes
+Approvers find pending profiles at `/admin/reviews`, which also lists the 50
+most recent decisions (migration 0010) so completed reviews and their history can
+be reopened. Approvers either request changes
 (feedback required) or approve (feedback optional). `AuthorProfileReviewDecisions`
 records the decision, feedback, reviewer and time. The decision names both the
 submission and the inspected revision; a decided, replaced or mismatched
@@ -57,7 +59,7 @@ event carries `Reason='self_approval'`. Administrator alone grants nothing.
 Saves, submissions and decisions append `profile_saved`, `profile_submitted`,
 `profile_changes_requested` and `profile_approved` events, with `AuthorId` and
 `ProfileRevisionId`. Submissions and decisions are immutable (53320). The
-migration alters `AuthorProfileOperation` and `AuthListActivity` in place, so the
+migrations alter `AuthorProfileOperation` and `AuthListActivity` in place, so the
 existing `EXECUTE` grants still apply and no new grant is needed.
 
 Runtime access requires an owner-reviewed object-level `EXECUTE` grant on

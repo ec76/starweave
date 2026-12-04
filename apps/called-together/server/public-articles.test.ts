@@ -227,6 +227,31 @@ describe("published article detail API", () => {
     expect((await detail(request(), context())).status).toBe(404);
     expect(query).toHaveBeenCalledTimes(2);
   });
+  it("serves the newly approved author attribution on the next anonymous request", async () => {
+    query.mockResolvedValueOnce({ recordset: [row] }).mockResolvedValueOnce({
+      recordset: [
+        {
+          ...row,
+          AuthorDisplayName: "Newly approved name",
+          AuthorBiography: "Newly approved biography",
+        },
+      ],
+    });
+    const before = await detail(request(), context());
+    uncached(before);
+    expect((await before.json()).author).toMatchObject({
+      displayName: "Fictional author",
+    });
+    // An approval commits between requests; dbo.PublicArticles reads the
+    // approved revision, and nothing in the route caches the previous one.
+    const after = await detail(request(), context());
+    uncached(after);
+    expect((await after.json()).author).toMatchObject({
+      displayName: "Newly approved name",
+      biography: "Newly approved biography",
+    });
+    expect(query).toHaveBeenCalledTimes(2);
+  });
   it.each([
     "not JSON",
     "{}",

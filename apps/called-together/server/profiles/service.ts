@@ -7,9 +7,9 @@ import {
 } from "../../domain/accounts";
 import {
   ProfileError,
-  type PendingProfile,
   type ProfileContent,
   type ProfileHistory,
+  type ProfileReviewQueue,
   type ProfileReviewOutcome,
   type ProfileSummary,
 } from "../../domain/profiles";
@@ -42,7 +42,7 @@ export interface ProfileRepository {
     profileId: string,
     expectedRevisionId: string,
   ): Promise<string>;
-  listPending(sessionId: string): Promise<PendingProfile[]>;
+  reviewQueue(sessionId: string): Promise<ProfileReviewQueue>;
   readForReview(
     sessionId: string,
     profileId: string,
@@ -124,8 +124,9 @@ export function profileService(repository: ProfileRepository) {
         reference(form.get("expectedRevisionId")),
       );
     },
-    listPending(session: AdminSession | null) {
-      return repository.listPending(requireRoles(session, ["Approver"]).id);
+    /** Submissions awaiting review and recently completed reviews. */
+    reviewQueue(session: AdminSession | null) {
+      return repository.reviewQueue(requireRoles(session, ["Approver"]).id);
     },
     readForReview(session: AdminSession | null, id: string) {
       const current = requireRoles(session, ["Approver"]);

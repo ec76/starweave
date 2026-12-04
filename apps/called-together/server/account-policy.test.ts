@@ -5,6 +5,7 @@ import { activityFilter } from "./admin/activity.ts";
 import {
   requireEditorialRole,
   requireIndependentApprover,
+  reviewIndependence,
   requireRoles,
   accountIssuer,
 } from "../domain/accounts";
@@ -97,6 +98,22 @@ describe("account and audit policy", () => {
         ownerActorId: other,
       }),
     ).toThrow("Access required");
+  });
+  it("gives pages the same self-approval result the service enforces", () => {
+    const own = { createdByActorId: other, ownerActorId: id };
+    expect(reviewIndependence(session(["Writer", "Approver"]), own)).toEqual({
+      selfApproval: true,
+      allowed: false,
+    });
+    expect(
+      reviewIndependence(session(["Administrator", "Writer", "Approver"]), own),
+    ).toEqual({ selfApproval: true, allowed: true });
+    expect(
+      reviewIndependence(session(["Administrator", "Writer"]), {
+        createdByActorId: other,
+        ownerActorId: other,
+      }),
+    ).toEqual({ selfApproval: false, allowed: false });
   });
   it("bounds activity paging and validates exact dates, account IDs and event filters", () => {
     expect(

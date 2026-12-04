@@ -20,7 +20,7 @@ const fake = (
   read: vi.fn(),
   list: vi.fn(),
   submit: vi.fn(),
-  listPending: vi.fn(),
+  reviewQueue: vi.fn(),
   readForReview: vi.fn(),
   review: vi.fn(),
   ...overrides,
@@ -170,7 +170,7 @@ it.each(
   const repository = fake();
   const service = profileService(repository);
   const current = { ...session, roles };
-  expect(() => service.listPending(current)).toThrow("Access required");
+  expect(() => service.reviewQueue(current)).toThrow("Access required");
   expect(() => service.readForReview(current, ids.profile)).toThrow(
     "Access required",
   );

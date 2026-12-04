@@ -125,25 +125,81 @@ it("explains self-review and hides the decision form when it is not allowed", ()
   ).toBeNull();
 });
 
-it("lists pending profiles with links to review them", () => {
+it("lists pending and recently reviewed profiles with 44px links to their history", () => {
   renderWithProviders(
     <PendingProfiles
-      pending={[
-        {
-          id: "profile",
-          displayName: "Submitted name",
-          submissionId: "sub-2",
-          revisionId: "rev-2",
-          revisionNumber: 2,
-          submittedBy: "Writer",
-          submittedAt: "2026-12-01T11:00:00.000Z",
-          hasApprovedRevision: false,
-        },
-      ]}
+      queue={{
+        pending: [
+          {
+            id: "profile",
+            displayName: "Submitted name",
+            submissionId: "sub-2",
+            revisionId: "rev-2",
+            revisionNumber: 2,
+            submittedBy: "Writer",
+            submittedAt: "2026-12-01T11:00:00.000Z",
+            hasApprovedRevision: false,
+          },
+        ],
+        recent: [
+          {
+            decisionId: "decision-1",
+            id: "reviewed",
+            displayName: "Reviewed name",
+            revisionNumber: 1,
+            outcome: "changes_requested",
+            reviewedBy: "Approver One",
+            decidedAt: "2026-12-01T12:00:00.000Z",
+            selfReview: false,
+          },
+        ],
+      }}
     />,
+  );
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+    "Profile reviews",
   );
   expect(
     screen.getByRole("link", { name: "Submitted name" }).getAttribute("href"),
   ).toBe("/admin/reviews?profile=profile");
+  expect(
+    screen.getByRole("link", { name: "Reviewed name" }).getAttribute("href"),
+  ).toBe("/admin/reviews?profile=reviewed");
+  expect(screen.getByText(/changes requested by Approver One/)).toBeTruthy();
   expect(screen.getByText("First public profile.")).toBeTruthy();
+});
+
+it("keeps a completed review inspectable without a decision form", () => {
+  stubFetch(() => Response.json({}));
+  renderWithProviders(
+    <ProfileReview
+      profile={{
+        ...profile,
+        openSubmissionId: null,
+        approvedRevisionId: "rev-2",
+        submissions: [
+          {
+            ...profile.submissions[0]!,
+            decision: {
+              outcome: "approved",
+              feedback: "Looks right.",
+              reviewedBy: "Approver One",
+              decidedAt: "2026-12-01T12:00:00.000Z",
+              selfReview: false,
+            },
+          },
+        ],
+      }}
+      selfReview={false}
+      canDecide
+    />,
+  );
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+    "Review history: Submitted name",
+  );
+  expect(screen.getByText("Looks right.")).toBeTruthy();
+  expect(screen.getByText("Biography: Biography 1")).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Approve and publish" }),
+  ).toBeNull();
 });

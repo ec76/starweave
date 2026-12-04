@@ -32,28 +32,40 @@ export function requireEditorialRole(
 ) {
   return requireRoles(session, allowed);
 }
+export interface ReviewSubject {
+  createdByActorId: string | null;
+  ownerActorId: string | null;
+}
 /**
- * Review decisions require Approver. Deciding on a revision one created, or on
- * content one owns, is self-approval: only an Administrator who also holds Writer
- * and Approver may do it, and the caller must record it. The database repeats
- * this check inside the decision's transaction.
+ * Deciding on a revision one created, or on content one owns, is self-approval:
+ * only an Administrator who also holds Writer and Approver may do it, and it is
+ * always recorded. Pages use this result to explain the rule; services enforce it
+ * with `requireIndependentApprover`, and the database repeats it atomically.
  */
-export function requireIndependentApprover(
-  session: AdminSession | null,
-  subject: { createdByActorId: string | null; ownerActorId: string | null },
+export function reviewIndependence(
+  session: Pick<AdminSession, "actorId" | "roles">,
+  subject: ReviewSubject,
 ) {
-  const current = requireEditorialRole(session, ["Approver"]);
-  const actor = current.actorId.toLowerCase();
+  const actor = session.actorId.toLowerCase();
   const selfApproval = [subject.createdByActorId, subject.ownerActorId].some(
     (id) => id?.toLowerCase() === actor,
   );
-  if (
-    selfApproval &&
-    !(["Administrator", "Writer"] as const).every((role) =>
-      current.roles.includes(role),
-    )
-  )
-    throw new AdminAccessError(403);
+  const allowed =
+    session.roles.includes("Approver") &&
+    (!selfApproval ||
+      (["Administrator", "Writer"] as const).every((role) =>
+        session.roles.includes(role),
+      ));
+  return { selfApproval, allowed };
+}
+/** Review decisions require Approver and pass `reviewIndependence`. */
+export function requireIndependentApprover(
+  session: AdminSession | null,
+  subject: ReviewSubject,
+) {
+  const current = requireEditorialRole(session, ["Approver"]);
+  const { selfApproval, allowed } = reviewIndependence(current, subject);
+  if (!allowed) throw new AdminAccessError(403);
   return { session: current, selfApproval };
 }
 export function accountEmail(value: unknown): string {

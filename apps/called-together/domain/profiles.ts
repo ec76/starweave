@@ -52,6 +52,21 @@ export interface PendingProfile {
   submittedAt: string;
   hasApprovedRevision: boolean;
 }
+/** A completed review decision, listed so Approvers can reopen its history. */
+export interface ReviewedProfile {
+  decisionId: string;
+  id: string;
+  displayName: string;
+  revisionNumber: number;
+  outcome: ProfileReviewOutcome;
+  reviewedBy: string;
+  decidedAt: string;
+  selfReview: boolean;
+}
+export interface ProfileReviewQueue {
+  pending: PendingProfile[];
+  recent: ReviewedProfile[];
+}
 export class ProfileError extends Error {
   constructor(
     message: string,

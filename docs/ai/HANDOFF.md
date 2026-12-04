@@ -42,12 +42,17 @@ Updated: 2026-12-04 by Claude Code (E1 #26 profile review and approval)
 ## In progress
 
 - Draft PR for E1 (#26) awaiting review and merge.
+- Codex reviewed PR #63 at `82a056f` (6 inline comments). Claude addressed them:
+  design-standard headings, 12px panels and 44px links; shared
+  `reviewIndependence` policy; migration 0010 lists recent decisions so Approvers
+  can reopen completed reviews; a public-reader test for attribution after
+  approval. Concurrency probes 11–17 still need the owner to run them.
 
 ## Next
 
-1. Owner: review the E1 PR. Optionally run concurrency probes 11–17 against
-   `e1_migration_test` (two connections; see `database/profile-revisions.md`).
-2. Owner, after merge: on the Render demo, apply 0009 (`db:migrate -- --apply`
+1. Owner: apply 0010 locally and to `e1_migration_test`, then run concurrency
+   probes 11–17 there (two connections; see `database/profile-revisions.md`).
+2. Owner, after merge: on the Render demo, apply 0009 and 0010 (`db:migrate -- --apply`
    with the demo env file) and grant `ct_runtime` EXECUTE on
    `dbo.AuthorProfileOperation`. `password-runtime-permissions.sql` never granted it,
    so profile pages probably fail on the demo today.

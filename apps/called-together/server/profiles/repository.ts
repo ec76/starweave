@@ -4,6 +4,7 @@ import { database } from "../database";
 import {
   ProfileError,
   type PendingProfile,
+  type ProfileReviewQueue,
   type ProfileContent,
   type ProfileHistory,
   type ProfileRevision,
@@ -114,19 +115,31 @@ export const profiles: ProfileRepository = {
       (await operation(sessionId, "submit", { id, expected })).recordset[0].id,
     );
   },
-  async listPending(sessionId) {
-    return (await operation(sessionId, "review_list")).recordset.map(
-      (row): PendingProfile => ({
+  async reviewQueue(sessionId): Promise<ProfileReviewQueue> {
+    const result = await operation(sessionId, "review_list");
+    const sets = result.recordsets as sql.IRecordSet<Record<string, unknown>>[];
+    return {
+      pending: (sets[0] ?? []).map((row): PendingProfile => ({
         id: String(row.id),
         displayName: String(row.displayName),
         submissionId: String(row.submissionId),
         revisionId: String(row.revisionId),
         revisionNumber: Number(row.revisionNumber),
         submittedBy: String(row.submittedBy),
-        submittedAt: iso(row.submittedAt),
+        submittedAt: iso(row.submittedAt as Date),
         hasApprovedRevision: Boolean(row.hasApprovedRevision),
-      }),
-    );
+      })),
+      recent: (sets[1] ?? []).map((row) => ({
+        decisionId: String(row.decisionId),
+        id: String(row.id),
+        displayName: String(row.displayName),
+        revisionNumber: Number(row.revisionNumber),
+        outcome: row.decision as ProfileReviewOutcome,
+        reviewedBy: String(row.reviewedBy),
+        decidedAt: iso(row.decidedAt as Date),
+        selfReview: Boolean(row.selfReview),
+      })),
+    };
   },
   readForReview: (sessionId, id) => readHistory(sessionId, "review_read", id),
   async review(sessionId, decision) {

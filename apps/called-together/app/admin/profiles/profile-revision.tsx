@@ -6,6 +6,20 @@ import type {
   ProfileSubmission,
 } from "../../../domain/profiles";
 import { ActivityTime } from "../activity-time";
+import { tokens } from "../../design-tokens";
+
+/** Outlined admin panel surface: 12px corners and card padding (design standard). */
+export const panelSx = {
+  p: tokens.layout.card,
+  borderRadius: tokens.radius.surface,
+  overflowWrap: "anywhere",
+} as const;
+/** Standalone links keep a 44px touch target. */
+export const touchLinkSx = {
+  display: "inline-flex",
+  alignItems: "center",
+  minHeight: 44,
+} as const;
 
 /** Posts one profile action; resolves to an error message, or null on success. */
 export async function postProfileAction(
@@ -70,16 +84,13 @@ export function RevisionCard({
   const decision = submission?.decision;
   const pending = submission && submission.id === profile.openSubmissionId;
   return (
-    <Paper
-      variant="outlined"
-      sx={{ p: { xs: 2, sm: 3 }, overflowWrap: "anywhere" }}
-    >
+    <Paper variant="outlined" sx={panelSx}>
       <Stack spacing={2}>
         <Stack
           direction="row"
           sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}
         >
-          <Typography component="h3" variant="h5">
+          <Typography component="h3" variant="h3">
             Revision {revision.number}
           </Typography>
           {revision.id === profile.approvedRevisionId && (

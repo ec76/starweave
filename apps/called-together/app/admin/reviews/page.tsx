@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
-import { Alert, Link } from "@mui/material";
+import { reviewIndependence } from "../../../domain/accounts";
 import { currentAdminSession } from "../../../server/admin/access";
 import { profiles } from "../../../server/profiles/repository";
 import { profileService } from "../../../server/profiles/service";
 import { AdminShell } from "../admin-shell";
 import { AuthControls } from "../auth-controls";
-import { PendingProfiles, ProfileReview } from "./profile-review";
+import { PendingProfiles, ProfileReview, ReviewNotice } from "./profile-review";
 
 export default async function ReviewsPage({
   searchParams,
@@ -17,7 +17,9 @@ export default async function ReviewsPage({
   let content;
   if (!session.roles.includes("Approver"))
     content = (
-      <Alert severity="error">Profile reviews require the Approver role.</Alert>
+      <ReviewNotice title="Profile reviews" severity="error" back={false}>
+        Profile reviews require the Approver role.
+      </ReviewNotice>
     );
   else
     try {
@@ -26,7 +28,7 @@ export default async function ReviewsPage({
       const service = profileService(profiles);
       if (!params.profile)
         content = (
-          <PendingProfiles pending={await service.listPending(session)} />
+          <PendingProfiles queue={await service.reviewQueue(session)} />
         );
       else {
         const profile = await service.readForReview(session, params.profile);
@@ -34,32 +36,28 @@ export default async function ReviewsPage({
         const submission = profile.submissions.find(
           (value) => value.id === profile.openSubmissionId,
         );
-        const creator = profile.revisions.find(
-          (value) => value.id === submission?.revisionId,
-        )?.actorId;
-        const actor = session.actorId.toLowerCase();
-        const selfReview = [creator, profile.ownerActorId].some(
-          (id) => id?.toLowerCase() === actor,
-        );
+        const { selfApproval, allowed } = reviewIndependence(session, {
+          createdByActorId:
+            profile.revisions.find(
+              (value) => value.id === submission?.revisionId,
+            )?.actorId ?? null,
+          ownerActorId: profile.ownerActorId,
+        });
         content = (
           <ProfileReview
             key={`${profile.id}:${profile.openSubmissionId ?? "none"}`}
             profile={profile}
-            selfReview={selfReview}
-            canDecide={
-              !selfReview ||
-              (session.roles.includes("Administrator") &&
-                session.roles.includes("Writer"))
-            }
+            selfReview={selfApproval}
+            canDecide={allowed}
           />
         );
       }
     } catch {
       content = (
-        <Alert severity="error">
-          Profile review unavailable.{" "}
-          <Link href="/admin/reviews">Back to profile reviews</Link>
-        </Alert>
+        <ReviewNotice title="Profile review unavailable" severity="error">
+          This profile could not be loaded. Reload, or return to the review
+          list.
+        </ReviewNotice>
       );
     }
   return (

@@ -13,9 +13,11 @@ import type { ProfileContent, ProfileHistory } from "../../../domain/profiles";
 import { useCsrf } from "../auth-controls";
 import {
   latestDecision,
+  panelSx,
   postProfileAction,
   RevisionCard,
   submissionFor,
+  touchLinkSx,
 } from "./profile-revision";
 
 /** What the writer can do next with their latest saved revision. */
@@ -127,7 +129,7 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
   ] as const;
   return (
     <Stack spacing={3}>
-      <Typography component="h1" variant="h3">
+      <Typography component="h1" variant="h1">
         Author profile
       </Typography>
       <Typography>
@@ -146,7 +148,7 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
         csrfToken={csrf.csrfToken}
         csrfReady={!csrf.pending && !csrf.error}
       />
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+      <Paper variant="outlined" sx={panelSx}>
         <Stack
           component="form"
           spacing={2}
@@ -206,6 +208,7 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
           </Button>
           {saved && (
             <Link
+              sx={touchLinkSx}
               href={
                 profile
                   ? `/admin/profiles?profile=${profile.id}`
@@ -216,6 +219,7 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
             </Link>
           )}
           <Link
+            sx={touchLinkSx}
             href={
               profile
                 ? `/admin/profiles?profile=${profile.id}`
@@ -226,7 +230,7 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
           </Link>
         </Stack>
       </Paper>
-      <Typography component="h2" variant="h4">
+      <Typography component="h2" variant="h2">
         Revision history
       </Typography>
       {!profile?.revisions.length && (
