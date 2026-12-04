@@ -282,8 +282,12 @@ test("mixed deployment names select the latest success, ignoring failed renamed 
   assert.equal(result.test.sha, sha(2));
 });
 
-test("production deploys only the Cloudflare website", () => {
-  assert.deepEqual(Object.keys(applications), ["web-cloudflare"]);
+test("production registers both deployment jobs", () => {
+  assert.deepEqual(applications["called-together-render"], {
+    package: "called-together",
+    target: "called-together",
+    jobs: ["Deploy Called Together Demo to Render"],
+  });
   assert.equal(applications["web-cloudflare"].package, "web");
 });
 
@@ -297,7 +301,7 @@ test("Cloudflare baseline ignores retired Azure deployment jobs", async () => {
     },
     { apps: applications },
   ).result;
-  assert.deepEqual(Object.keys(baselines), ["web-cloudflare"]);
+  assert.equal(baselines["called-together-render"].sha, undefined);
   assert.equal(baselines["web-cloudflare"].sha, sha(1));
   const result = await decisions([], {
     apps: applications,
@@ -309,12 +313,17 @@ test("Cloudflare baseline ignores retired Azure deployment jobs", async () => {
   assert.equal(result["web-cloudflare"].deploy, true);
 });
 
-test("production manual targets accept only test", async () => {
+test("production manual targets select either or both sites", async () => {
   const manual = (target) =>
     decisions([], { apps: applications, event: "workflow_dispatch", target });
   assert.equal((await manual("test"))["web-cloudflare"].deploy, true);
-  await assert.rejects(manual("called-together"), /Invalid deploy_target/);
-  await assert.rejects(manual("both"), /Invalid deploy_target/);
+  assert.equal((await manual("test"))["called-together-render"].deploy, false);
+  const demo = await manual("called-together");
+  assert.equal(demo["called-together-render"].deploy, true);
+  assert.equal(demo["web-cloudflare"].deploy, false);
+  assert(
+    Object.values(await manual("both")).every((decision) => decision.deploy),
+  );
 });
 
 test("a later successful legacy-name rerun takes precedence over the new name", async () => {
@@ -470,7 +479,7 @@ for (const scenario of [
         preload,
         `
         const run = ${JSON.stringify(run(1, { head_sha: base }))};
-        const jobs = ${JSON.stringify([job("Deploy", 1), job("Deploy Called Together", 2), job("Deploy Test to Cloudflare", 3)])};
+        const jobs = ${JSON.stringify([job("Deploy", 1), job("Deploy Called Together", 2), job("Deploy Test to Cloudflare", 3), job("Deploy Called Together Demo to Render", 4)])};
         globalThis.fetch = async (url) => {
           if (${JSON.stringify(scenario)} === "api-unavailable") return new Response(null, { status: 403 });
           return Response.json(String(url).includes('/workflows/') ? { workflow_runs: [run] } : { jobs });
@@ -507,8 +516,9 @@ for (const scenario of [
       assert.equal(result.status, 0, result.stdout + result.stderr);
       const expected = scenario !== "unchanged";
       const decisions = readFileSync(output, "utf8");
-      assert.equal(decisions.match(/^deploy-/gm)?.length, 1, decisions);
+      assert.equal(decisions.match(/^deploy-/gm)?.length, 2, decisions);
       assert(decisions.includes(`deploy-web-cloudflare=${expected}`));
+      assert(decisions.includes(`deploy-called-together-render=${expected}`));
       assert(
         readFileSync(summary, "utf8").includes(
           expected ? "Conservative fallback" : head,

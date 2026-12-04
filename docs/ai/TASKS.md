@@ -42,7 +42,7 @@ in `AGENTS.md` before opening a PR.
       [`hosted-demo-setup.md`](hosted-demo-setup.md): Azure subscription, $1
       budget, free-offer database, `ct_runtime` user, Render service with
       authentication closed, `RENDER_DEPLOY_HOOK_URL` GitHub secret.
-- [ ] **A8 `[codex]` Implement the hosted demo** (ADR 0003). Depends on A7a for
+- [ ] **A8 `[codex]` Implement the hosted demo** (ADR 0003, implemented, owner live verification pending). Depends on A7a for
       the live check only. (1) Add a CI deploy job to the Validate and Deploy
       workflow that, on a green `main` run selecting Called Together, POSTs to
       `secrets.RENDER_DEPLOY_HOOK_URL` without echoing it; extend

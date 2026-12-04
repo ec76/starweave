@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -35,6 +36,27 @@ function poolFixture() {
   });
   return { pool, query };
 }
+
+it("preserves the Azure resume number that Tedious drops from the login error", async () => {
+  poolFixture();
+  const database = createDatabase();
+  await database.getPool();
+  const config = mocks.Pool.mock.calls[0]![0];
+  const connection = new EventEmitter();
+  const error = Object.assign(new Error("private driver details"), {
+    code: "ELOGIN",
+  });
+  const mssqlCallback = vi.fn((failure: unknown) => {
+    expect(failure).toMatchObject({ number: 40613 });
+  });
+  connection.once("connect", mssqlCallback);
+  config.beforeConnect(connection);
+  connection.emit("errorMessage", { number: 40613 });
+  connection.emit("connect", error);
+  expect(mssqlCallback).toHaveBeenCalledOnce();
+  expect(connection.listenerCount("errorMessage")).toBe(0);
+  await database.close();
+});
 
 beforeEach(() => {
   vi.resetAllMocks();

@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-03 by Claude Code (A7 designed: ADR 0003 hosted demo on Render + Azure SQL free)
+Updated: 2026-12-03 by Codex (A8 repository implementation)
 
 ## Current state
 
@@ -10,8 +10,9 @@ Updated: 2026-12-03 by Claude Code (A7 designed: ADR 0003 hosted demo on Render 
   `docs/adr/` (0001 leave Azure, 0002 retire Azure hosting, 0003 hosted demo), `.claude/` settings,
   commands and formatter hook.
 - `apps/web` deploys only to Cloudflare: https://starweave-web.eric-crews.workers.dev
-  (A5, #41). Called Together has no hosted environment until A8; CI still builds
-  and smoke-tests its standalone package.
+  (A5, #41). Called Together has a Render demo backed by Azure SQL. The owner
+  verified health and an empty public article list with sign-in closed. A8 adds
+  the validated-commit deploy hook and local operators for the demo.
 - #42 (A9) removed the Azure jobs. Its `main` run (`e5ecd92`) was green with only
   Validate, Select deployments and Deploy Test to Cloudflare; the site returns 200.
 - The Azure subscription is disabled (free credit expired) and is deleted on
@@ -24,7 +25,8 @@ Updated: 2026-12-03 by Claude Code (A7 designed: ADR 0003 hosted demo on Render 
 
 ## In progress
 
-None.
+A8 implementation and PR #46 review fixes are ready for CI. Owner live verification remains pending. After merge the owner runs [part 3](hosted-demo-setup.md#part-3-database-and-sign-in-after-the-a8-pr)
+and verifies setup, sign-in and sign-out on Render.
 
 ## Next
 
@@ -33,13 +35,8 @@ None.
    secret/variables and both Entra apps are deleted, and Azure deletes all three
    resource groups on 2027-01-01. Left: the step 5 Cost Management check
    (current period and next month), then tick A10.
-2. Owner: A7a, parts 1 and 2 of [`hosted-demo-setup.md`](hosted-demo-setup.md)
-   (Azure subscription, $1 budget, free-offer database set to auto-pause,
-   `ct_runtime` user, Render service with authentication closed,
-   `RENDER_DEPLOY_HOOK_URL` secret). The file ends with a chat-assistant prompt.
-   A10's Cost Management check covers the old subscription only.
-3. Codex: A8, implement the hosted demo (TASKS.md); Claude reviews it.
-4. Codex: H4 or H6, small follow-ups (TASKS.md).
+2. Owner: verify the first A8 deployment in Render and complete part 3 of the setup guide.
+3. Codex: H4 or H6, small follow-ups (TASKS.md).
 
 ## Owner prerequisites
 

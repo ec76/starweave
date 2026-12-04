@@ -11,7 +11,7 @@ on:
         description: Websites to deploy after validation
         type: choice
         default: auto
-        options: [auto, test]
+        options: [auto, test, called-together, both]
 
 permissions:
   contents: read
@@ -89,6 +89,7 @@ jobs:
       contents: read
       actions: read
     outputs:
+      deploy-called-together-render: ${{ steps.selection.outputs.deploy-called-together-render }}
       deploy-web-cloudflare: ${{ steps.selection.outputs.deploy-web-cloudflare }}
     steps:
       - name: Check out full Git history
@@ -155,3 +156,24 @@ jobs:
           wranglerVersion: "4.148.0"
           packageManager: npm
           command: deploy
+
+  deploy-called-together-render:
+    name: Deploy Called Together Demo to Render
+    needs: [validate, deployment-decisions]
+    if: needs.validate.result == 'success' && needs.deployment-decisions.outputs.deploy-called-together-render == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Trigger Render deploy for the validated commit
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [[ -z "$RENDER_DEPLOY_HOOK_URL" ]]; then
+            echo '::error::Configure RENDER_DEPLOY_HOOK_URL as a repository secret.'
+            exit 1
+          fi
+          if ! curl -fsS --max-time 30 --output /dev/null --request POST --url-query "ref=$GITHUB_SHA" -- "$RENDER_DEPLOY_HOOK_URL" 2>/dev/null; then
+            echo '::error::Render deploy hook request failed. Check the hook configuration and service status.'
+            exit 1
+          fi

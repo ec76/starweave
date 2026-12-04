@@ -27,8 +27,8 @@ explore shared interface patterns.
 - Test shared components with Vitest and React Testing Library.
 - Validate formatting, lint, types, tests, builds, and packaged application
   smoke checks through GitHub Actions.
-- Deploy the static web application to Cloudflare. Called Together runs locally
-  until its hosted demo site is built.
+- Deploy the static web application to Cloudflare and the Called Together demo
+  to Render. See the [hosted demo setup](docs/ai/hosted-demo-setup.md).
 
 ## Development workflow
 

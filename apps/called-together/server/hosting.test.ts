@@ -51,7 +51,7 @@ it.each(hostedMarkers)(
   "refuses migration with %s before constructing credentials",
   (name, value) => {
     expect(() => migrationConfig({ ...target, [name]: value })).toThrow(
-      /outside App Service/,
+      /outside hosted environments/,
     );
     expect(credentials.cli).not.toHaveBeenCalled();
     expect(credentials.managed).not.toHaveBeenCalled();

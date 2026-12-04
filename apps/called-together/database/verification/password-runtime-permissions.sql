@@ -5,6 +5,8 @@ SET NOCOUNT ON;
 
 SET XACT_ABORT ON;
 
+DECLARE @ExpectedDatabase AS sysname = NULL; -- Set explicitly before running.
+
 DECLARE @RuntimePrincipal AS sysname = N'REPLACE_RUNTIME_USER', @Apply AS BIT = 0, @n AS INT, @s AS INT, @i AS INT;
 
 SET @n = @@TRANCOUNT;
@@ -18,7 +20,8 @@ IF @n <> 0
    OR @i <> 0
     THROW 53230, 'Use a clean owner autocommit connection.', 1;
 
-IF DB_NAME() COLLATE Latin1_General_100_BIN2 <> N'ct_password_auth_test'
+IF @ExpectedDatabase IS NULL
+   OR DB_NAME() COLLATE Latin1_General_100_BIN2 <> @ExpectedDatabase COLLATE Latin1_General_100_BIN2
     THROW 53230, 'Wrong database selected.', 1;
 
 IF ISNULL(HAS_PERMS_BY_NAME(DB_NAME(), N'DATABASE', N'CONTROL'), 0) <> 1

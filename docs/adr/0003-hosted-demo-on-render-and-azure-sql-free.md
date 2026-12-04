@@ -87,8 +87,12 @@ The owner chose to keep SQL Server.
   request waits 30–60 seconds), and the serverless database auto-pauses when
   idle (resuming takes up to about a minute). The pool's 15-second connect
   timeout can fail the first database-backed request after a quiet spell, which
-  then shows the existing unavailable state. A8 decides whether a bounded retry
-  on the resume error (40613) is worth adding.
+  then shows the existing unavailable state. A8 keeps the existing connection
+  budget. Azure starts resuming on the first connection and can return 40613
+  until it finishes, generally within a minute. A short retry window can expire
+  before resume, and waiting out the full resume would extend database-backed
+  requests on top of Render cold starts. Retry the request after about a minute.
+  See [Azure SQL auto-resume troubleshooting](https://learn.microsoft.com/azure/azure-sql/database/serverless-tier-auto-pause-resume?view=azuresql#troubleshooting-auto-resume-connectivity).
 - If the free monthly compute (100,000 vCore-seconds) runs out, the database
   stays paused until the next month starts. The demo's public pages and
   `/api/health` keep working; database-backed pages show their unavailable

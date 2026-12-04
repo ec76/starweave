@@ -22,7 +22,7 @@ export function migrationConfig(
 ): sql.config {
   if (isHostedEnvironment(env))
     throw new MigrationValidationError(
-      "Migrations require an authorized developer Azure CLI identity outside App Service.",
+      "Migrations require an authorized local operator outside hosted environments.",
     );
   // Never apply schema changes as the runtime managed identity, even if selected.
   if (sqlAuthMode(env) === "managed-identity")

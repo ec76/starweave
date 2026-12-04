@@ -118,16 +118,14 @@ Both transpile `@repo/ui`. The test website retains Next.js static export in
 Called Together uses Next.js standalone server output in
 `apps/called-together/.next/standalone` and requires a Node.js server.
 The Validate and Deploy workflow publishes `apps/web/out` to Cloudflare, subject
-to the selective deployment decisions documented below. Called Together is
-packaged and smoke-tested but not deployed until its hosted demo site exists
-(TASKS A8, [ADR 0002](adr/0002-retire-azure-hosting.md)).
+to the selective deployment decisions documented below. It also triggers the
+Called Together demo build on Render when selection includes that application.
 
 ## Called Together: standalone server package
 
-Called Together has no hosted environment: its Azure App Service was retired
-([ADR 0002](adr/0002-retire-azure-hosting.md)), and the hosted demo site is
-designed in TASKS A7. Validation still builds and smoke-tests the standalone
-package described here, so a future host can run it unchanged.
+Called Together uses the standalone package on Render with Azure SQL as
+specified in [ADR 0003](adr/0003-hosted-demo-on-render-and-azure-sql-free.md).
+See the [owner setup guide](ai/hosted-demo-setup.md) for database and sign-in steps.
 
 From the repository root, using Node.js 24 and npm 11.19.1:
 
@@ -202,8 +200,8 @@ failure. It does not rely on the checkout's `node_modules`. It is an HTTP smoke
 test, not a browser hydration or visual test.
 
 The Linux `Validate` job builds, packages, and smoke-tests Called Together using
-the pinned Node/npm setup. It does not upload the package; the hosted demo
-(TASKS A8) decides how the package reaches its host.
+the pinned Node/npm setup. Render builds the same package from the commit
+specified by the deploy hook.
 
 ## Called Together: private Azure SQL connectivity
 
@@ -485,12 +483,13 @@ and select Prettier for the project's supported languages.
 
 The workflow in `.github/workflows/validate-deploy.yml` runs on pushes to
 `main`, pull requests targeting `main`, and manual runs. Its flow is
-**Validate -> Select deployments -> Deploy Test to Cloudflare**.
+**Validate → Select deployments → selected Cloudflare and Render jobs**.
 
 Work on a feature branch, push it, and open a pull request targeting `main`.
 Wait for Validate and review to pass, then merge. The resulting push to `main`
 runs Validate again; only after success do selected deployment jobs publish
-the website artifact. Open the site URL to confirm visibility.
+the website artifact or request a Render build of the validated SHA. Check the
+resulting deployment in the provider dashboard.
 
 Validate uses Node.js 24 and npm 11.19.1, bootstrapped from `runner.temp`
 before repository npm commands. It caches npm downloads using the root lockfile,
@@ -506,19 +505,26 @@ Validate verifies `apps/web/out/index.html` and uploads the entire export,
 including hidden files, as `web-static`. Deploy Test to Cloudflare requires
 successful validation, downloads the artifact, and publishes it without
 rebuilding (see [Cloudflare deployment for apps/web](#cloudflare-deployment-for-appsweb)).
+Deploy Called Together Demo to Render sends a POST to the repository secret
+`RENDER_DEPLOY_HOOK_URL` with the validated commit SHA. A successful job records
+hook acceptance. After each hook run, check the requested commit in the Render
+dashboard and confirm it deployed successfully, then check `/api/health`.
+A failed Render build requires a new deployment request. See [Render deploy hooks](https://render.com/docs/deploy-hooks).
 Only pushes to main and manual runs on main deploy. Pull requests validate
 without accessing the deployment secrets or creating previews.
 
-Validation and deployment jobs have 20-minute timeouts; selection has 5 minutes.
-All jobs have read-only repository contents permissions.
+Validation and Cloudflare deployment have 20-minute timeouts. Selection and the
+Render hook job have 5 minutes. The hook job uses no GitHub token permissions.
 New runs cancel outdated runs for the same branch or pull request. Validation
 needs no deployment or Turborepo remote cache credentials; only the Cloudflare
-job reads the Cloudflare secrets. Only Select deployments has `actions: read`,
+job reads the Cloudflare secrets and only the Render job reads its hook secret.
+Only Select deployments has `actions: read`,
 for baseline discovery; validation has no Actions history access.
 
 View results under **Actions > Validate and Deploy**, or the pull request's
 **Checks** tab. Manual runs are available through **Run workflow**. The jobs
-are **Validate**, **Select deployments**, and **Deploy Test to Cloudflare**.
+are **Validate**, **Select deployments**, **Deploy Test to Cloudflare**, and
+**Deploy Called Together Demo to Render**.
 Branch protection should require Validate, not the deployment job, which is
 intentionally skipped on pull requests.
 
@@ -532,13 +538,15 @@ never deploy; their selection job is skipped.
 On a push to `main`, `scripts/select-deployments.mjs` uses GitHub Actions history
 for this workflow to find each application's last **successful deployment job**.
 The deployed applications are listed in `applications` in
-`scripts/deployment-decisions.mjs`; today there is one, `web-cloudflare`
-(workspace `web`, job `Deploy Test to Cloudflare`), and the workflow output is
-`deploy-web-cloudflare`. Successes of the retired Azure jobs (`Deploy Test`,
+`scripts/deployment-decisions.mjs`.
+`web-cloudflare` uses workspace `web` and output `deploy-web-cloudflare`.
+`called-together-render` uses workspace `called-together` and output
+`deploy-called-together-render`. Successes of the retired Azure jobs (`Deploy Test`,
 `Deploy`, `Deploy Called Together`) are ignored. Overall run success is not used,
 and skipped, cancelled, and failed deployment jobs do not advance a baseline.
-Keep the deployment job names stable. When the hosted Called Together demo
-(TASKS A8) adds a deploy job, add its entry to `applications`.
+Keep the deployment job names stable. For Render the job baseline marks hook
+acceptance. If the subsequent build or deploy fails, fix it and force a new
+Called Together deployment.
 
 History enumeration paginates workflow runs and attempt-specific job lists, examines
 all rerun attempts, and excludes the currently running attempt. Earlier attempts of
@@ -564,14 +572,14 @@ graph exported by Validate is used without installing dependencies in selection.
 Git provides the per-application SHA ranges; explicit path classification prevents
 Turbo's default documentation hashing from triggering unnecessary deployments.
 
-| Change since the website's successful deployment                                 | Automatic result      |
-| -------------------------------------------------------------------------------- | --------------------- |
-| `apps/web` source/config/assets                                                  | Deploy                |
-| Workspace dependency of `web`, including transitive dependency                   | Deploy                |
-| Root lockfile, root configuration, workflow, selection logic, or uncertain input | Deploy (conservative) |
-| `apps/called-together` or its packaging/smoke scripts only                       | No deploy             |
-| Conventional documentation only, with no pending application changes             | No deploy             |
-| `apps/storybook` only, with no website dependency on it                          | No deploy             |
+| Change since the website's successful deployment                                 | Automatic result            |
+| -------------------------------------------------------------------------------- | --------------------------- |
+| `apps/web` source/config/assets                                                  | Deploy                      |
+| Workspace dependency of `web`, including transitive dependency                   | Deploy                      |
+| Root lockfile, root configuration, workflow, selection logic, or uncertain input | Deploy (conservative)       |
+| `apps/called-together` or its packaging/smoke scripts only                       | Deploy Called Together only |
+| Conventional documentation only, with no pending application changes             | No deploy                   |
+| `apps/storybook` only, with no website dependency on it                          | No deploy                   |
 
 Documentation exclusions cover conventional README/changelog/contribution/license/
 agent documents at root or workspace roots, their `docs/` directories, root text
@@ -594,6 +602,8 @@ For recovery, open **Actions > Validate and Deploy > Run workflow**, select bran
 
 - `auto` (default): compare against the last successful deployment baseline.
 - `test`: force the test website deployment after full validation.
+- `called-together`: force the Render hook after full validation.
+- `both`: force both deployment jobs after full validation.
 
 Manual forced choices override missing history and change selection, but do not
 bypass validation or the main-branch restriction. Use them after an out-of-band

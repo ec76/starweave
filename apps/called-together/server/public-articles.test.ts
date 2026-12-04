@@ -2,7 +2,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ getPool: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("./database.js", () => ({ database: { getPool: mocks.getPool } }));
+vi.mock("./database.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./database.js")>()),
+  database: { getPool: mocks.getPool },
+}));
 import { GET as list } from "../app/api/articles/route.js";
 import { GET as detail } from "../app/api/articles/[slug]/route.js";
 import { articlePagination } from "./public-articles.js";

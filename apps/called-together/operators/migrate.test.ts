@@ -1,3 +1,14 @@
+import { execFileSync } from "node:child_process";
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   Pool: vi.fn(),
@@ -23,6 +34,44 @@ import {
 } from "./migrate.js";
 import { historyQuery, migration } from "./migrations.js";
 const file = migration("0001_test.sql", "SELECT 1;");
+
+it("loads an explicit env file and forwards the following apply flag to migrate", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "called-together-migrate-"));
+  try {
+    await mkdir(join(directory, "operators"));
+    await mkdir(join(directory, "build/sql/operators"), { recursive: true });
+    await copyFile(
+      "operators/run-sql.mjs",
+      join(directory, "operators/run-sql.mjs"),
+    );
+    await writeFile(
+      join(directory, "build/sql/operators/migrate.js"),
+      "console.log(JSON.stringify([process.env.CT_MIGRATION_FIXTURE, process.argv.slice(2)]));",
+    );
+    await writeFile(
+      join(directory, ".env.demo"),
+      "CT_MIGRATION_FIXTURE=demo\n",
+    );
+    await writeFile(
+      join(directory, ".env.local"),
+      "CT_MIGRATION_FIXTURE=local\n",
+    );
+    const { scripts } = JSON.parse(await readFile("package.json", "utf8"));
+    const command = scripts["db:migrate"].split(" && ").at(-1);
+    expect(command).toBe("node operators/run-sql.mjs migrate");
+    const [target, args] = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [...command.split(" ").slice(1), "--env-file=.env.demo", "--apply"],
+        { cwd: directory, encoding: "utf8" },
+      ),
+    );
+    expect(target).toBe("demo");
+    expect(migrationMode(args)).toBe("apply");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 function fixture(database = "example-db") {
   const batch = vi.fn().mockResolvedValue({ recordset: [] });
   const pool = {
@@ -77,7 +126,10 @@ describe("private migration operator", () => {
     expect(mocks.cli).toHaveBeenCalledTimes(1);
     mocks.cli.mockClear();
     expect(() => migrationConfig({ WEBSITE_SITE_NAME: "runtime" })).toThrow(
-      /outside App Service/,
+      /outside hosted environments/,
+    );
+    expect(() => migrationConfig({ RENDER: "true" })).toThrow(
+      /outside hosted environments/,
     );
     expect(mocks.cli).not.toHaveBeenCalled();
     expect(mocks.managed).not.toHaveBeenCalled();
