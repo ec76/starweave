@@ -43,5 +43,5 @@ The Starweave resource groups, all in that subscription in `centralus`:
      client ID or secret.
 4. Nothing to run. The subscription is disabled, so `az group delete` fails with
    `ReadOnlyDisabledSubscription`; Azure deletes all three groups on 2027-01-01.
-5. In Cost Management, confirm the current period shows $0; check again next month.
-   Do not upgrade the disabled subscription to pay-as-you-go.
+5. ~~In Cost Management, confirm the current period shows $0.~~ Done 2026-12-04:
+   cost analysis showed $0. Do not upgrade the disabled subscription to pay-as-you-go.
