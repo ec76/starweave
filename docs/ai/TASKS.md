@@ -42,7 +42,9 @@ in `AGENTS.md` before opening a PR.
       [`hosted-demo-setup.md`](hosted-demo-setup.md): Azure subscription, $1
       budget, free-offer database, `ct_runtime` user, Render service with
       authentication closed, `RENDER_DEPLOY_HOOK_URL` GitHub secret.
-- [ ] **A8 `[codex]` Implement the hosted demo** (ADR 0003, implemented, owner live verification pending). Depends on A7a for
+- [x] **A8 `[codex]` Implement the hosted demo** (ADR 0003). Done in #46; owner verified
+      live 2026-12-04 (health, articles, bootstrap email, setup, sign-in, `/admin`,
+      sign-out). Depends on A7a for
       the live check only. (1) Add a CI deploy job to the Validate and Deploy
       workflow that, on a green `main` run selecting Called Together, POSTs to
       `secrets.RENDER_DEPLOY_HOOK_URL` without echoing it; extend
@@ -94,3 +96,15 @@ in `AGENTS.md` before opening a PR.
       `scripts/deployment-decisions.test.mjs`, and update the selection table in
       `docs/development-guide.md`. Verify:
       `node --test scripts/deployment-decisions.test.mjs`.
+- [ ] **H7 `[codex]` Post-A8 documentation cleanup.** `AGENTS.md` (~line 19) still
+      says Called Together has no hosted environment until A8: point it to the Render
+      demo and ADR 0003. In `docs/ai/hosted-demo-setup.md` part 3, offer the portal's
+      "Add your client IPv4 address" as the simple firewall path beside `az`, pass
+      `--email "..." --name "..."` directly instead of `Read-Host` variables (the
+      prompt text is a question, not the value), and say `.env.demo` needs all
+      `SQL_*` plus the Resend settings before bootstrap. Fix the pre-existing
+      `0001?0007` in `docs/development-guide.md` (~line 379). Verify:
+      `npm run format:check`.
+- [ ] **H8 `[owner]` Vercel GitHub app.** PRs show a queued `vercel` check suite.
+      Remove the app's access to `ec76/starweave` in GitHub settings unless Vercel is
+      used.
