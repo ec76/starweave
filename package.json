@@ -20,6 +20,7 @@
     "package:called-together": "npm run build:called-together && node scripts/package-called-together.mjs",
     "verify:called-together": "node scripts/verify-called-together.mjs",
     "db:setup:called-together": "node scripts/local-database.mjs",
+    "db:runtime-permissions:called-together": "node scripts/local-runtime-permissions.mjs",
     "db:status:called-together": "npm run db:status --workspace=called-together --",
     "db:migrate:called-together": "npm run db:migrate --workspace=called-together --",
     "auth:bootstrap:called-together": "npm run auth:bootstrap --workspace=called-together --",

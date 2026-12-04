@@ -57,7 +57,7 @@ jobs:
       - name: Run unit tests
         run: npm test
       - name: Test repository scripts
-        run: node --test scripts/deployment-decisions.test.mjs scripts/local-database.test.mjs
+        run: node --test scripts/deployment-decisions.test.mjs scripts/local-database.test.mjs scripts/local-runtime-permissions.test.mjs
       - name: Export workspace dependency graph
         id: dependency-graph
         run: node scripts/select-deployments.mjs --graph

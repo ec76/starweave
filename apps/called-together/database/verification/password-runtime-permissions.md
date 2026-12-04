@@ -118,7 +118,7 @@ Permission references: [effective permission evaluation](https://learn.microsoft
    separate explicit owner review. Then review/run @Apply=1. Require
    GrantsCommittedAndPostcheckPassed=1. No migration/bootstrap/reset is needed.
 2. Open a new SQL connection authenticated as that **actual restricted identity**.
-   Replace only the expected-user placeholder in the status and probe scripts.
+   Set both the expected database and expected user in the status and probe scripts.
    Run status first: require EffectiveAuthContractPassed=1 and PublicArticleSelect=1.
    Then probes: require every Passed/AllPassed=1 and final transaction state/count
    0/0. Only permission errors 229/230 count as successful forbidden probes;
