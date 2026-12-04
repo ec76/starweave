@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-04 by Codex (H7 documentation cleanup)
+Updated: 2026-12-04 by Claude Code (A10 done; H4 brief)
 
 ## Current state
 
@@ -23,7 +23,7 @@ Updated: 2026-12-04 by Codex (H7 documentation cleanup)
 - After every Render deploy-hook run, check the Render dashboard: CI only sees that
   the hook was accepted, not whether Render's build succeeded.
 - The old Azure subscription is disabled and is deleted on 2027-01-01 (ADR 0002).
-- Merged 2026-12-03/04: #44 A7, #45 npm `^11.19.1` range, #46 A8.
+- Merged 2026-12-03/04: #44 A7, #45 npm `^11.19.1` range, #46 A8, #48 H7, #49 H7 brief.
 
 ## In progress
 
@@ -31,10 +31,9 @@ None.
 
 ## Next
 
-1. Owner: A10, the step 5 Cost Management check on the old subscription
-   ([checklist](azure-cleanup-checklist.md)), then tick A10. Also check the new
-   subscription's cost stays $0 after a few days.
-2. Codex: H4 or H6 (TASKS.md). H7 documentation cleanup is in PR #48.
+1. Owner: check the new (demo) subscription's cost stays $0 after a few days.
+   A10 is done: the old subscription showed $0 on 2026-12-04.
+2. Codex: H4 (brief in `briefs/H4.md`), then H6.
 3. Owner: H8, decide whether the Vercel GitHub app should keep watching this
    repository (it adds a pending check suite to PRs).
 
