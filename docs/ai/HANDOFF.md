@@ -1,11 +1,11 @@
 # Handoff
 
-Updated: 2026-12-04 by Claude Code (H2 triaged; H5, H8 done by owner)
+Updated: 2026-12-04 by Claude Code (H3: OneDrive copy checked and retired)
 
 ## Current state
 
-- Repository lives at `C:\dev\starweave`. The OneDrive copy is untouched until the
-  owner retires it (TASKS H3).
+- Repository lives at `C:\dev\starweave`. OneDrive is uninstalled (H3); its old
+  folder holds nothing missing here and can be deleted.
 - Shared AI context: `AGENTS.md` (source of truth), `CLAUDE.md`, `docs/ai/`
   (Codex briefs in `docs/ai/briefs/`), `docs/adr/` (0001 leave Azure, 0002 retire
   Azure hosting, 0003 hosted demo), `.claude/` settings, commands and formatter hook.
@@ -30,9 +30,9 @@ Updated: 2026-12-04 by Claude Code (H2 triaged; H5, H8 done by owner)
 - Merged 2026-12-03/04: #44 A7, #45 npm range, #46 A8, #48 H7, #49–#50 briefs and
   A10, #51 H4, #52 H6, #53 handoff, #54 A6, #55 handoff, #56 H9 brief, #57 brief
   workflow, #58 H9. Owner 2026-12-04: merged branches deleted (H5), Vercel
-  removed (H8). H2: no TODO/FIXME/HACK in tracked files; check OneDrive (H3).
+  removed (H8). H2/H3: no TODO/FIXME/HACK in source here or in the OneDrive copy.
 - Stashes `stash@{0}` (password accounts) and `stash@{1}` (Entra foundation) are
-  kept; decide whether to drop them before H3.
+  kept; drop them when that work is no longer wanted.
 
 ## In progress
 
@@ -40,8 +40,7 @@ None.
 
 ## Next
 
-1. Owner: H3 (retire the OneDrive copy; grep it for TODO/FIXME/HACK first).
-2. Then: review GitHub Issues for `ec76/starweave` and add new tasks here.
+1. Owner + Claude: review GitHub Issues for `ec76/starweave` and add new tasks here.
 
 ## Owner prerequisites
 

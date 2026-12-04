@@ -79,9 +79,10 @@ in `AGENTS.md` before opening a PR.
       or remove them (`git grep -n -E "TODO|FIXME|HACK"`). Done 2026-12-04: no
       markers in tracked files or their history outside `docs/ai`; no issues needed.
       The 8 were likely in the OneDrive copy or ignored files (see H3).
-- [ ] **H3 `[owner]` Retire the OneDrive copy** after confirming `C:\dev\starweave`
-      has your stashes, local branches and uncommitted work. Also grep it for
-      TODO/FIXME/HACK comments (H2 found none here).
+- [x] **H3 `[owner]` Retire the OneDrive copy** after confirming `C:\dev\starweave`
+      has your stashes, local branches and uncommitted work. Done 2026-12-04: every
+      branch, stash and commit of the old copy exists here; no TODO/FIXME/HACK in its
+      source (only generated `.turbo` output); OneDrive uninstalled.
 - [x] **H4 `[codex]` Documentation follow-ups from A3/A4.**
       `apps/called-together/docs/email-delivery.md` (~line 88) still names only
       `WEBSITE_*` as the hosted check: point it to `server/hosting.ts`. In
