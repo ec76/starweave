@@ -58,15 +58,18 @@ other machines on the same network segment reach ports published on `127.0.0.1`.
    `.env.example`. Set `SQL_PASSWORD` to the root `CALLED_TOGETHER_SQL_PASSWORD` value
    and generate a private
    `ADMIN_AUTH_SECRET` from 32 random bytes encoded as unpadded base64url.
+   Generate it locally with
+   `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+   Paste its output into `.env.local` without printing it elsewhere.
 2. From the repository root, run
    `npm run db:setup:called-together -- --email you@example.invalid --name "You"`.
    Setup starts SQL Server and Mailpit, creates the database if needed, applies
    migrations, and bootstraps the first administrator. Omit both flags for
    database setup alone or when applying migrations to an initialized database.
 3. Start the app with
-   `npm run dev --workspace=called-together -- --experimental-https`. Open
-   Mailpit at <http://127.0.0.1:8025> and follow the account setup flow at
-   <https://localhost:3001/admin>. The
+   `npm run dev --workspace=called-together -- --experimental-https`. Follow the
+   account setup flow at <https://localhost:3001/admin>. The setup page sends an
+   8-digit code to Mailpit (<http://127.0.0.1:8025>). The
    [local email guide](../apps/called-together/docs/email-delivery.md)
    covers the development certificate and password setup.
 

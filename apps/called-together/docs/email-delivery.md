@@ -85,7 +85,8 @@ builds need no Resend key. Delivery/config modules import `server-only`.
 | `ADMIN_AUTH_OWNER_VERIFIED`      | Default unset/`0`. Deployed Resend also requires exactly `1`, an explicit owner attestation after the review below. This is a gate, not automated proof.                                                                                      |
 
 Mailpit remains restricted to `NODE_ENV=development`, HTTPS localhost/127.0.0.1,
-and absence of `WEBSITE_SITE_NAME` / `WEBSITE_INSTANCE_ID`. Deployed Mailpit is
+and outside a hosted environment (`isHostedEnvironment()` in `server/hosting.ts`:
+App Service `WEBSITE_*`, Render's `RENDER`, or `DEPLOY_ENV=hosted`). Deployed Mailpit is
 refused even if both gates are set. Local Resend uses the same local boundary;
 production/nonlocal environments require both gates. Neither provider changes
 invitation eligibility, password/OTP policy, roles, session liveness/revocation or
