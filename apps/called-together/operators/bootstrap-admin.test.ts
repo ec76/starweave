@@ -14,6 +14,21 @@ vi.mock("../server/admin/notifications.ts", () => ({
 
 const args = ["--email", "admin@example.invalid", "--name", "Admin", "--apply"];
 
+function bootstrapFixture() {
+  vi.stubEnv("SQL_SERVER", "localhost");
+  vi.stubEnv("SQL_DATABASE", "bootstrap_test");
+  vi.stubEnv("SQL_AUTH", "azure-cli");
+  const request = {
+    input: vi.fn().mockReturnThis(),
+    execute: vi.fn().mockResolvedValue(undefined),
+  };
+  vi.spyOn(database, "getPool").mockResolvedValue({
+    request: () => request,
+  } as unknown as Awaited<ReturnType<typeof database.getPool>>);
+  vi.spyOn(database, "close").mockResolvedValue(undefined);
+  return request;
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.resetAllMocks();
@@ -23,9 +38,7 @@ afterEach(() => {
 it.each(["mailpit", "resend"] as const)(
   "reports the configured %s delivery",
   async (provider) => {
-    vi.stubEnv("SQL_SERVER", "localhost");
-    vi.stubEnv("SQL_DATABASE", "bootstrap_test");
-    vi.stubEnv("SQL_AUTH", "azure-cli");
+    const request = bootstrapFixture();
     vi.mocked(emailConfig).mockReturnValue(
       provider === "mailpit"
         ? { provider }
@@ -37,15 +50,6 @@ it.each(["mailpit", "resend"] as const)(
             allowlist: null,
           },
     );
-    const request = {
-      input: vi.fn().mockReturnThis(),
-      execute: vi.fn().mockResolvedValue(undefined),
-    };
-    const getPool = vi.spyOn(database, "getPool");
-    getPool.mockResolvedValue({ request: () => request } as unknown as Awaited<
-      ReturnType<typeof database.getPool>
-    >);
-    vi.spyOn(database, "close").mockResolvedValue(undefined);
     vi.mocked(deliverAccountNotifications).mockResolvedValue(1);
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     await run(args);
@@ -63,6 +67,22 @@ it.each(["mailpit", "resend"] as const)(
     );
   },
 );
+
+it("reports the created account and directs the operator to retry delivery only", async () => {
+  const request = bootstrapFixture();
+  vi.mocked(emailConfig).mockReturnValue({ provider: "mailpit" });
+  vi.mocked(deliverAccountNotifications).mockRejectedValue(
+    new Error("private provider details"),
+  );
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  await expect(run(args)).rejects.toThrow(
+    "Initial pending administrator created, but notification delivery did not complete. Retry delivery with npm run auth:notify --workspace=called-together -- --run using the same env file.",
+  );
+  expect(request.execute).toHaveBeenCalledExactlyOnceWith(
+    "dbo.AuthBootstrapAdministrator",
+  );
+  expect(database.close).toHaveBeenCalledTimes(1);
+});
 
 it("refuses bootstrap and SQL verification on Render before opening a pool", async () => {
   vi.stubEnv("RENDER", "true");

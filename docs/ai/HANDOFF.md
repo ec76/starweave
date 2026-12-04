@@ -25,7 +25,7 @@ Updated: 2026-12-03 by Codex (A8 repository implementation)
 
 ## In progress
 
-Claude reviews A8 CI and SQL. After merge the owner runs [part 3](hosted-demo-setup.md#part-3-database-and-sign-in-after-the-a8-pr)
+A8 implementation and PR #46 review fixes are ready for CI. Owner live verification remains pending. After merge the owner runs [part 3](hosted-demo-setup.md#part-3-database-and-sign-in-after-the-a8-pr)
 and verifies setup, sign-in and sign-out on Render.
 
 ## Next

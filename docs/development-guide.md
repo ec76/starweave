@@ -483,7 +483,7 @@ and select Prettier for the project's supported languages.
 
 The workflow in `.github/workflows/validate-deploy.yml` runs on pushes to
 `main`, pull requests targeting `main`, and manual runs. Its flow is
-**Validate ? Select deployments ? selected Cloudflare and Render jobs**.
+**Validate → Select deployments → selected Cloudflare and Render jobs**.
 
 Work on a feature branch, push it, and open a pull request targeting `main`.
 Wait for Validate and review to pass, then merge. The resulting push to `main`
@@ -507,8 +507,9 @@ successful validation, downloads the artifact, and publishes it without
 rebuilding (see [Cloudflare deployment for apps/web](#cloudflare-deployment-for-appsweb)).
 Deploy Called Together Demo to Render sends a POST to the repository secret
 `RENDER_DEPLOY_HOOK_URL` with the validated commit SHA. A successful job records
-hook acceptance. Render builds independently, so check its deployment status
-and `/api/health` in the service dashboard. See [Render deploy hooks](https://render.com/docs/deploy-hooks).
+hook acceptance. After each hook run, check the requested commit in the Render
+dashboard and confirm it deployed successfully, then check `/api/health`.
+A failed Render build requires a new deployment request. See [Render deploy hooks](https://render.com/docs/deploy-hooks).
 Only pushes to main and manual runs on main deploy. Pull requests validate
 without accessing the deployment secrets or creating previews.
 

@@ -156,7 +156,30 @@ export function createDatabase() {
   return {
     async getPool(): Promise<sql.ConnectionPool> {
       if (!pending) {
-        const pool = new sql.ConnectionPool(connectionConfig());
+        const config = connectionConfig();
+        const pool = new sql.ConnectionPool({
+          ...config,
+          beforeConnect(connection) {
+            config.beforeConnect?.(connection);
+            // Tedious retains the SQL number on the token, but drops it from
+            // the login error that mssql wraps.
+            let loginNumber: number | undefined;
+            const captureNumber = (token: { number: number }) => {
+              loginNumber = token.number;
+            };
+            connection.on("errorMessage", captureNumber);
+            connection.prependOnceListener("connect", (error?: Error) => {
+              connection.off("errorMessage", captureNumber);
+              if (
+                loginNumber === 40613 &&
+                error &&
+                "code" in error &&
+                error.code === "ELOGIN"
+              )
+                Object.assign(error, { number: loginNumber });
+            });
+          },
+        });
         const attempt = Promise.resolve()
           .then(() => pool.connect())
           .then(() => pool)

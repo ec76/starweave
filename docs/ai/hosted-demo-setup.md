@@ -13,7 +13,7 @@ Parts 1 and 2 are done (TASKS A7a), with these differences from the plan:
   `sqldb-called-together-demo` are in **Central US** (East US and East US 2 were
   not offered). Free offer, serverless, overage billing off. SQL authentication
   is on; the server admin login is `ctadmin`. `ct_runtime` exists with no
-  extra roles. Migrations 0001?0008 and runtime permissions were applied and
+  extra roles. Migrations 0001–0008 and runtime permissions were applied and
   checked. The public article list is empty and sign-in is closed.
 - The firewall admits only Render's Virginia ranges 74.220.49.0/24 and
   74.220.57.0/24. Minimum TLS is 1.2.
@@ -90,8 +90,11 @@ Password rules for both SQL passwords: 12–128 characters from
 ## Part 3: database and sign-in (after the A8 PR)
 
 Run from the repository root in a fresh local PowerShell with Node 24 and npm
-11.19.1. Check that the A8 deploy job succeeded and Render finished building its
-commit. Keep Render sign-in closed while preparing the database. Use a shell
+11.19.1. After each Render deploy-hook run, open the Render dashboard and verify
+that the requested commit finished building and deployed successfully. GitHub
+records hook acceptance. Automatic retries cover neither a failed Render build
+nor deployment, so request a new deployment after resolving a failure.
+Keep Render sign-in closed while preparing the database. Use a shell
 without inherited `SQL_*`, `ADMIN_AUTH_*`, `AUTH_EMAIL_*` or `RESEND_API_KEY`
 variables because Node gives existing process variables precedence over dotenv.
 
@@ -156,7 +159,7 @@ npm.cmd run db:status:called-together -- --env-file=.env.demo
 ```
 
 Check the printed database and migration history. The existing demo should show
-0001?0008 applied. If the status shows pending migrations on the intended demo,
+0001–0008 applied. If the status shows pending migrations on the intended demo,
 apply them explicitly and recheck. Stop on any unexpected target or failed command.
 
 ```powershell
@@ -239,7 +242,7 @@ Open the setup link from the email within seven days. Request a setup code,
 enter it with your new password within five minutes, then verify password sign-in,
 access to `/admin`, and sign-out. Confirm `/admin` requires sign-in again.
 
-Render can take 30?60 seconds to wake after idle time. Azure SQL resumes on its
+Render can take 30–60 seconds to wake after idle time. Azure SQL resumes on its
 first connection, generally within another minute, and the 15-second SQL
 connection timeout or Azure error 40613 can make the first database-backed
 request fail. Wait about a minute and retry the request. For a bootstrap failure,

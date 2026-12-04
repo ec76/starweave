@@ -6,6 +6,14 @@ import { adminConfig } from "../server/admin/config.ts";
 import { deliverAccountNotifications } from "../server/admin/notifications.ts";
 import { database, connectionConfig } from "../server/database.js";
 import { accountEmail, accountName } from "../domain/accounts.js";
+class BootstrapDeliveryError extends Error {
+  constructor() {
+    super(
+      "Initial pending administrator created, but notification delivery did not complete. Retry delivery with npm run auth:notify --workspace=called-together -- --run using the same env file.",
+    );
+  }
+}
+
 export function bootstrapArguments(args: readonly string[]) {
   const allowed = new Set(["--email", "--name", "--apply"]);
   const values = new Map<string, string>();
@@ -56,9 +64,10 @@ export async function run(args: readonly string[]) {
     const delivered = await deliverAccountNotifications(
       undefined,
       options.email,
-    );
-    if (delivered !== 1)
-      throw new Error("Bootstrap notification was not delivered.");
+    ).catch(() => {
+      throw new BootstrapDeliveryError();
+    });
+    if (delivered !== 1) throw new BootstrapDeliveryError();
     console.log(
       `Initial pending administrator created. Notification sent via ${provider}. Request setup within seven days.`,
     );
@@ -67,9 +76,11 @@ export async function run(args: readonly string[]) {
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  run(process.argv.slice(2)).catch(() => {
+  run(process.argv.slice(2)).catch((error: unknown) => {
     console.error(
-      "Administrator bootstrap failed. Check arguments, identity, target, migrations and existing administrator state.",
+      error instanceof BootstrapDeliveryError
+        ? error.message
+        : "Administrator bootstrap failed. Check arguments, identity, target, migrations and existing administrator state.",
     );
     process.exitCode = 1;
   });
