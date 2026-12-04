@@ -122,3 +122,22 @@ in `AGENTS.md` before opening a PR.
       keep root `package.json` and CI/packaging scripts as deploy triggers. Add cases
       to `scripts/deployment-decisions.test.mjs` and update the selection table in
       `docs/development-guide.md`. Verify: `node --test scripts/*.test.mjs`.
+
+## Called Together editorial milestone ([#23](https://github.com/ec76/starweave/issues/23))
+
+Decisions from the 2026-12-04 review are in the comments on #23 and #26–#30,
+`apps/called-together/GLOSSARY.md` and
+[app ADR 0001](../../apps/called-together/docs/adr/0001-tiptap-json-article-body.md).
+Work in this order; one issue per branch.
+
+- [ ] **E1 `[claude]` #26 Review and approve author profiles.** Includes the
+      self-approval fix in `domain/accounts.ts` (`requireIndependentApprover`) and
+      `server/account-policy.test.ts`.
+- [ ] **E2 `[claude]` #27 Write, save and privately preview articles.** Tiptap
+      editor, server-side body validation and the shared renderer (app ADR 0001).
+- [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the #26
+      pattern; Claude reviews (SQL).
+- [ ] **E4 `[claude]` #29 Approve and immediately publish articles.** Atomic
+      approval and publication, full body on `/articles/[slug]`, sharing metadata.
+- [ ] **E5 `[codex]` #30 Revise published articles without changing live content.**
+      Claude reviews (SQL).
