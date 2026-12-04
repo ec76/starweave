@@ -270,7 +270,8 @@ SELECT p.Id AS ProfileId,p.LatestProfileRevisionId AS ExpectedRevisionId,
  (SELECT TOP(1) s.id FROM dbo.AuthSessions s JOIN dbo.AuthUsers u ON u.id=s.userId
   WHERE s.expiresAt>SYSUTCDATETIME() AND u.disabled=0 AND EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=u.id AND Role='Writer')
   AND EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=u.id AND Role='Administrator')) AS SessionId
-INTO #ProfileConcurrency FROM dbo.Authors p WHERE p.ApprovedProfileRevisionId IS NOT NULL;
+INTO #ProfileConcurrency FROM dbo.Authors p
+ WHERE EXISTS(SELECT 1 FROM dbo.Articles a WHERE a.PrimaryAuthorId=p.Id AND a.Slug='fictional-profile-verification');
 IF (SELECT COUNT(*) FROM #ProfileConcurrency)<>1 OR EXISTS(SELECT 1 FROM #ProfileConcurrency WHERE SessionId IS NULL)
  THROW 53430,'Run the profile fixture first in the dedicated disposable target.',1;
 SELECT ExpectedRevisionId,BeforeCount FROM #ProfileConcurrency;
@@ -290,10 +291,70 @@ IF EXISTS(SELECT 1 FROM #ProfileConcurrency c JOIN dbo.Authors p ON p.Id=c.Profi
 SELECT p.LatestProfileRevisionId FROM dbo.Authors p JOIN #ProfileConcurrency c ON p.Id=c.ProfileId;
 PRINT 'Exactly one new snapshot retained; compare new head with the other connection.';
 `;
+    // Concurrent approval: one connection opens a submission, both capture it,
+    // both approve at once; exactly one decision and one publication may result.
+    const fixtureProfile = `(SELECT p.Id FROM dbo.Authors p JOIN dbo.Articles a ON a.PrimaryAuthorId=p.Id
+ WHERE a.Slug='fictional-profile-verification')`;
+    const sessionWith = (roles: string[], without: string[]) =>
+      `(SELECT TOP(1) s.id FROM dbo.AuthSessions s JOIN dbo.AuthUsers u ON u.id=s.userId
+  WHERE s.expiresAt>SYSUTCDATETIME() AND u.disabled=0${roles
+    .map(
+      (role) =>
+        ` AND EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=u.id AND Role='${role}')`,
+    )
+    .join("")}${without
+    .map(
+      (role) =>
+        ` AND NOT EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=u.id AND Role='${role}')`,
+    )
+    .join("")})`;
+    const approvalPrepare = `
+DECLARE @session nvarchar(36)=${sessionWith(["Writer", "Administrator"], ["Approver"])},
+ @profile uniqueidentifier=${fixtureProfile},@head uniqueidentifier;
+IF @session IS NULL OR @profile IS NULL THROW 53430,'Run the profile fixture first in the dedicated disposable target.',1;
+IF EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@profile AND OpenProfileSubmissionId IS NOT NULL)
+ THROW 53430,'A submission is already open; use a fresh disposable database.',1;
+SELECT @head=LatestProfileRevisionId FROM dbo.Authors WHERE Id=@profile;
+EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='save',@ProfileId=@profile,@ExpectedRevisionId=@head,@DisplayName=N'Concurrent approval candidate';
+SELECT @head=LatestProfileRevisionId FROM dbo.Authors WHERE Id=@profile;
+EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='submit',@ProfileId=@profile,@ExpectedRevisionId=@head;
+PRINT 'Submission opened. Run 15-approval-capture.sql in both connections.';
+`;
+    const approvalCapture = `
+IF OBJECT_ID('tempdb..#ApprovalConcurrency') IS NOT NULL THROW 53430,'Use fresh verification connections.',1;
+SELECT p.Id AS ProfileId,p.OpenProfileSubmissionId AS SubmissionId,s.RevisionId,p.ApprovedProfileRevisionId AS BeforeApproved,
+ ${sessionWith(["Approver"], ["Writer", "Administrator"])} AS SessionId
+INTO #ApprovalConcurrency FROM dbo.Authors p JOIN dbo.AuthorProfileSubmissions s ON s.Id=p.OpenProfileSubmissionId
+WHERE p.Id=${fixtureProfile};
+IF (SELECT COUNT(*) FROM #ApprovalConcurrency)<>1 OR EXISTS(SELECT 1 FROM #ApprovalConcurrency WHERE SessionId IS NULL)
+ THROW 53430,'Run 14-approval-prepare.sql once first.',1;
+SELECT SubmissionId,RevisionId FROM #ApprovalConcurrency;
+PRINT 'Capture the same submission in the other connection before either approves.';
+`;
+    const approve = `
+IF OBJECT_ID('tempdb..#ApprovalConcurrency') IS NULL THROW 53430,'Capture first in this connection.',1;
+DECLARE @session nvarchar(36),@profile uniqueidentifier,@submission uniqueidentifier,@revision uniqueidentifier;
+SELECT @session=SessionId,@profile=ProfileId,@submission=SubmissionId,@revision=RevisionId FROM #ApprovalConcurrency;
+EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='approve',@ProfileId=@profile,@SubmissionId=@submission,@ExpectedRevisionId=@revision;
+`;
+    const approvalCheck = `
+IF OBJECT_ID('tempdb..#ApprovalConcurrency') IS NULL THROW 53430,'Use the original capture connection.',1;
+IF NOT EXISTS(SELECT 1 FROM #ApprovalConcurrency c JOIN dbo.Authors p ON p.Id=c.ProfileId
+  WHERE p.ApprovedProfileRevisionId=c.RevisionId AND p.OpenProfileSubmissionId IS NULL)
+ OR (SELECT COUNT(*) FROM dbo.AuthorProfileReviewDecisions d JOIN #ApprovalConcurrency c ON d.SubmissionId=c.SubmissionId)<>1
+ OR (SELECT COUNT(*) FROM dbo.ActivityEvents e JOIN #ApprovalConcurrency c ON e.AuthorId=c.ProfileId AND e.ProfileRevisionId=c.RevisionId
+  WHERE e.EventType='profile_approved')<>1
+ THROW 53431,'Expected exactly one concurrent approval, publishing the submitted revision.',1;
+PRINT 'Exactly one approval recorded and published.';
+`;
     for (const [name, source] of Object.entries({
       "11-profile-capture.sql": capture,
       "12-profile-save.sql": save,
       "13-profile-check.sql": check,
+      "14-approval-prepare.sql": approvalPrepare,
+      "15-approval-capture.sql": approvalCapture,
+      "16-approval-approve.sql": approve,
+      "17-approval-check.sql": approvalCheck,
     }))
       await writeFile(
         path.join(output, name),

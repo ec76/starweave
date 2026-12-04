@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-04 by Claude Code (#23 reviewed; Matt Pocock skills installed)
+Updated: 2026-12-04 by Claude Code (E1 #26 profile review and approval)
 
 ## Current state
 
@@ -33,15 +33,27 @@ Updated: 2026-12-04 by Claude Code (#23 reviewed; Matt Pocock skills installed)
   removed (H8). H2/H3: no TODO/FIXME/HACK in source here or in the OneDrive copy.
 - #23 reviewed 2026-12-04: decisions on the issues, `GLOSSARY-MAP.md`, app ADR 0001.
   Matt Pocock's skills are plugins in Claude Code and Codex; stashes dropped.
+- E1 (#26) on `claude/profile-approval`: migration 0009 (profile submissions and
+  review decisions, profile activity events), review actions in
+  `dbo.AuthorProfileOperation`, `/admin/reviews` for Approvers, self-approval rule
+  in `requireIndependentApprover`. 0009 is applied to the owner's local
+  `called_together`; `10-profiles.sql` passed on disposable `e1_migration_test`.
 
 ## In progress
 
-None.
+- Draft PR for E1 (#26) awaiting review and merge.
 
 ## Next
 
-1. Claude: E1 (#26 profile approval and self-approval fix), then E2 (#27).
-   Called Together milestone tasks E1–E5 are in TASKS.md.
+1. Owner: review the E1 PR. Optionally run concurrency probes 11–17 against
+   `e1_migration_test` (two connections; see `database/profile-revisions.md`).
+2. Owner, after merge: on the Render demo, apply 0009 (`db:migrate -- --apply`
+   with the demo env file) and grant `ct_runtime` EXECUTE on
+   `dbo.AuthorProfileOperation`. `password-runtime-permissions.sql` never granted it,
+   so profile pages probably fail on the demo today.
+3. Claude: E2 (#27) next; E3–E5 follow the review pattern set by E1.
+4. Auto mode refuses `sa`/root `.env` database work and `db:migrate --apply`;
+   the owner runs those with `!` (commands in the E1 session).
 
 ## Owner prerequisites
 

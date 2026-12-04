@@ -66,10 +66,18 @@ export function ActivityView({
             </Typography>
             <Typography>
               Actor: {event.actorKind} {event.actingAccountId ?? ""} · Target:{" "}
-              {event.targetAccountId ?? event.articleId ?? "System"}
+              {event.targetAccountId ??
+                event.articleId ??
+                (event.authorId && `Author ${event.authorId}`) ??
+                "System"}
             </Typography>
             {event.revisionId && (
               <Typography>Revision: {event.revisionId}</Typography>
+            )}
+            {event.profileRevisionId && (
+              <Typography>
+                Profile revision: {event.profileRevisionId}
+              </Typography>
             )}
             {event.role && <Typography>Role: {event.role}</Typography>}
             <Typography>

@@ -7,7 +7,15 @@ import { adminJson, csrfForm } from "../admin/handlers";
 import { profiles } from "./repository";
 import { profileService } from "./service";
 
-export async function saveProfile(request: Request) {
+const failure: Record<string, string> = {
+  save: "Profile could not be saved. Keep your edits and try again.",
+  submit: "Profile could not be submitted. Try again.",
+  approve: "Review could not be recorded. Try again.",
+  request_changes: "Review could not be recorded. Try again.",
+};
+/** One POST per profile action; `action` defaults to save for older clients. */
+export async function profilePost(request: Request) {
+  let action = "save";
   try {
     // Profile fields permit Unicode prose; retain a bounded body while allowing
     // the documented field lengths at their maximum UTF-8 representation.
@@ -17,17 +25,25 @@ export async function saveProfile(request: Request) {
         { error: "Invalid profile request. Reload and try again." },
         403,
       );
-    await profileService(profiles).save(
-      await requestAdminSession(request),
-      form,
-    );
-    return adminJson({ saved: true });
+    const requested = form.get("action") ?? "save";
+    if (typeof requested !== "string" || !(requested in failure))
+      return adminJson({ error: "Invalid profile action." }, 400);
+    action = requested;
+    const session = await requestAdminSession(request);
+    const service = profileService(profiles);
+    if (action === "save") {
+      await service.save(session, form);
+      return adminJson({ saved: true });
+    }
+    if (action === "submit") {
+      await service.submit(session, form);
+      return adminJson({ submitted: true });
+    }
+    await service.review(session, form);
+    return adminJson({ reviewed: action });
   } catch (error) {
     if (error instanceof AdminAccessError || error instanceof ProfileError)
       return adminJson({ error: error.message }, error.status);
-    return adminJson(
-      { error: "Profile could not be saved. Keep your edits and try again." },
-      503,
-    );
+    return adminJson({ error: failure[action] }, 503);
   }
 }

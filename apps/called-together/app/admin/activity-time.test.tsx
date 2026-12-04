@@ -142,6 +142,8 @@ it("keeps activity-list UTC ordering and UTC filter semantics while presenting l
     actingAccountId: null,
     targetAccountId: null,
     articleId: null,
+    authorId: null,
+    profileRevisionId: null,
     revisionId: null,
     role: null,
     reason: "completed",

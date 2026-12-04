@@ -136,3 +136,19 @@ it("keeps result status consistent and binds native security forms to their own 
   for (const button of within(row).getAllByRole("button"))
     expect((button as HTMLButtonElement).disabled).toBe(true);
 });
+it.each([
+  [["Approver"], true],
+  [["Writer"], false],
+  [["Administrator"], false],
+] as const)("shows Profile reviews only to Approvers: %j", (roles, shown) => {
+  render(
+    <ThemeProvider>
+      <AdminShell section="dashboard" roles={roles}>
+        {null}
+      </AdminShell>
+    </ThemeProvider>,
+  );
+  expect(
+    screen.queryAllByRole("link", { name: "Profile reviews" }).length > 0,
+  ).toBe(shown);
+});

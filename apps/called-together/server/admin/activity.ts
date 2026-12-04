@@ -86,6 +86,8 @@ export async function listActivity(sessionId: string, filter: ActivityFilter) {
         targetAccountId: row.targetAccountId,
         articleId: row.articleId,
         revisionId: row.revisionId,
+        authorId: row.authorId ?? null,
+        profileRevisionId: row.profileRevisionId ?? null,
         role: row.role,
         reason: row.reason,
         correlationId: row.correlationId,

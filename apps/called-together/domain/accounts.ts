@@ -32,15 +32,29 @@ export function requireEditorialRole(
 ) {
   return requireRoles(session, allowed);
 }
-/** A future approval endpoint must apply this after requiring Approver. */
+/**
+ * Review decisions require Approver. Deciding on a revision one created, or on
+ * content one owns, is self-approval: only an Administrator who also holds Writer
+ * and Approver may do it, and the caller must record it. The database repeats
+ * this check inside the decision's transaction.
+ */
 export function requireIndependentApprover(
   session: AdminSession | null,
-  createdByActorId: string,
+  subject: { createdByActorId: string | null; ownerActorId: string | null },
 ) {
   const current = requireEditorialRole(session, ["Approver"]);
-  if (current.actorId.toLowerCase() === createdByActorId.toLowerCase())
+  const actor = current.actorId.toLowerCase();
+  const selfApproval = [subject.createdByActorId, subject.ownerActorId].some(
+    (id) => id?.toLowerCase() === actor,
+  );
+  if (
+    selfApproval &&
+    !(["Administrator", "Writer"] as const).every((role) =>
+      current.roles.includes(role),
+    )
+  )
     throw new AdminAccessError(403);
-  return current;
+  return { session: current, selfApproval };
 }
 export function accountEmail(value: unknown): string {
   if (
