@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-04 by Claude Code (H9 merged; brief workflow changed)
+Updated: 2026-12-04 by Claude Code (H2 triaged; H5, H8 done by owner)
 
 ## Current state
 
@@ -30,7 +30,11 @@ Updated: 2026-12-04 by Claude Code (H9 merged; brief workflow changed)
   (passed 2026-12-04). Local scripts need `apps/called-together/.env.local` (or `.off`).
 - Merged 2026-12-03/04: #44 A7, #45 npm range, #46 A8, #48 H7, #49–#50 briefs and
   A10, #51 H4, #52 H6, #53 handoff, #54 A6, #55 handoff, #56 H9 brief, #57 brief
-  workflow, #58 H9. Local `[gone]` branches deleted; ~30 merged locals remain (H5).
+  workflow, #58 H9. Local `[gone]` branches deleted; merged branches deleted (H5).
+- H2: no TODO/FIXME/HACK markers in tracked files or history; the OneDrive copy
+  is the remaining place to check (H3).
+- Stashes `stash@{0}` (password accounts) and `stash@{1}` (Entra foundation) are
+  kept; decide whether to drop them before H3.
 
 ## In progress
 
@@ -38,9 +42,12 @@ None.
 
 ## Next
 
-1. Owner: confirm Render built `84bed47` (#58) in the dashboard; check the demo
-   subscription's cost stays $0; then H8 (Vercel app), H5 (merged branches), H3.
-2. Either: H2 (triage TODO/FIXME/HACK comments into GitHub Issues).
+1. Owner: H3 (retire the OneDrive copy; grep it for TODO/FIXME/HACK first).
+2. Then: review GitHub Issues for `ec76/starweave` and add new tasks here.
+
+Owner-verified 2026-12-04: Render deployed `84bed47` (#58); demo subscription
+cost $0; Vercel app access removed (H8);
+merged local and remote branches deleted (H5).
 
 ## Owner prerequisites
 
