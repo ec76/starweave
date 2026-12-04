@@ -109,7 +109,7 @@ in `AGENTS.md` before opening a PR.
 - [ ] **H8 `[owner]` Vercel GitHub app.** PRs show a queued `vercel` check suite.
       Remove the app's access to `ec76/starweave` in GitHub settings unless Vercel is
       used.
-- [ ] **H9 `[codex]` Don't deploy for local developer scripts.** The #54 `main`
+- [x] **H9 `[codex]` Don't deploy for local developer scripts.** The #54 `main`
       run deployed both apps for `scripts/local-runtime-permissions.mjs`, an
       "unclassified build/deployment input". Treat local-only operator scripts
       (`scripts/local-database.mjs`, `scripts/local-runtime-permissions.mjs` and

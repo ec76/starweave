@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-04 by Claude Code (A6 merged and deployed)
+Updated: 2026-12-04 by Codex (H9 implementation)
 
 ## Current state
 
@@ -33,13 +33,13 @@ Updated: 2026-12-04 by Claude Code (A6 merged and deployed)
 
 ## In progress
 
-None.
+H9 is implemented on `codex/local-scripts-no-deploy` and awaits Claude review.
 
 ## Next
 
 1. Owner: confirm Render built `66ebedc` (#52) in the dashboard; check the demo
    subscription's cost stays $0 after a few days; then H8 (Vercel app), H5, H3.
-2. Codex: H9 (local developer scripts shouldn't deploy); run `/codex-brief H9` first.
+2. Claude: review H9's deployment selection change.
 3. Either: H2 (triage TODO/FIXME/HACK comments into GitHub Issues).
 
 ## Owner prerequisites
