@@ -34,7 +34,7 @@ None.
 1. Owner: A10, the step 5 Cost Management check on the old subscription
    ([checklist](azure-cleanup-checklist.md)), then tick A10. Also check the new
    subscription's cost stays $0 after a few days.
-2. Codex: H4 or H6 (TASKS.md). H7 documentation cleanup is complete.
+2. Codex: H4 or H6 (TASKS.md). H7 documentation cleanup is in PR #48.
 3. Owner: H8, decide whether the Vercel GitHub app should keep watching this
    repository (it adds a pending check suite to PRs).
 
