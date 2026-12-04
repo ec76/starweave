@@ -27,7 +27,8 @@ Updated: 2026-12-04 by Codex (H4 documentation follow-ups)
 
 ## In progress
 
-- H4 documentation follow-ups are ready for review.
+- H4 documentation follow-ups are ready for review in
+  [PR #51](https://github.com/ec76/starweave/pull/51).
 
 ## Next
 
