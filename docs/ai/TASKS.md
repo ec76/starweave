@@ -75,10 +75,13 @@ in `AGENTS.md` before opening a PR.
 
 - [x] **H1 `[codex]` Untrack `apps/storybook/debug-storybook.log`** and ignore
       `debug-storybook.log`.
-- [ ] **H2 `[either]` Triage the 8 TODO/FIXME/HACK comments** into GitHub Issues
-      or remove them (`git grep -n -E "TODO|FIXME|HACK"`).
+- [x] **H2 `[either]` Triage the 8 TODO/FIXME/HACK comments** into GitHub Issues
+      or remove them (`git grep -n -E "TODO|FIXME|HACK"`). Done 2026-12-04: no
+      markers in tracked files or their history outside `docs/ai`; no issues needed.
+      The 8 were likely in the OneDrive copy or ignored files (see H3).
 - [ ] **H3 `[owner]` Retire the OneDrive copy** after confirming `C:\dev\starweave`
-      has your stashes, local branches and uncommitted work.
+      has your stashes, local branches and uncommitted work. Also grep it for
+      TODO/FIXME/HACK comments (H2 found none here).
 - [x] **H4 `[codex]` Documentation follow-ups from A3/A4.**
       `apps/called-together/docs/email-delivery.md` (~line 88) still names only
       `WEBSITE_*` as the hosted check: point it to `server/hosting.ts`. In
@@ -86,12 +89,10 @@ in `AGENTS.md` before opening a PR.
       to generate `ADMIN_AUTH_SECRET`:
       `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`,
       and note that the setup page sends an 8-digit code to Mailpit. Verify: `npm run format:check`.
-- [ ] **H5 `[owner]` Delete merged branches.** Remote `claude/ai-setup` and the ~30
-      local `chore/*`, `feat/*` and `codex/*` branches already merged into `main`
-      (Claude can list them: `git branch --merged main`). 2026-12-04: the 16 local
-      branches whose remotes were gone are deleted; squash-merged branches don't show
-      in `--merged`, so check each PR's state instead. Consider enabling GitHub's
-      "Automatically delete head branches" setting.
+- [x] **H5 `[owner]` Delete merged branches.** Done 2026-12-04: deleted 28 local
+      and 27 remote branches after checking each one's PR (all merged) or that it had
+      no commits outside `main`; removed a stale worktree in `%TEMP%`. Consider
+      enabling GitHub's "Automatically delete head branches" setting.
 - [x] **H6 `[codex]` Stop `.claude/` changes from redeploying the website.** The
       #42 `main` run redeployed because `.claude/commands/codex-brief.md` counted as
       an "unclassified build/deployment input". Treat `.claude/` (and root
@@ -109,7 +110,7 @@ in `AGENTS.md` before opening a PR.
       `SQL_*` plus the Resend settings before bootstrap. Fix the pre-existing
       `0001?0007` in `docs/development-guide.md` (~line 379). Verify:
       `npm run format:check`.
-- [ ] **H8 `[owner]` Vercel GitHub app.** PRs show a queued `vercel` check suite.
+- [x] **H8 `[owner]` Vercel GitHub app.** Done 2026-12-04: access removed. PRs show a queued `vercel` check suite.
       Remove the app's access to `ec76/starweave` in GitHub settings unless Vercel is
       used.
 - [x] **H9 `[codex]` Don't deploy for local developer scripts.** The #54 `main`
