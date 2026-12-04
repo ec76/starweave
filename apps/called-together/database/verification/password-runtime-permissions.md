@@ -83,6 +83,7 @@ tamper-proof audit against a fully compromised application. Preserve CSRF,
 session possession, OTP/password policy and role checks in the application.
 
 [The owner template](password-runtime-permissions.sql) defaults to preflight only.
+Set the exact database name in both scripts as described in the [verification guide](README.md#runtime-permissions-for-a-selected-database).
 It rejects fixed privileged/data roles, schema/object/principal ownership,
 database/schema blanket rights, object CONTROL/ALTER/REFERENCES, impersonation,
 grant options and excessive inherited auth column/object grants. It refuses to

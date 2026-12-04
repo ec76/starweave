@@ -77,7 +77,10 @@ describe("private migration operator", () => {
     expect(mocks.cli).toHaveBeenCalledTimes(1);
     mocks.cli.mockClear();
     expect(() => migrationConfig({ WEBSITE_SITE_NAME: "runtime" })).toThrow(
-      /outside App Service/,
+      /outside hosted environments/,
+    );
+    expect(() => migrationConfig({ RENDER: "true" })).toThrow(
+      /outside hosted environments/,
     );
     expect(mocks.cli).not.toHaveBeenCalled();
     expect(mocks.managed).not.toHaveBeenCalled();

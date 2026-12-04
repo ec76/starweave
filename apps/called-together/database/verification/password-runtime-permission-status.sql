@@ -1,5 +1,7 @@
 -- READ-ONLY. Run through the ACTUAL runtime connection, not EXECUTE AS owner.
 -- Replace expected principal; returns only pass flags, never identities or data.
+DECLARE @ExpectedDatabase AS sysname = NULL; -- Set explicitly before running.
+
 DECLARE @ExpectedUser AS sysname = N'REPLACE_RUNTIME_USER', @n AS INT, @s AS INT, @i AS INT;
 
 SET @n = @@TRANCOUNT;
@@ -13,7 +15,8 @@ IF @n <> 0
    OR @i <> 0
     THROW 53230, 'Use a clean autocommit connection.', 1;
 
-IF DB_NAME() COLLATE Latin1_General_100_BIN2 <> N'ct_password_auth_test'
+IF @ExpectedDatabase IS NULL
+   OR DB_NAME() COLLATE Latin1_General_100_BIN2 <> @ExpectedDatabase COLLATE Latin1_General_100_BIN2
     THROW 53230, 'Wrong verification database.', 1;
 
 IF @ExpectedUser = N'REPLACE_RUNTIME_USER'

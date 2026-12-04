@@ -365,3 +365,22 @@ documents the completed manual SQL checks. This reusable procedure and offline
 unit tests are not evidence for a new run or changed schema: local checks cannot
 prove SQL compilation, rollback, constraints or lock behavior on Azure. API access
 and managed-identity SELECT permissions remain unverified.
+
+## Runtime permissions for a selected database
+
+Connect directly to the intended database. In both
+[`password-runtime-permissions.sql`](password-runtime-permissions.sql) and
+[`password-runtime-permission-status.sql`](password-runtime-permission-status.sql),
+set `@ExpectedDatabase` to its exact name, including case. For example, use
+`N'ct_password_auth_test'` for the disposable test database. Escape a single quote
+inside a SQL string literal by doubling it. An unset or mismatched name aborts
+before permission work.
+
+Run the owner script as the database owner with `@RuntimePrincipal` set to the
+existing runtime user and `@Apply = 0` for preflight. Review the result and then
+run with `@Apply = 1`. Grant `SELECT` on `dbo.PublicArticles` separately as
+described in [published article permissions](../published-articles.md).
+Reconnect as the actual runtime user, set `@ExpectedUser` and run the read-only
+status script. Check the pass flags, including `PublicArticleSelect` for a user
+that serves articles. The separate destructive-path verification fixtures retain
+their disposable-database guards.

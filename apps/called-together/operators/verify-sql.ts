@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { isHostedEnvironment } from "../server/hosting.ts";
 import { database, sqlFailureMessage } from "../server/database.js";
 import { publicArticlesSelectProbe } from "../server/public-article-query.js";
 
@@ -14,6 +15,10 @@ export async function verifySql(
   connection = database,
   mode: "connection" | "public-articles" = "connection",
 ): Promise<number> {
+  if (isHostedEnvironment()) {
+    console.error("SQL verification requires an authorized local operator.");
+    return 1;
+  }
   let result = 0;
   try {
     const pool = await connection.getPool();

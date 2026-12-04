@@ -13,7 +13,8 @@ Parts 1 and 2 are done (TASKS A7a), with these differences from the plan:
   `sqldb-called-together-demo` are in **Central US** (East US and East US 2 were
   not offered). Free offer, serverless, overage billing off. SQL authentication
   is on; the server admin login is `ctadmin`. `ct_runtime` exists with no
-  permissions, and the database is empty.
+  extra roles. Migrations 0001?0008 and runtime permissions were applied and
+  checked. The public article list is empty and sign-in is closed.
 - The firewall admits only Render's Virginia ranges 74.220.49.0/24 and
   74.220.57.0/24. Minimum TLS is 1.2.
 - Render service `called-together-demo`
@@ -88,12 +89,161 @@ Password rules for both SQL passwords: 12–128 characters from
 
 ## Part 3: database and sign-in (after the A8 PR)
 
-A8 documents the exact commands. In outline, from your machine as the server
-admin, through a temporary Azure SQL firewall rule for your current public IPv4
-address only (delete it afterwards): run migrations, apply `password-runtime-permissions.sql` to `ct_runtime`
-and check its postcheck, bootstrap the administrator, then set
-`ADMIN_AUTH_ENABLED=1` and `ADMIN_AUTH_OWNER_VERIFIED=1` in Render and verify
-setup, sign-in and sign-out.
+Run from the repository root in a fresh local PowerShell with Node 24 and npm
+11.19.1. Check that the A8 deploy job succeeded and Render finished building its
+commit. Keep Render sign-in closed while preparing the database. Use a shell
+without inherited `SQL_*`, `ADMIN_AUTH_*`, `AUTH_EMAIL_*` or `RESEND_API_KEY`
+variables because Node gives existing process variables precedence over dotenv.
+
+### Prepare the local operator files
+
+```powershell
+git switch main
+git pull --ff-only
+npm.cmd ci
+git check-ignore apps/called-together/.env.demo apps/called-together/.env.demo-runtime
+notepad.exe apps/called-together/.env.demo
+```
+
+Both paths should be listed by `git check-ignore`. Save the file under the exact
+name shown, without a `.txt` suffix. Fill in the placeholders privately from the
+password manager and Render configuration.
+
+```dotenv
+SQL_SERVER=<demo logical server FQDN>
+SQL_DATABASE=sqldb-called-together-demo
+SQL_AUTH=sql-password
+SQL_USER=<server admin login>
+SQL_PASSWORD=<server admin password>
+ADMIN_AUTH_ORIGIN=<Render service HTTPS origin>
+ADMIN_AUTH_SECRET=<new 43-character base64url secret>
+AUTH_EMAIL_DELIVERY=resend
+RESEND_API_KEY=<Resend API key>
+AUTH_EMAIL_FROM_ADDRESS=onboarding@resend.dev
+AUTH_EMAIL_FROM_NAME=Called Together
+AUTH_EMAIL_RECIPIENT_ALLOWLIST=<owner's allowed Resend address>
+ADMIN_AUTH_ENABLED=1
+ADMIN_AUTH_OWNER_VERIFIED=1
+```
+
+The two flags here apply only to the local bootstrap command and let it validate
+and send the configured Resend email. Set the same new auth secret in Render
+using the generation command in part 2. Leave Render's two flags at `0` for now.
+Create `apps/called-together/.env.demo-runtime` with the five `SQL_*` settings for
+the same server, database, and auth mode, using `SQL_USER=ct_runtime` and its
+password for `SQL_PASSWORD`.
+
+### Open temporary access and check migrations
+
+Authenticate Azure CLI to the subscription containing the demo SQL server.
+Use the current public IPv4 shown by **Add your client IPv4 address** on the
+Azure SQL logical server Networking page. Use it for both ends of the rule
+so it admits only that address (/32). [Azure CLI firewall-rule reference](https://learn.microsoft.com/en-us/cli/azure/sql/server/firewall-rule)
+
+```powershell
+az login --output none
+$DemoSubscription = Read-Host 'Demo Azure subscription ID'
+$DemoResourceGroup = Read-Host 'Demo SQL resource group'
+$DemoIp = Read-Host 'Current public IPv4'
+$DemoRule = 'a8-owner-' + [guid]::NewGuid().ToString('N')
+if ($DemoIp -notmatch '^(\d{1,3}\.){3}\d{1,3}$' -or $DemoIp -eq '0.0.0.0') {
+    throw 'Enter your current public IPv4.'
+}
+az sql server firewall-rule create --subscription $DemoSubscription --resource-group $DemoResourceGroup --server sql-called-together-demo --name $DemoRule --start-ip-address $DemoIp --end-ip-address $DemoIp --output none
+if ($LASTEXITCODE -ne 0) { throw 'Temporary firewall rule creation failed.' }
+
+npm.cmd run db:status:called-together -- --env-file=.env.demo
+```
+
+Check the printed database and migration history. The existing demo should show
+0001?0008 applied. If the status shows pending migrations on the intended demo,
+apply them explicitly and recheck. Stop on any unexpected target or failed command.
+
+```powershell
+npm.cmd run db:migrate:called-together -- --env-file=.env.demo --apply
+npm.cmd run db:status:called-together -- --env-file=.env.demo
+```
+
+### Apply and verify runtime permissions
+
+In SSMS, connect directly to `sqldb-called-together-demo` using SQL Server
+Authentication as the server admin. Require encryption and keep certificate
+validation enabled. In a clean query window (autocommit), run this grant.
+
+```sql
+IF DB_NAME() COLLATE Latin1_General_100_BIN2 <> N'sqldb-called-together-demo'
+    THROW 53230, 'Wrong database selected.', 1;
+GRANT SELECT ON OBJECT::dbo.PublicArticles TO [ct_runtime];
+```
+
+Open [the owner permission template](../../apps/called-together/database/verification/password-runtime-permissions.sql)
+in an editor query window. Set `@ExpectedDatabase = N'sqldb-called-together-demo'`
+and `@RuntimePrincipal = N'ct_runtime'` in its declarations. Run the full batch
+with `@Apply = 0` and check preflight. Run it again with `@Apply = 1` and check
+the postcheck. Keep these edits in the query window.
+
+Open a new connection as `ct_runtime` directly to the same database. Run the
+[read-only status script](../../apps/called-together/database/verification/password-runtime-permission-status.sql)
+with the same `@ExpectedDatabase` and `@ExpectedUser = N'ct_runtime'`. Confirm
+the pass flags, including `PublicArticleSelect = 1`. Probe the article view over
+the real runtime connection from PowerShell.
+
+```powershell
+npm.cmd run verify:public-articles --workspace=called-together -- --env-file=.env.demo-runtime
+```
+
+### Bootstrap and enable sign-in
+
+Bootstrap once for an empty account store. The default invocation is a dry run
+that prints the target. Check the database before running with `--apply`.
+
+```powershell
+$DemoAdminEmail = Read-Host 'Allowed owner email'
+$DemoAdminName = Read-Host 'Administrator display name'
+npm.cmd run auth:bootstrap:called-together -- --env-file=.env.demo --email "$DemoAdminEmail" --name "$DemoAdminName"
+if ($LASTEXITCODE -ne 0) { throw 'Bootstrap dry run failed.' }
+```
+
+```powershell
+npm.cmd run auth:bootstrap:called-together -- --env-file=.env.demo --email "$DemoAdminEmail" --name "$DemoAdminName" --apply
+```
+
+Expect the pending-account message naming Resend and confirm receipt of the email.
+If delivery fails after account creation, retry the pending notification instead
+of bootstrapping again. Verify the database and recipient configuration first.
+
+```powershell
+npm.cmd run auth:notify --workspace=called-together -- --env-file=.env.demo --run
+```
+
+Close the SQL sessions and remove the temporary rule whether the work succeeds or
+fails. Delete the local operator files after use and keep the credentials in the
+password manager.
+
+```powershell
+az sql server firewall-rule delete --subscription $DemoSubscription --resource-group $DemoResourceGroup --server sql-called-together-demo --name $DemoRule --output none
+if ($LASTEXITCODE -ne 0) { throw 'Delete the temporary firewall rule in Azure Networking.' }
+```
+
+In Render, verify the new auth secret and the Resend allowlist, then set both
+`ADMIN_AUTH_ENABLED=1` and `ADMIN_AUTH_OWNER_VERIFIED=1` and wait for Render to
+apply the change. Check the public endpoints.
+
+```powershell
+$DemoOrigin = Read-Host 'Render service HTTPS origin'
+Invoke-RestMethod "$DemoOrigin/api/health"
+Invoke-RestMethod "$DemoOrigin/api/articles"
+```
+
+Open the setup link from the email within seven days. Request a setup code,
+enter it with your new password within five minutes, then verify password sign-in,
+access to `/admin`, and sign-out. Confirm `/admin` requires sign-in again.
+
+Render can take 30?60 seconds to wake after idle time. Azure SQL resumes on its
+first connection, generally within another minute, and the 15-second SQL
+connection timeout or Azure error 40613 can make the first database-backed
+request fail. Wait about a minute and retry the request. For a bootstrap failure,
+check account state before repeating any write. `/api/health` does not wake SQL.
 
 ## Prompt for a chat assistant
 

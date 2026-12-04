@@ -1,11 +1,16 @@
 // Each deployed application: its workspace, its manual deploy_target, and the
 // deployment job names whose success establishes its baseline. Keep job names
-// stable. Called Together has no hosted deployment until TASKS A8 (ADR 0002).
+// stable.
 export const applications = {
   "web-cloudflare": {
     package: "web",
     target: "test",
     jobs: ["Deploy Test to Cloudflare"],
+  },
+  "called-together-render": {
+    package: "called-together",
+    target: "called-together",
+    jobs: ["Deploy Called Together Demo to Render"],
   },
 };
 

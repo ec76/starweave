@@ -1,6 +1,7 @@
 import { pathToFileURL } from "node:url";
 import sql from "mssql";
 import { isHostedEnvironment } from "../server/hosting.ts";
+import { emailConfig } from "../server/admin/email-config.ts";
 import { adminConfig } from "../server/admin/config.ts";
 import { deliverAccountNotifications } from "../server/admin/notifications.ts";
 import { database, connectionConfig } from "../server/database.js";
@@ -43,6 +44,7 @@ export async function run(args: readonly string[]) {
     return;
   }
   adminConfig();
+  const provider = emailConfig().provider === "mailpit" ? "Mailpit" : "Resend";
   try {
     await (
       await database.getPool()
@@ -51,9 +53,14 @@ export async function run(args: readonly string[]) {
       .input("Email", sql.NVarChar(254), options.email)
       .input("Name", sql.NVarChar(200), options.name)
       .execute("dbo.AuthBootstrapAdministrator");
-    await deliverAccountNotifications(undefined, options.email);
+    const delivered = await deliverAccountNotifications(
+      undefined,
+      options.email,
+    );
+    if (delivered !== 1)
+      throw new Error("Bootstrap notification was not delivered.");
     console.log(
-      "Initial pending administrator created. Notification sent to local Mailpit; request setup within seven days. No password was assigned.",
+      `Initial pending administrator created. Notification sent via ${provider}. Request setup within seven days.`,
     );
   } finally {
     await database.close();
