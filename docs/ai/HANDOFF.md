@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-04 by Codex (H6 deployment selection)
+Updated: 2026-12-04 by Claude Code (H4, H6, H7 and A10 closed)
 
 ## Current state
 
@@ -23,20 +23,21 @@ Updated: 2026-12-04 by Codex (H6 deployment selection)
 - After every Render deploy-hook run, check the Render dashboard: CI only sees that
   the hook was accepted, not whether Render's build succeeded.
 - The old Azure subscription is disabled and is deleted on 2027-01-01 (ADR 0002).
-- Merged 2026-12-03/04: #44 A7, #45 npm `^11.19.1` range, #46 A8, #48 H7, #49 H7 brief.
+- `.claude/**` and `CLAUDE.md` changes no longer deploy (H6, #52). The #52 `main`
+  run deployed both apps once (selection script changed) and both checks passed.
+- Merged 2026-12-03/04: #44 A7, #45 npm range, #46 A8, #48 H7, #49–#50 briefs and
+  A10, #51 H4, #52 H6.
 
 ## In progress
 
-- H6 deployment selection is ready for Claude review in
-  [PR #52](https://github.com/ec76/starweave/pull/52).
+None.
 
 ## Next
 
-1. Owner: check the new (demo) subscription's cost stays $0 after a few days.
-   A10 is done: the old subscription showed $0 on 2026-12-04.
-2. Claude: review PR #52 before it merges.
-3. Owner: H8, decide whether the Vercel GitHub app should keep watching this
-   repository (it adds a pending check suite to PRs).
+1. Owner: confirm Render built `66ebedc` (#52) in the dashboard; check the demo
+   subscription's cost stays $0 after a few days; then H8 (Vercel app), H5, H3.
+2. Codex: A6 (SQL-login runtime-permission verification); run `/codex-brief A6` first.
+3. Either: H2 (triage TODO/FIXME/HACK comments into GitHub Issues).
 
 ## Owner prerequisites
 
