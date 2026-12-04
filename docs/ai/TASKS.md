@@ -33,10 +33,30 @@ in `AGENTS.md` before opening a PR.
       `CLOUDFLARE_ACCOUNT_ID` secrets.
 - [ ] **A6 `[codex]` SQL-login runtime-permission verification.** SQL-login
       equivalents of `database/verification/password-runtime-*.sql` for local use.
-- [ ] **A7 `[claude]` Design the hosted demo/dev site.** ADR 0003: Render free web
-      service plus Azure SQL free offer (or Postgres port), secrets, health check,
-      cold starts. Depends on A4.
-- [ ] **A8 `[codex]` Implement the hosted demo** from A7.
+- [x] **A7 `[claude]` Design the hosted demo/dev site.** Done:
+      [ADR 0003](../adr/0003-hosted-demo-on-render-and-azure-sql-free.md) (Render
+      free web service plus a new Azure SQL free-offer database; Postgres port
+      rejected) and the owner guide [`hosted-demo-setup.md`](hosted-demo-setup.md).
+- [x] **A7a `[owner]` Hosted demo cloud setup** (done 2026-12-03; replace the
+      Render-generated `ADMIN_AUTH_SECRET` before enabling sign-in), parts 1 and 2 of
+      [`hosted-demo-setup.md`](hosted-demo-setup.md): Azure subscription, $1
+      budget, free-offer database, `ct_runtime` user, Render service with
+      authentication closed, `RENDER_DEPLOY_HOOK_URL` GitHub secret.
+- [ ] **A8 `[codex]` Implement the hosted demo** (ADR 0003). Depends on A7a for
+      the live check only. (1) Add a CI deploy job to the Validate and Deploy
+      workflow that, on a green `main` run selecting Called Together, POSTs to
+      `secrets.RENDER_DEPLOY_HOOK_URL` without echoing it; extend
+      `scripts/deployment-decisions.mjs` and its tests if selection changes.
+      (2) Let the operator CLIs (migrate, bootstrap) target the demo database from
+      the owner's machine without overwriting `.env.local`, for example an
+      explicit env-file argument; they must keep refusing hosted environments.
+      (3) Document part 3 of `hosted-demo-setup.md` with exact commands
+      (migrate, apply and postcheck `password-runtime-permissions.sql` for
+      `ct_runtime`, bootstrap, enable authentication). (4) Decide on a bounded
+      retry for Azure SQL resume error 40613 in `server/database.ts`, with tests,
+      or record why not. Update `docs/development-guide.md` and README. Verify: CI
+      green; owner sees `/api/health` ok, then setup, sign-in and sign-out on the
+      Render URL. Claude reviews (touches CI and SQL).
 - [x] **A9 `[codex]` Remove Azure deployment.** Done by Claude; gate met by A5
       and [ADR 0002](../adr/0002-retire-azure-hosting.md). Delete the Static Web Apps and
       App Service jobs, rename `build:azure`, update README, AGENTS.md and the
