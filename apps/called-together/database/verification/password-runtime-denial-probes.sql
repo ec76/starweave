@@ -7,6 +7,8 @@ SET NOCOUNT ON;
 
 SET XACT_ABORT OFF;
 
+DECLARE @ExpectedDatabase AS sysname = NULL; -- Set explicitly before running.
+
 DECLARE @ExpectedUser AS sysname = N'REPLACE_RUNTIME_USER', @n AS INT, @s AS INT, @i AS INT;
 
 SET @n = @@TRANCOUNT;
@@ -20,8 +22,11 @@ IF @n <> 0
    OR @i <> 0
     THROW 53230, 'Use a clean runtime autocommit connection.', 1;
 
-IF DB_NAME() COLLATE Latin1_General_100_BIN2 <> N'ct_password_auth_test'
-   OR @ExpectedUser = N'REPLACE_RUNTIME_USER'
+IF @ExpectedDatabase IS NULL
+   OR DB_NAME() COLLATE Latin1_General_100_BIN2 <> @ExpectedDatabase COLLATE Latin1_General_100_BIN2
+    THROW 53230, 'Wrong verification database.', 1;
+
+IF @ExpectedUser = N'REPLACE_RUNTIME_USER'
    OR USER_NAME() COLLATE Latin1_General_100_BIN2 <> @ExpectedUser COLLATE Latin1_General_100_BIN2
    OR USER_ID() <= 4
     THROW 53230, 'Wrong database or runtime identity.', 1;

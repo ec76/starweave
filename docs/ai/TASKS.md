@@ -31,7 +31,7 @@ in `AGENTS.md` before opening a PR.
       2026-12-03 at https://starweave-web.eric-crews.workers.dev (`/` serves
       `index.html`). New CI job using `CLOUDFLARE_API_TOKEN` and
       `CLOUDFLARE_ACCOUNT_ID` secrets.
-- [ ] **A6 `[codex]` SQL-login runtime-permission verification.** SQL-login
+- [x] **A6 `[codex]` SQL-login runtime-permission verification.** SQL-login
       equivalents of `database/verification/password-runtime-*.sql` for local use.
 - [x] **A7 `[claude]` Design the hosted demo/dev site.** Done:
       [ADR 0003](../adr/0003-hosted-demo-on-render-and-azure-sql-free.md) (Render

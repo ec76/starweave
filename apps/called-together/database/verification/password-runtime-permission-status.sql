@@ -93,8 +93,14 @@ IF EXISTS (SELECT 1
 
 IF ISNULL(CONVERT (INT, SERVERPROPERTY('EngineEdition')), 0) <> 5
     BEGIN
+        -- fn_my_permissions lists every effective server permission, CONTROL SERVER
+        -- included. HAS_PERMS_BY_NAME(..., N'SERVER', ...) returns NULL for a plain
+        -- SQL login on SQL Server 2025, so it is not used. A missing CONNECT SQL row
+        -- means the list is not observable, which fails closed.
         IF (ISNULL(IS_SRVROLEMEMBER(N'sysadmin'), 1) <> 0
-            OR ISNULL(HAS_PERMS_BY_NAME(NULL, N'SERVER', N'CONTROL SERVER'), 1) <> 0
+            OR NOT EXISTS (SELECT 1
+                           FROM   sys.fn_my_permissions(NULL, N'SERVER')
+                           WHERE  permission_name = N'CONNECT SQL')
             OR EXISTS (SELECT 1
                        FROM   sys.fn_my_permissions(NULL, N'SERVER')
                        WHERE  permission_name NOT IN (N'CONNECT SQL', N'VIEW ANY DATABASE')))

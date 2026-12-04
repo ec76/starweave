@@ -104,6 +104,33 @@ IF EXISTS (SELECT 1
                       AND p.major_id NOT IN (SCHEMA_ID(N'sys'), SCHEMA_ID(N'INFORMATION_SCHEMA'))))
     THROW 53231, 'Broad inherited/database/schema rights or grant options require separate review.', 1;
 
+-- Server scope is invisible under EXECUTE AS USER, so outside Azure SQL Database the
+-- owner checks the mapped login in the server catalog. Only a SQL login qualifies:
+-- Windows group membership cannot be observed here. The status script repeats this
+-- check through the actual login.
+DECLARE @LoginId AS INT = (SELECT sp.principal_id
+                           FROM   sys.database_principals AS dp
+                                  INNER JOIN
+                                  sys.server_principals AS sp
+                                  ON sp.sid = dp.sid
+                           WHERE  dp.principal_id = @id
+                                  AND sp.type = 'S');
+
+IF ISNULL(CONVERT (INT, SERVERPROPERTY('EngineEdition')), 0) <> 5
+   AND (@LoginId IS NULL
+        OR EXISTS (SELECT 1
+                   FROM   sys.server_role_members
+                   WHERE  member_principal_id = @LoginId)
+        OR EXISTS (SELECT 1
+                   FROM   sys.server_permissions
+                   WHERE  grantee_principal_id IN (@LoginId, SUSER_ID(N'public'))
+                          AND (state = 'W'
+                               OR NOT ((class = 100
+                                        AND permission_name IN (N'CONNECT SQL', N'VIEW ANY DATABASE'))
+                                       OR (class = 105
+                                           AND permission_name = N'CONNECT')))))
+    THROW 53231, 'Server-level authority is unsafe or unobservable.', 1;
+
 DECLARE @Expected TABLE (
     ObjectName     sysname      ,
     PermissionName NVARCHAR (60),
@@ -575,13 +602,6 @@ IF EXISTS(SELECT 1 FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema
  AND HAS_PERMS_BY_NAME(p.name,N''USER'',N''IMPERSONATE'')=1)
  OR EXISTS(SELECT 1 FROM sys.database_permissions p JOIN sys.user_token t ON t.principal_id=p.grantee_principal_id WHERE p.state=''W'' OR (p.class=4 AND p.state IN(''G'',''W'')))
  THROW 53231,''Object authority, impersonation or grant options rejected.'',1;
-IF ISNULL(CONVERT(int,SERVERPROPERTY(''EngineEdition'')),0)<>5
-BEGIN
-IF
- (ISNULL(IS_SRVROLEMEMBER(N''sysadmin''),1)<>0 OR ISNULL(HAS_PERMS_BY_NAME(NULL,N''SERVER'',N''CONTROL SERVER''),1)<>0
- OR EXISTS(SELECT 1 FROM sys.fn_my_permissions(NULL,N''SERVER'') WHERE permission_name NOT IN(N''CONNECT SQL'',N''VIEW ANY DATABASE'')))
- THROW 53231,''Server-level authority is unsafe or unobservable.'',1;
-END;
 
 SET @public=ISNULL(HAS_PERMS_BY_NAME(N''dbo.PublicArticles'',N''OBJECT'',N''SELECT''),0); REVERT; SET @switched=0; END TRY BEGIN CATCH IF @switched=1 REVERT; THROW; END CATCH;';
 
@@ -707,13 +727,6 @@ IF EXISTS(SELECT 1 FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema
  AND HAS_PERMS_BY_NAME(p.name,N''USER'',N''IMPERSONATE'')=1)
  OR EXISTS(SELECT 1 FROM sys.database_permissions p JOIN sys.user_token t ON t.principal_id=p.grantee_principal_id WHERE p.state=''W'' OR (p.class=4 AND p.state IN(''G'',''W'')))
  THROW 53231,''Object authority, impersonation or grant options rejected.'',1;
-IF ISNULL(CONVERT(int,SERVERPROPERTY(''EngineEdition'')),0)<>5
-BEGIN
-IF
- (ISNULL(IS_SRVROLEMEMBER(N''sysadmin''),1)<>0 OR ISNULL(HAS_PERMS_BY_NAME(NULL,N''SERVER'',N''CONTROL SERVER''),1)<>0
- OR EXISTS(SELECT 1 FROM sys.fn_my_permissions(NULL,N''SERVER'') WHERE permission_name NOT IN(N''CONNECT SQL'',N''VIEW ANY DATABASE'')))
- THROW 53231,''Server-level authority is unsafe or unobservable.'',1;
-END;
 DECLARE @Expected TABLE(ObjectName sysname, PermissionName nvarchar(60), ColumnName sysname NULL, Allowed bit);
 INSERT @Expected VALUES
 (N''AuthUsers'',N''SELECT'',NULL,1), (N''AuthUsers'',N''INSERT'',NULL,0), (N''AuthUsers'',N''UPDATE'',NULL,0),

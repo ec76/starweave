@@ -75,6 +75,7 @@ npm run build-storybook
 
 ## Documentation
 
+- [Local SQL Server and runtime-permission verification](docs/development-guide.md#local-sql-server-without-azure). For manual denial probes, set both the expected database and runtime user in the SQL script.
 - [Development and deployment guide](docs/development-guide.md)
 - [Shared UI components](packages/ui/README.md)
 - [Called Together design standards](docs/called-together-design-system.md)

@@ -55,8 +55,7 @@ async function step(label, hint, command, args, env = process.env) {
   });
 }
 
-async function setup(args) {
-  const bootstrap = bootstrapOptions(args);
+export function loadLocalDatabaseEnv() {
   for (const file of [".env", "apps/called-together/.env.local"]) {
     try {
       process.loadEnvFile(resolve(root, file));
@@ -66,6 +65,11 @@ async function setup(args) {
       );
     }
   }
+}
+
+async function setup(args) {
+  const bootstrap = bootstrapOptions(args);
+  loadLocalDatabaseEnv();
   const database = localDatabaseName(process.env);
   // Invoke the npm CLI through Node so Windows does not need a shell for npm.cmd.
   const npm = process.env.npm_execpath;

@@ -80,6 +80,19 @@ which applies to Azure SQL. It protects only a disposable container bound to
 `npm run db:status:called-together` to check for pending migrations and confirm
 the SQL connection reports `identity=SQL login`.
 
+After setup, run `npm run db:runtime-permissions:called-together` to verify the
+runtime permission contract. The command provisions `ct_runtime_local` with a
+fresh password, runs the owner preflight and applies the grants as `sa`, then
+runs status and rolled-back denial probes through actual runtime login
+connections. It prints step names and verification flags and exits non-zero
+if a check fails. The local app keeps using `sa`.
+
+Outside Azure SQL Database, the owner template checks the runtime login's
+server roles and permissions in the server catalog, because database-user
+impersonation cannot see server scope. The runtime status script repeats that
+check through the actual login, using `fn_my_permissions`, because
+`HAS_PERMS_BY_NAME` returns `NULL` for server permissions of a plain SQL login.
+
 `SQL_TRUST_SERVER_CERTIFICATE=1` is accepted only for `sql-password` on
 `localhost` or `127.0.0.1`; App Service always uses its managed identity. If the
 server redirects a trusting connection to any other host, that connection
