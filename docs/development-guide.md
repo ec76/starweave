@@ -19,8 +19,9 @@ Repository: [ec76/starweave](https://github.com/ec76/starweave).
 
 ## Local setup
 
-Use Node.js 24 (the repository supports `>=24`; CI selects 24) and exactly
-npm 11.19.1, as required by `devEngines.packageManager`. For a fresh clone:
+Use Node.js 24 (the repository supports `>=24`; CI selects 24) and npm 11.19.1 or
+a later npm 11 (`devEngines.packageManager` is `^11.19.1`; CI pins 11.19.1, and
+Render uses the npm bundled with Node 24). For a fresh clone:
 
 ```sh
 git clone https://github.com/ec76/starweave.git
