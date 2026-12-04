@@ -89,7 +89,7 @@ in `AGENTS.md` before opening a PR.
 - [ ] **H5 `[owner]` Delete merged branches.** Remote `claude/ai-setup` and the ~30
       local `chore/*`, `feat/*` and `codex/*` branches already merged into `main`
       (Claude can list them: `git branch --merged main`).
-- [ ] **H6 `[codex]` Stop `.claude/` changes from redeploying the website.** The
+- [x] **H6 `[codex]` Stop `.claude/` changes from redeploying the website.** The
       #42 `main` run redeployed because `.claude/commands/codex-brief.md` counted as
       an "unclassified build/deployment input". Treat `.claude/` (and root
       `CLAUDE.md`) as documentation in `documentation()` in

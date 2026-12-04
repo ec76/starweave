@@ -14,8 +14,8 @@ export const applications = {
   },
 };
 
-// Ignore only conventional documentation locations, never application/source
-// content such as app/**/*.mdx or public assets. Explicit consumers take priority.
+// Ignore conventional documentation and local AI-agent configuration.
+// Application/source content and explicit build inputs still count.
 function documentation(file, owner, buildInputs) {
   if (
     buildInputs.some((input) => file === input || file.startsWith(`${input}/`))
@@ -28,7 +28,8 @@ function documentation(file, owner, buildInputs) {
     ) ||
     local.startsWith("docs/") ||
     (!owner && !file.includes("/") && /\.(?:md|rst|txt)$/i.test(file)) ||
-    (!owner && file.startsWith(".github/") && /\.md$/i.test(file))
+    (!owner && file.startsWith(".github/") && /\.md$/i.test(file)) ||
+    (!owner && file.startsWith(".claude/"))
   );
 }
 
