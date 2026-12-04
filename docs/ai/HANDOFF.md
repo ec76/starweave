@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-04 by Codex (H9 implementation)
+Updated: 2026-12-04 by Claude Code (H9 merged; brief workflow changed)
 
 ## Current state
 
@@ -16,31 +16,31 @@ Updated: 2026-12-04 by Codex (H9 implementation)
   selects Called Together calls the Render deploy hook (#46).
 - Demo owner-verified 2026-12-04: migrations 0001–0008, `ct_runtime` permissions,
   health and articles APIs, bootstrap via Resend, sign-in, `/admin`, sign-out.
-- The SQL firewall admits only Render's ranges (owner uses a temporary /32 rule).
-  CI only sees that the Render deploy hook was accepted: check Render's dashboard.
+- SQL firewall admits only Render's ranges; CI only sees the deploy hook accepted.
 - The old Azure subscription is disabled and is deleted on 2027-01-01 (ADR 0002).
-- `.claude/**` and `CLAUDE.md` changes no longer deploy (H6, #52).
+- `.claude/**`, `CLAUDE.md` and the local developer scripts
+  (`scripts/local-database.mjs`, `scripts/local-runtime-permissions.mjs` and tests)
+  no longer deploy (H6 #52, H9 #58). The H9 merge itself redeployed both apps
+  (selection logic changed); run green.
+- Brief workflow (#57): `/codex-brief` prints the brief only; Codex saves it to
+  `docs/ai/briefs/<id>.md` in its own PR. `/handoff` starts a fresh branch when
+  the current one is merged. Codex and Claude shared one checkout this session:
+  give Codex its own worktree (`git worktree add ../starweave-codex main`).
 - Local runtime-permission check (A6, #54): `npm run db:runtime-permissions:called-together`
-  provisions `ct_runtime_local` on Docker SQL and runs the owner template, status
-  and denial probes as a real SQL login. Full run passed 2026-12-04. Outside Azure,
-  server checks use the server catalog (owner) and `fn_my_permissions` (runtime),
-  because `HAS_PERMS_BY_NAME` server checks return `NULL` on SQL Server 2025.
-- The A6 `main` run deployed both apps (green) although no app code changed: root
-  `scripts/*` count as build inputs (H9).
-- Local scripts need `apps/called-together/.env.local` (sometimes parked as `.off`).
+  (passed 2026-12-04). Local scripts need `apps/called-together/.env.local` (or `.off`).
 - Merged 2026-12-03/04: #44 A7, #45 npm range, #46 A8, #48 H7, #49–#50 briefs and
-  A10, #51 H4, #52 H6, #53 handoff, #54 A6.
+  A10, #51 H4, #52 H6, #53 handoff, #54 A6, #55 handoff, #56 H9 brief, #57 brief
+  workflow, #58 H9. Local `[gone]` branches deleted; ~30 merged locals remain (H5).
 
 ## In progress
 
-H9 is implemented in [PR #58](https://github.com/ec76/starweave/pull/58) and awaits Claude review.
+None.
 
 ## Next
 
-1. Owner: confirm Render built `66ebedc` (#52) in the dashboard; check the demo
-   subscription's cost stays $0 after a few days; then H8 (Vercel app), H5, H3.
-2. Claude: review H9's deployment selection change.
-3. Either: H2 (triage TODO/FIXME/HACK comments into GitHub Issues).
+1. Owner: confirm Render built `84bed47` (#58) in the dashboard; check the demo
+   subscription's cost stays $0; then H8 (Vercel app), H5 (merged branches), H3.
+2. Either: H2 (triage TODO/FIXME/HACK comments into GitHub Issues).
 
 ## Owner prerequisites
 
