@@ -79,7 +79,7 @@ in `AGENTS.md` before opening a PR.
       or remove them (`git grep -n -E "TODO|FIXME|HACK"`).
 - [ ] **H3 `[owner]` Retire the OneDrive copy** after confirming `C:\dev\starweave`
       has your stashes, local branches and uncommitted work.
-- [ ] **H4 `[codex]` Documentation follow-ups from A3/A4.**
+- [x] **H4 `[codex]` Documentation follow-ups from A3/A4.**
       `apps/called-together/docs/email-delivery.md` (~line 88) still names only
       `WEBSITE_*` as the hosted check: point it to `server/hosting.ts`. In
       `docs/development-guide.md` ("Local SQL Server without Azure", step 1), add how
