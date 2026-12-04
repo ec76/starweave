@@ -78,6 +78,21 @@ for (const [name, files, expected] of [
     [false, false],
   ],
   [
+    "Claude Code configuration",
+    [
+      ".claude/commands/codex-brief.md",
+      ".claude/settings.json",
+      ".claude/hooks/format-edited-file.mjs",
+      "CLAUDE.md",
+    ],
+    [false, false],
+  ],
+  [
+    "mixed Claude Code configuration and web application",
+    [".claude/settings.json", "apps/web/app/page.tsx"],
+    [true, false],
+  ],
+  [
     "Storybook only",
     ["apps/storybook/.storybook/main.ts", "apps/storybook/package.json"],
     [false, false],

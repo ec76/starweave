@@ -575,18 +575,19 @@ graph exported by Validate is used without installing dependencies in selection.
 Git provides the per-application SHA ranges; explicit path classification prevents
 Turbo's default documentation hashing from triggering unnecessary deployments.
 
-| Change since the website's successful deployment                                 | Automatic result            |
-| -------------------------------------------------------------------------------- | --------------------------- |
-| `apps/web` source/config/assets                                                  | Deploy                      |
-| Workspace dependency of `web`, including transitive dependency                   | Deploy                      |
-| Root lockfile, root configuration, workflow, selection logic, or uncertain input | Deploy (conservative)       |
-| `apps/called-together` or its packaging/smoke scripts only                       | Deploy Called Together only |
-| Conventional documentation only, with no pending application changes             | No deploy                   |
-| `apps/storybook` only, with no website dependency on it                          | No deploy                   |
+| Change since the website's successful deployment                                                                            | Automatic result            |
+| --------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `apps/web` source/config/assets                                                                                             | Deploy                      |
+| Workspace dependency of `web`, including transitive dependency                                                              | Deploy                      |
+| Root lockfile, root configuration, workflow, selection logic, or uncertain input                                            | Deploy (conservative)       |
+| `apps/called-together` or its packaging/smoke scripts only                                                                  | Deploy Called Together only |
+| Conventional documentation or Claude Code configuration (`.claude/`, `CLAUDE.md`) only, with no pending application changes | No deploy                   |
+| `apps/storybook` only, with no website dependency on it                                                                     | No deploy                   |
 
 Documentation exclusions cover conventional README/changelog/contribution/license/
 agent documents at root or workspace roots, their `docs/` directories, root text
-documents, and GitHub Markdown documentation. Markdown/MDX under app/source trees
+documents, GitHub Markdown documentation, and Claude Code configuration
+(`.claude/` and root `CLAUDE.md`). Markdown/MDX under app/source trees
 and public assets remains an input. If application code or a build starts consuming
 a file in an excluded documentation location, add its repository-relative path
 or directory to `documentationBuildInputs` in `scripts/deployment-policy.json`.
