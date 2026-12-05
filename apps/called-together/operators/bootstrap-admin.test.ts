@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { run } from "./bootstrap-admin.ts";
+import {
+  bootstrapArguments,
+  bootstrapFailureMessage,
+  run,
+} from "./bootstrap-admin.ts";
 import { verifySql } from "./verify-sql.ts";
 import { database } from "../server/database.js";
 import { emailConfig } from "../server/admin/email-config.ts";
@@ -91,4 +95,38 @@ it("refuses bootstrap and SQL verification on Render before opening a pool", asy
   await expect(run(args)).rejects.toThrow("authorized local operator");
   await expect(verifySql()).resolves.toBe(1);
   expect(getPool).not.toHaveBeenCalled();
+});
+
+it("tells the operator when a value carries a cmd.exe escape caret", () => {
+  let thrown: unknown;
+  try {
+    bootstrapArguments([
+      "--email",
+      "admin@example.invalid",
+      "--name",
+      "^Eric^ Crews^",
+    ]);
+  } catch (error) {
+    thrown = error;
+  }
+  // What the CLI prints, not only what the parser throws.
+  expect(bootstrapFailureMessage(thrown)).toMatch(/--name contains "\^"/);
+});
+
+it("names the invalid argument and refuses control characters, including DEL", () => {
+  let thrown: unknown;
+  try {
+    bootstrapArguments(["--email", "admin@example.invalid", "--name", "A\x7f"]);
+  } catch (error) {
+    thrown = error;
+  }
+  expect(bootstrapFailureMessage(thrown)).toMatch(/^Invalid --name\./);
+});
+
+it("keeps unexpected failures generic", () => {
+  expect(
+    bootstrapFailureMessage(new Error("SQL login failed for user x")),
+  ).toBe(
+    "Administrator bootstrap failed. Check arguments, identity, target, migrations and existing administrator state.",
+  );
 });
