@@ -140,6 +140,17 @@ in `AGENTS.md` before opening a PR.
       typography). Test only the own-account and disable variants; update
       `admin-views.stories.tsx`. Verify: `npm test`, `npm run build-storybook`.
 
+- [ ] **H11 `[claude]` #67 Caret characters in the demo admin name.** PR #73
+      (`claude/bootstrap-caret-guard`): the bootstrap CLI prints argument errors,
+      refuses `^` and DEL. Not reproduced: `npm.cmd` from PowerShell passed
+      `"Eric Crews"` intact. Owner: say how the account was created and correct
+      the stored name.
+- [x] **H12 `[claude]` #68 Admin header on small screens.** Done on
+      `claude/admin-header-and-name`: one breadcrumb at every width (Called
+      Together / Dashboard / page); below `md` an Account menu holds the name and
+      Sign out; below `sm` only the page name sits beside Menu, and the drawer
+      has a "Called Together home" link. Owner checks 320, 390 and 768px.
+
 ## Called Together editorial milestone ([#23](https://github.com/ec76/starweave/issues/23))
 
 Decisions from the 2026-12-04 review are in the comments on #23 and #26–#30,
@@ -173,6 +184,16 @@ Work in this order; one issue per branch.
       reworded accordingly. Follow the design standards; update the editor test and
       stories. Depends on #64 (shared CSRF token, so save and submit never hit a stale
       token). Do before E3, which reuses this pattern for articles.
+- [ ] **E1b `[claude]` #69 One autosaved draft per profile; approved-only history.**
+      Owner decisions 2026-12-05 are in #69 and also apply to articles (E2–E5).
+      First an app ADR (0002) superseding revision-per-save, then migration,
+      autosave API, status UI and the history modal with "Copy into draft".
+      Do before E2.
+- [ ] **E1c `[claude]` #70 Navigation attention markers.** Review count for
+      Approvers first; "Changes requested" marker after E1b.
+- [ ] **E1d `[claude]` #71 Administrator author picker and Add author.** Owner
+      decision 2026-12-05: Add author creates a guest byline with no account
+      (implications in #71). Blocked by E1b.
 - [ ] **E2 `[claude]` #27 Write, save and privately preview articles.** Tiptap
       editor, server-side body validation and the shared renderer (app ADR 0001).
 - [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the #26

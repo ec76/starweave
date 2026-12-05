@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-05 by Claude Code (E1a on `claude/profile-save-feedback`)
+Updated: 2026-12-05 by Claude Code (demo feedback after E1a: #67–#71)
 
 ## Current state
 
@@ -50,6 +50,12 @@ Updated: 2026-12-05 by Claude Code (E1a on `claude/profile-save-feedback`)
 
 ## In progress
 
+- Owner demo feedback 2026-12-05 after E1a (#66, merged): issues #67 (caret
+  name), #68 (header), #69 (single autosaved draft, owner decisions; applies to
+  articles too), #70 (nav markers), #71 (author picker; Add author creates a guest byline, no account).
+  #72 (`claude/admin-header-and-name`) fixes #68 after Codex review: one
+  breadcrumb at every width, an Account menu below `md`. #73
+  (`claude/bootstrap-caret-guard`) guards #67, split out of #72.
 - #64 merged 2026-12-05: one shared CSRF token per admin page. Fixes the
   intermittent "Invalid profile request" on save, submit and approve (two token
   fetches raced and replaced the cookie). Renewal timed from the request, a
@@ -78,11 +84,16 @@ Updated: 2026-12-05 by Claude Code (E1a on `claude/profile-save-feedback`)
 
 ## Next
 
-1. Owner: review and merge the E1a PR; on the demo, save and submit a profile
-   with no page reload (alert names the revision, history updates, Submit works).
-2. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
-3. Claude: E2 (#27, write, save and privately preview articles); E3–E5 follow
-   the review pattern set by E1.
+1. Owner: merge #72 (H12) and #73 (H11). Codex's follow-up reviews of both
+   are addressed: Dashboard and the Accounts error page now pass the name
+   (`accountName` is required), breadcrumb links have 44px targets, the Account
+   dialog closes at `md` and focus moves inline, stories at exactly 320, 390 and
+   768px; #73 refuses C1 controls. Owner: check 320, 390, 768 and 1440px, 200%
+   text and keyboard on the demo; confirm and correct the stored name (#67).
+   The PowerShell runbook update waits for the #67 cause.
+2. Claude: E1b (#69) starts with app ADR 0002 (single autosaved draft, also for
+   articles), then plan mode. E2 waits for it.
+3. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
 
 ## Owner prerequisites
 
