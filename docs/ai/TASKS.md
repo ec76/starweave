@@ -122,6 +122,23 @@ in `AGENTS.md` before opening a PR.
       keep root `package.json` and CI/packaging scripts as deploy triggers. Add cases
       to `scripts/deployment-decisions.test.mjs` and update the selection table in
       `docs/development-guide.md`. Verify: `node --test scripts/*.test.mjs`.
+- [ ] **H10 `[codex]` Explain what account actions do to sign-in.** Every
+      successful account action except create (assign or revoke role, revoke
+      sessions, enable, disable) deletes all of that account's sessions
+      (`AuthManageAccount` in migration 0007; `database/admin-auth.md` "Role
+      changes revoke affected sessions"), so an Administrator who changes their
+      own roles is signed out without warning. In `AccountManagement`
+      (`apps/called-together/app/admin/admin-views.tsx`, the per-account form) add
+      helper text scoped to each action, and say "you" when the account is the
+      signed-in Administrator's own (pass `session.userId` from
+      `app/admin/accounts/page.tsx`). Assign/revoke role and revoke sessions: the
+      account is signed out on every device and can sign in again straight away.
+      Disable: signed out and cannot sign in until another Administrator
+      re-enables it (SQL refuses to disable the last active Administrator).
+      Enable: any existing sessions are cleared and the person signs in afresh.
+      No behavior change; keep the design-system rules (44px targets, theme
+      typography). Test only the own-account and disable variants; update
+      `admin-views.stories.tsx`. Verify: `npm test`, `npm run build-storybook`.
 
 ## Called Together editorial milestone ([#23](https://github.com/ec76/starweave/issues/23))
 
@@ -135,6 +152,27 @@ Work in this order; one issue per branch.
       `server/account-policy.test.ts`. Done on `claude/profile-approval` (migration
       0009, `/admin/reviews`); `10-profiles.sql` passed on a disposable database
       2026-12-04; concurrency probes 11–17 passed 2026-12-05.
+- [ ] **E1a `[claude]` Make saving and submitting an author profile obvious.**
+      Owner feedback 2026-12-05 on the demo: it wasn't clear the profile saved.
+      Today a save in `app/admin/profiles/profile-editor.tsx` only changes a small
+      status line ("Profile saved. Revision retained.") and locks the form; the new
+      revision is missing from the history until the "Continue editing" link
+      reloads the page, and `ReviewStatus` (passed `dirty || saved`) then says
+      "Save your edits before submitting." with Submit disabled. Refresh the
+      server data in place with `router.refresh()`; no full page reload and no
+      manual reload link. `profiles/page.tsx` keys `ProfileEditor` by
+      `latestRevisionId`, so the refresh remounts it and clears editor-local
+      state: keep the success feedback outside the keyed editor (or carry it
+      across the remount) so it survives. Acceptance, checked in a test. After Save,
+      with no reload: an alert names the new revision and has focus, and the history
+      lists it. If no other revision is awaiting review, "Submit revision N for
+      review" is enabled; if one is (`openSubmissionId` set), the awaiting-review
+      state stays visible and Submit stays blocked, as today. After Submit, with no
+      reload: an alert confirms the submission and has focus, the review status shows
+      it awaiting review, and Submit is gone. The reload/continue links are removed or
+      reworded accordingly. Follow the design standards; update the editor test and
+      stories. Depends on #64 (shared CSRF token, so save and submit never hit a stale
+      token). Do before E3, which reuses this pattern for articles.
 - [ ] **E2 `[claude]` #27 Write, save and privately preview articles.** Tiptap
       editor, server-side body validation and the shared renderer (app ADR 0001).
 - [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the #26
