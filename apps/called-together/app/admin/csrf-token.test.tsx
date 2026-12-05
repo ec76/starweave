@@ -3,7 +3,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@repo/ui/test/render-with-providers";
-import { csrfRefreshMs, csrfToken, resetCsrfForTests } from "./csrf-token";
+import {
+  csrfRefreshMs,
+  csrfRetryMs,
+  csrfToken,
+  resetCsrfForTests,
+} from "./csrf-token";
+import { csrfTokenSeconds } from "../../domain/admin-auth";
 import { AuthControls } from "./auth-controls";
 import { ProfileReview } from "./reviews/profile-review";
 import type { ProfileHistory } from "../../domain/profiles";
@@ -15,6 +21,7 @@ import type { ProfileHistory } from "../../domain/profiles";
 function fakeServer() {
   let issued = 0;
   let cookie = "";
+  let failing = false;
   const posts: string[] = [];
   const fetcher = vi.fn(async (url: string, options?: RequestInit) => {
     if (options?.method === "POST") {
@@ -28,12 +35,21 @@ function fakeServer() {
           );
     }
     expect(url).toBe("/api/auth/csrf");
+    if (failing) return Response.json({}, { status: 503 });
     issued += 1;
     cookie = String.fromCharCode(96 + issued).repeat(43);
     return Response.json({ csrfToken: cookie });
   });
   vi.stubGlobal("fetch", fetcher);
-  return { fetcher, posts, issued: () => issued, cookie: () => cookie };
+  return {
+    fetcher,
+    posts,
+    issued: () => issued,
+    cookie: () => cookie,
+    fail: (value: boolean) => {
+      failing = value;
+    },
+  };
 }
 beforeEach(() => resetCsrfForTests());
 afterEach(() => {
@@ -94,22 +110,75 @@ it("approves even when the page's sign-out control also needs a token", async ()
   );
   const approve = screen.getByRole("button", { name: "Approve and publish" });
   await vi.waitFor(() => expect(approve.hasAttribute("disabled")).toBe(false));
+  const mounted = server.cookie();
+  const before = server.issued();
   await user.click(approve);
   expect((await screen.findByRole("status")).textContent).toContain(
     "approved and published",
   );
+  // The click fetched a new token and posted exactly that one.
+  expect(server.issued()).toBe(before + 1);
   expect(server.posts).toEqual([server.cookie()]);
+  expect(server.posts[0]).not.toBe(mounted);
 });
 
-it("refreshes the shared token before the cookie expires and tells every subscriber", async () => {
+const fields = () =>
+  [
+    ...document.querySelectorAll<HTMLInputElement>('input[name="csrfToken"]'),
+  ].map((input) => input.value);
+
+it("renews before the server lifetime ends and updates every subscriber", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const server = fakeServer();
+  renderWithProviders(
+    <>
+      <AuthControls action="logout" />
+      <AuthControls action="logout" />
+    </>,
+  );
+  await vi.waitFor(() =>
+    expect(fields()).toEqual([server.cookie(), server.cookie()]),
+  );
+  expect(server.issued()).toBe(1);
+  expect(csrfRefreshMs).toBeLessThan(csrfTokenSeconds * 1000);
+  await vi.advanceTimersByTimeAsync(csrfRefreshMs + 10);
+  await vi.waitFor(() => expect(server.issued()).toBe(2));
+  await vi.waitFor(() =>
+    expect(fields()).toEqual([server.cookie(), server.cookie()]),
+  );
+});
+
+it("times renewal from issuance even when a control mounts later", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const server = fakeServer();
+  const first = renderWithProviders(<AuthControls action="logout" />);
+  await vi.waitFor(() => expect(server.issued()).toBe(1));
+  await vi.advanceTimersByTimeAsync(csrfRefreshMs - 60_000);
+  first.rerender(
+    <>
+      <AuthControls action="logout" />
+      <AuthControls action="logout" />
+    </>,
+  );
+  await vi.waitFor(() => expect(fields()).toHaveLength(2));
+  expect(server.issued()).toBe(1);
+  await vi.advanceTimersByTimeAsync(60_000 + 10);
+  await vi.waitFor(() => expect(server.issued()).toBe(2));
+});
+
+it("retries a failed renewal and disables forms once the token expires", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const server = fakeServer();
   renderWithProviders(<AuthControls action="logout" />);
-  await vi.waitFor(() => expect(server.issued()).toBe(1));
-  const field = () =>
-    document.querySelector<HTMLInputElement>('input[name="csrfToken"]')!.value;
-  await vi.waitFor(() => expect(field()).toBe(server.cookie()));
-  await vi.advanceTimersByTimeAsync(csrfRefreshMs + 10);
-  await vi.waitFor(() => expect(server.issued()).toBe(2));
-  await vi.waitFor(() => expect(field()).toBe(server.cookie()));
+  await vi.waitFor(() => expect(fields()).toEqual([server.cookie()]));
+  server.fail(true);
+  await vi.advanceTimersByTimeAsync(csrfTokenSeconds * 1000 + csrfRetryMs);
+  await vi.waitFor(() => expect(fields()).toEqual([""]));
+  expect(
+    screen.getByRole("button", { name: /sign out/i }).hasAttribute("disabled"),
+  ).toBe(true);
+  server.fail(false);
+  await vi.advanceTimersByTimeAsync(csrfRetryMs + 10);
+  await vi.waitFor(() => expect(fields()).toEqual([server.cookie()]));
+  expect(server.issued()).toBe(2);
 });

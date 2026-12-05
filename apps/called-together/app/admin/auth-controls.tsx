@@ -11,10 +11,10 @@ export function useCsrf() {
   useEffect(() => {
     let active = true;
     const unsubscribe = subscribeCsrf((token) => {
-      if (active) {
-        setToken(token);
-        setError(false);
-      }
+      if (!active) return;
+      // null: the token expired and renewal is still retrying; disable forms.
+      setToken(token ?? "");
+      setError(false);
     });
     sharedCsrfToken()
       .then((token) => {

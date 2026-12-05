@@ -2,14 +2,21 @@
 // One CSRF token per browser page. `/api/auth/csrf` issues a new token on every
 // call and overwrites the cookie, so components that fetched their own tokens
 // raced: whichever response landed last made the others' tokens stale. Every
-// caller now shares one token, refreshed before the cookie's 5-minute lifetime
-// ends, and scripted posts fetch a fresh one immediately before sending.
+// caller now shares one token, renewed before the server's lifetime ends, and
+// scripted posts fetch a fresh one immediately before sending.
+import { csrfTokenSeconds } from "../../domain/admin-auth";
 
-/** Refresh before the cookie (`flowSeconds` = 300s) expires. */
-export const csrfRefreshMs = 240_000;
+const lifetimeMs = csrfTokenSeconds * 1000;
+/** Renew this long before the server stops accepting the token. */
+export const csrfRenewBufferMs = 60_000;
+/** Renewal is due this long after the token was issued. */
+export const csrfRefreshMs = lifetimeMs - csrfRenewBufferMs;
+/** Wait before retrying a failed background renewal. */
+export const csrfRetryMs = 15_000;
 
-type Listener = (token: string) => void;
-let current: { token: string; at: number } | null = null;
+/** Receives the new token, or null when it expired and could not be renewed. */
+type Listener = (token: string | null) => void;
+let current: { token: string; issuedAt: number } | null = null;
 let inflight: Promise<string> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<Listener>();
@@ -31,15 +38,31 @@ async function request(): Promise<string> {
     throw new Error("CSRF token unavailable.");
   return data.csrfToken;
 }
-
-function schedule() {
+function notify(token: string | null) {
+  for (const listener of listeners) listener(token);
+}
+function expired() {
+  return !current || Date.now() - current.issuedAt >= lifetimeMs;
+}
+function arm(delay: number) {
   if (timer) clearTimeout(timer);
   timer = null;
-  // Keep native forms (sign-out, account management) valid while open.
-  if (listeners.size > 0)
-    timer = setTimeout(() => {
-      void csrfToken({ fresh: true }).catch(() => {});
-    }, csrfRefreshMs);
+  if (listeners.size > 0) timer = setTimeout(renew, Math.max(0, delay));
+}
+/** Schedule from the token's issuance, not from when a component mounted. */
+function schedule() {
+  arm(current ? current.issuedAt + csrfRefreshMs - Date.now() : 0);
+}
+function renew() {
+  timer = null;
+  csrfToken({ fresh: true }).catch(() => {
+    // Never leave native forms enabled with a token the server now refuses.
+    if (expired() && current) {
+      current = null;
+      notify(null);
+    }
+    arm(csrfRetryMs);
+  });
 }
 
 /**
@@ -48,13 +71,13 @@ function schedule() {
  * then receives it, so no other form on the page is left holding a stale one.
  */
 export function csrfToken({ fresh = false } = {}): Promise<string> {
-  if (!fresh && current && Date.now() - current.at < csrfRefreshMs)
+  if (!fresh && current && Date.now() - current.issuedAt < csrfRefreshMs)
     return Promise.resolve(current.token);
   if (inflight) return inflight;
   inflight = request()
     .then((token) => {
-      current = { token, at: Date.now() };
-      for (const listener of listeners) listener(token);
+      current = { token, issuedAt: Date.now() };
+      notify(token);
       schedule();
       return token;
     })
@@ -66,7 +89,7 @@ export function csrfToken({ fresh = false } = {}): Promise<string> {
 
 export function subscribeCsrf(listener: Listener) {
   listeners.add(listener);
-  schedule();
+  if (listeners.size === 1 && current) schedule();
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0 && timer) {

@@ -11,10 +11,10 @@ import {
 } from "@mui/material";
 import type { ProfileContent, ProfileHistory } from "../../../domain/profiles";
 import { useCsrf } from "../auth-controls";
+import { postProfileAction } from "./profile-actions";
 import {
   latestDecision,
   panelSx,
-  postProfileAction,
   RevisionCard,
   submissionFor,
   touchLinkSx,
