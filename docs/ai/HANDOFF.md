@@ -87,12 +87,12 @@ Updated: 2026-12-05 by Claude Code (demo feedback after E1a: #67–#71)
 1. Owner: on the demo, check the header at 320, 390, 768 and 1440px, 200% text
    and keyboard (#72 and #73 merged 2026-12-05). Confirm and correct the stored
    name (#67); the PowerShell runbook update waits for its cause.
-2. Owner: merge #74 (app ADR 0002) and #75 (phone header without the page
-   title). The #74 follow-up review is addressed: carried submissions bind to
-   the migrated draft's token, draft contributors keep authorship for the
-   self-approval rule, and the Guest Author glossary entry moves to #71's branch.
-   Then Claude plans E1b (#69) and updates #26–#30 and tasks E2–E5.
-3. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
+2. Owner: merge #75 (phone header without the page title). Codex reviewed it
+   at `4d608eb` (10 shell tests passed); its one finding, a heading for the
+   Author profiles error state, is fixed. #74 (app ADR 0002) merged 2026-12-05.
+3. Claude: plan E1b (#69) in plan mode, and update #26–#30 and tasks E2–E5 to
+   ADR 0002. E2 waits for E1b.
+4. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
 
 ## Owner prerequisites
 
