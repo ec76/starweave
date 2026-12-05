@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import type { AdminConfig } from "./config";
+import { csrfTokenSeconds } from "../../domain/admin-auth";
 export {
   AdminAccessError,
   requireAuthentication,
@@ -9,7 +10,8 @@ export {
   requireRoles,
 } from "../../domain/accounts";
 export const adminCookies = { csrf: "__Host-ct-admin-csrf" } as const;
-export const flowSeconds = 300;
+/** CSRF token and cookie lifetime; the browser renews from the same value. */
+export const flowSeconds = csrfTokenSeconds;
 export const freshToken = () => randomBytes(32).toString("base64url");
 export function cookieValue(
   header: string | null,

@@ -1,35 +1,32 @@
 "use client";
 import { useEffect, useState } from "react";
+import { csrfToken as sharedCsrfToken, subscribeCsrf } from "./csrf-token";
 import { AuthActionForm, AccountManagement } from "./admin-views";
 import type { AccountSummary } from "../../domain/accounts";
 import { AccountOperationFeedback } from "./account-feedback";
+/** The page's shared CSRF token (see `csrf-token.ts`); updates when refreshed. */
 export function useCsrf() {
   const [csrfToken, setToken] = useState(""),
     [error, setError] = useState(false);
   useEffect(() => {
-    const controller = new AbortController();
-    void fetch("/api/auth/csrf", {
-      cache: "no-store",
-      credentials: "same-origin",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        const data: unknown = await response.json();
-        if (
-          !data ||
-          typeof data !== "object" ||
-          !("csrfToken" in data) ||
-          typeof data.csrfToken !== "string" ||
-          !/^[A-Za-z0-9_-]{43}$/.test(data.csrfToken)
-        )
-          throw new Error();
-        setToken(data.csrfToken);
+    let active = true;
+    const unsubscribe = subscribeCsrf((token) => {
+      if (!active) return;
+      // null: the token expired and renewal is still retrying; disable forms.
+      setToken(token ?? "");
+      setError(false);
+    });
+    sharedCsrfToken()
+      .then((token) => {
+        if (active) setToken(token);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError(true);
+        if (active) setError(true);
       });
-    return () => controller.abort();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
   return { csrfToken, error, pending: !csrfToken && !error };
 }
