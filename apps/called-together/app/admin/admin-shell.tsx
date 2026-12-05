@@ -123,19 +123,20 @@ export function AdminShell({
             onClick={() => setMobileOpen(true)}
             aria-expanded={mobileOpen}
             aria-controls={mobileOpen ? "admin-mobile-navigation" : undefined}
+            variant="outlined"
             sx={{ display: { xs: "inline-flex", md: "none" } }}
           >
             Menu
           </Button>
-          {/* The page's only breadcrumb (#68). Below sm only the current
-              page fits beside Menu; the drawer keeps the other links. */}
+          {/* The page's only breadcrumb (#68). Hidden below sm, where the
+              page heading already names the page and the drawer holds the
+              links; showing the title beside Menu read like a third button. */}
           <Breadcrumbs
             aria-label="Page context"
             separator="/"
             sx={{
               minWidth: 0,
-              "& .MuiBreadcrumbs-li:not(:last-of-type), & .MuiBreadcrumbs-separator":
-                { display: { xs: "none", sm: "flex" } },
+              display: { xs: "none", sm: "block" },
               // 44px targets for the breadcrumb links.
               "& a": {
                 display: "inline-flex",
@@ -152,7 +153,8 @@ export function AdminShell({
                 Dashboard
               </Link>
             )}
-            <Typography aria-current="page" sx={{ fontWeight: 600 }}>
+            {/* Plain text, so it does not look like a control. */}
+            <Typography aria-current="page" color="text.secondary">
               {context}
             </Typography>
           </Breadcrumbs>
@@ -183,6 +185,7 @@ export function AdminShell({
               aria-haspopup="dialog"
               aria-expanded={!!accountAnchor}
               aria-controls={accountAnchor ? "admin-account-menu" : undefined}
+              variant="outlined"
               sx={{ display: { xs: "inline-flex", md: "none" } }}
             >
               Account

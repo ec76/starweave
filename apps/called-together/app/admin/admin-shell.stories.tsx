@@ -180,7 +180,7 @@ export const Mobile: Story = {
   ...AccountSearch,
   globals: { viewport: { value: "w320", isRotated: false } },
 };
-/** 390px: Menu, page name and Account share one row (#68). */
+/** 390px: only Menu and Account in the top row; the heading names the page. */
 export const MobileLarge: Story = {
   ...AccountSearch,
   globals: { viewport: { value: "w390", isRotated: false } },
