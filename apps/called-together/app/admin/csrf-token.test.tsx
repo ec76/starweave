@@ -209,6 +209,10 @@ it("retries a failed renewal and disables forms once the token expires", async (
 it("disables forms at expiry while renewal requests hang, then recovers", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const server = fakeServer();
+  const requested = Date.now();
+  // The client's deadline: request time, less the issuance allowance, plus the
+  // lifetime. Assertions are measured from it, not from earlier waits.
+  const deadline = requested - csrfIssueAllowanceMs + csrfTokenSeconds * 1000;
   const view = renderWithProviders(<AuthControls action="logout" />);
   await vi.waitFor(() => expect(fields()).toEqual([server.cookie()]));
   // A control mounting mid-lifetime must not cancel the expiry deadline.
@@ -223,14 +227,12 @@ it("disables forms at expiry while renewal requests hang, then recovers", async 
     expect(fields()).toEqual([server.cookie(), server.cookie()]),
   );
   server.hang(true);
-  // Just before the server lifetime ends the old token is still offered.
-  await vi.advanceTimersByTimeAsync(
-    csrfTokenSeconds * 1000 - 60_000 - csrfIssueAllowanceMs - 1_000,
-  );
+  // Shortly before the deadline the old token is still offered.
+  await vi.advanceTimersByTimeAsync(deadline - 2_000 - Date.now());
   expect(fields()).toEqual([server.cookie(), server.cookie()]);
   // Hung requests time out and retry rather than blocking renewal.
   expect(server.attempts()).toBeGreaterThan(1);
-  await vi.advanceTimersByTimeAsync(1_010);
+  await vi.advanceTimersByTimeAsync(deadline + 500 - Date.now());
   await vi.waitFor(() => expect(fields()).toEqual(["", ""]));
   for (const button of screen.getAllByRole("button", { name: /sign out/i }))
     expect(button.hasAttribute("disabled")).toBe(true);
