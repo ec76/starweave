@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@repo/ui/test/render-with-providers";
 import {
   csrfRefreshMs,
+  csrfIssueAllowanceMs,
   csrfRequestTimeoutMs,
   csrfRetryMs,
   csrfToken,
@@ -25,6 +26,7 @@ function fakeServer() {
   let cookie = "";
   let failing = false;
   let hanging = false;
+  let delayMs = 0;
   const posts: string[] = [];
   const fetcher = vi.fn(async (url: string, options?: RequestInit) => {
     if (options?.method === "POST") {
@@ -50,6 +52,8 @@ function fakeServer() {
     }
     issued += 1;
     cookie = String.fromCharCode(96 + issued).repeat(43);
+    // The server's lifetime starts here, before a slow response arrives.
+    if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
     return Response.json({ csrfToken: cookie });
   });
   vi.stubGlobal("fetch", fetcher);
@@ -65,6 +69,9 @@ function fakeServer() {
       hanging = value;
     },
     attempts: () => attempts,
+    delay: (value: number) => {
+      delayMs = value;
+    },
   };
 }
 beforeEach(() => resetCsrfForTests());
@@ -217,7 +224,9 @@ it("disables forms at expiry while renewal requests hang, then recovers", async 
   );
   server.hang(true);
   // Just before the server lifetime ends the old token is still offered.
-  await vi.advanceTimersByTimeAsync(csrfTokenSeconds * 1000 - 61_000);
+  await vi.advanceTimersByTimeAsync(
+    csrfTokenSeconds * 1000 - 60_000 - csrfIssueAllowanceMs - 1_000,
+  );
   expect(fields()).toEqual([server.cookie(), server.cookie()]);
   // Hung requests time out and retry rather than blocking renewal.
   expect(server.attempts()).toBeGreaterThan(1);
@@ -231,4 +240,26 @@ it("disables forms at expiry while renewal requests hang, then recovers", async 
     expect(fields()).toEqual([server.cookie(), server.cookie()]),
   );
   expect(server.issued()).toBe(2);
+});
+
+it("starts the expiry clock when the token is requested, not when it arrives", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const server = fakeServer();
+  server.delay(8_000);
+  const requested = Date.now();
+  renderWithProviders(<AuthControls action="logout" />);
+  await vi.advanceTimersByTimeAsync(8_010);
+  await vi.waitFor(() => expect(fields()).toEqual([server.cookie()]));
+  server.delay(0);
+  server.hang(true);
+  // The server's deadline is 300s after it issued the token (≈ request time).
+  // Margins are in seconds so real time leaking into fake timers can't flake.
+  const serverDeadline = requested + csrfTokenSeconds * 1000;
+  await vi.advanceTimersByTimeAsync(serverDeadline - 3_000 - Date.now());
+  expect(fields()).toEqual([server.cookie()]);
+  await vi.advanceTimersByTimeAsync(serverDeadline - 100 - Date.now());
+  // Disabled before the server's deadline, despite the 8s response delay
+  // (timing from the response would keep it enabled until ~8s later).
+  await vi.waitFor(() => expect(fields()).toEqual([""]));
+  expect(Date.now()).toBeLessThan(serverDeadline);
 });

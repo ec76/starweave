@@ -15,9 +15,16 @@ export const csrfRefreshMs = lifetimeMs - csrfRenewBufferMs;
 export const csrfRetryMs = 15_000;
 /** Abandon a token request after this long, so renewal can retry. */
 export const csrfRequestTimeoutMs = 10_000;
+/**
+ * The server starts the token's lifetime before responding and rounds it down
+ * to a whole second, so the client's clock starts when the request is sent,
+ * less this allowance.
+ */
+export const csrfIssueAllowanceMs = 1_000;
 
 /** Receives the new token, or null when it expired and could not be renewed. */
 type Listener = (token: string | null) => void;
+/** `issuedAt` is a conservative estimate: never later than the server's. */
 let current: { token: string; issuedAt: number } | null = null;
 let inflight: Promise<string> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -99,9 +106,10 @@ export function csrfToken({ fresh = false } = {}): Promise<string> {
   if (!fresh && current && Date.now() - current.issuedAt < csrfRefreshMs)
     return Promise.resolve(current.token);
   if (inflight) return inflight;
+  const requestedAt = Date.now();
   inflight = request()
     .then((token) => {
-      current = { token, issuedAt: Date.now() };
+      current = { token, issuedAt: requestedAt - csrfIssueAllowanceMs };
       notify(token);
       schedule();
       armExpiry();
