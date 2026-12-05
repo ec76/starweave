@@ -5,7 +5,7 @@ import { profiles } from "../../../server/profiles/repository";
 import { profileService } from "../../../server/profiles/service";
 import { AdminShell } from "../admin-shell";
 import { AuthControls } from "../auth-controls";
-import { ProfileEditor } from "./profile-editor";
+import { ProfileWorkspace } from "./profile-workspace";
 
 export default async function ProfilesPage({
   searchParams,
@@ -31,10 +31,8 @@ export default async function ProfilesPage({
             </Link>
           ))}
         </Stack>
-        <ProfileEditor
-          key={`${profile?.id ?? "new"}:${profile?.latestRevisionId ?? "none"}`}
-          profile={profile}
-        />
+        {/* Keyed by the URL, not the profile id: a first save creates the id. */}
+        <ProfileWorkspace key={params.profile ?? "mine"} profile={profile} />
       </Stack>
     );
   } catch {

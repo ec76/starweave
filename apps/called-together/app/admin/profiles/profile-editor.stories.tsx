@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ProfileEditor } from "./profile-editor";
+import { ProfileNotice } from "./profile-workspace";
 import { ThemeProvider } from "../../theme-provider";
 const meta = {
   title: "Called Together/Author profiles",
@@ -63,5 +64,31 @@ export const ChangesRequested: Story = {
         },
       ],
     },
+  },
+};
+/** After Save, once the refreshed history has arrived. */
+export const Saved: Story = {
+  args: {
+    profile: RetainedHistory.args.profile,
+    notice: <ProfileNotice kind="saved" revisionNumber={2} />,
+  },
+};
+/** After Submit, once the refreshed review status has arrived. */
+export const Submitted: Story = {
+  args: {
+    profile: {
+      ...RetainedHistory.args.profile!,
+      openSubmissionId: "submission-2",
+      submissions: [
+        {
+          id: "submission-2",
+          revisionId: "revision-2",
+          submittedBy: "Elena Rivera",
+          submittedAt: "2026-11-13T15:00:00.000Z",
+          decision: null,
+        },
+      ],
+    },
+    notice: <ProfileNotice kind="submitted" revisionNumber={2} />,
   },
 };

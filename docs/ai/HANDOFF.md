@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-05 by Claude Code (E1 merged and live on the demo; #64 CSRF fix)
+Updated: 2026-12-05 by Claude Code (E1a on `claude/profile-save-feedback`)
 
 ## Current state
 
@@ -54,17 +54,19 @@ Updated: 2026-12-05 by Claude Code (E1 merged and live on the demo; #64 CSRF fix
   intermittent "Invalid profile request" on save, submit and approve (two token
   fetches raced and replaced the cookie). Renewal timed from the request, a
   separate expiry timer, request timeout and retry.
-- #65 (Claude, `claude/tasks-h10-e1a`): tasks H10 and E1a and this handoff.
-  Codex re-reviewed `0ebca29`. The E1a task now specifies that saving while
-  a review is open preserves the awaiting-review state and blocks resubmission.
+- E1a (Claude, `claude/profile-save-feedback`): new client wrapper
+  `app/admin/profiles/profile-workspace.tsx` calls `router.refresh()` after save
+  or submit and shows a focused `ProfileNotice` that survives the editor's
+  remount. The reload and continue links are replaced by "Discard unsaved edits".
+  Unit tests and Storybook pass; not yet tried against a real Next server (local
+  SQL or the demo). E3 reuses this pattern for articles.
 
 ## Next
 
-1. Owner: merge #65. Check the demo redeployed #64 (save, submit and approve
-   work without a page refresh).
-2. Claude: E1a (clear save/submit feedback); before E3.
-3. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
-4. Claude: E2 (#27, write, save and privately preview articles); E3–E5 follow
+1. Owner: review and merge the E1a PR; on the demo, save and submit a profile
+   with no page reload (alert names the revision, history updates, Submit works).
+2. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
+3. Claude: E2 (#27, write, save and privately preview articles); E3–E5 follow
    the review pattern set by E1.
 
 ## Owner prerequisites

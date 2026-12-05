@@ -4,11 +4,14 @@ import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@repo/ui/test/render-with-providers";
 import { ProfileEditor } from "./profile-editor";
+import { ProfileWorkspace } from "./profile-workspace";
 import type { ProfileHistory } from "../../../domain/profiles";
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  refresh.mockReset();
 });
 it("retains edits locally until explicit Save and preserves them when a stale save is rejected", async () => {
   const fetcher = vi.fn(async (_url: string, options?: RequestInit) =>
@@ -95,19 +98,7 @@ it("saves the selected head explicitly, confirms success, and retains inspectabl
     " revised",
   );
   await user.click(screen.getByRole("button", { name: "Save profile" }));
-  expect(
-    (
-      await screen.findByRole("link", {
-        name: "Continue editing and view saved history",
-      })
-    ).getAttribute("href"),
-  ).toBe(`/admin/profiles?profile=${id}`);
-  expect(
-    screen
-      .getAllByRole("status")
-      .map((node) => node.textContent)
-      .join(" "),
-  ).toContain("Profile saved");
+  expect(await screen.findByText("Saved")).toBeTruthy();
   expect(
     screen
       .getByRole("button", { name: "Save profile" })
@@ -166,11 +157,7 @@ it("submits exactly the latest saved revision and confirms it", async () => {
   });
   await vi.waitFor(() => expect(submit.hasAttribute("disabled")).toBe(false));
   await user.click(submit);
-  expect(
-    (await screen.findAllByRole("status")).some((node) =>
-      node.textContent?.includes("Revision 2 submitted for review."),
-    ),
-  ).toBe(true);
+  await vi.waitFor(() => expect(submit.hasAttribute("disabled")).toBe(true));
   const form = fetcher.mock.calls.find(
     ([, options]) => options?.method === "POST",
   )?.[1]?.body as FormData;
@@ -245,5 +232,110 @@ it("explains that a submission is awaiting review", () => {
   );
   expect(screen.getByText(/A revision is awaiting review/)).toBeTruthy();
   expect(screen.getByText("Awaiting review")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Submit revision/ })).toBeNull();
+});
+
+/** The one alert containing `text` (MUI alerts all have role="alert"). */
+const alertWith = (text: string) => {
+  const matches = screen
+    .getAllByRole("alert")
+    .filter((node) => node.textContent?.includes(text));
+  expect(matches).toHaveLength(1);
+  return matches[0]!;
+};
+const saved = (overrides: Partial<ProfileHistory> = {}) =>
+  history({
+    latestRevisionId: "rev-3",
+    revisions: [
+      revision("rev-3", 3),
+      revision("rev-2", 2),
+      revision("rev-1", 1),
+    ],
+    ...overrides,
+  });
+
+it("confirms a save in place, lists the new revision and offers to submit it", async () => {
+  stubFetch(() => Response.json({ saved: true }));
+  const user = userEvent.setup();
+  const { rerender } = renderWithProviders(
+    <ProfileWorkspace profile={history({})} />,
+  );
+  await user.type(screen.getByRole("textbox", { name: "Affiliation" }), "x");
+  const save = screen.getByRole("button", { name: "Save profile" });
+  await vi.waitFor(() => expect(save.hasAttribute("disabled")).toBe(false));
+  await user.click(save);
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  alertWith("Profile saved. Updating history");
+  rerender(<ProfileWorkspace profile={saved()} />);
+  const alert = alertWith("Revision 3 saved.");
+  expect(document.activeElement).toBe(alert);
+  expect(screen.getByRole("heading", { name: "Revision 3" })).toBeTruthy();
+  const submit = screen.getByRole("button", {
+    name: "Submit revision 3 for review",
+  });
+  await vi.waitFor(() => expect(submit.hasAttribute("disabled")).toBe(false));
+  expect(screen.queryByRole("link", { name: /Continue editing/ })).toBeNull();
+});
+
+it("keeps submission blocked after a save while another revision awaits review", async () => {
+  stubFetch(() => Response.json({ saved: true }));
+  const user = userEvent.setup();
+  const awaiting = {
+    openSubmissionId: "sub-2",
+    submissions: [
+      {
+        id: "sub-2",
+        revisionId: "rev-2",
+        submittedBy: "Writer",
+        submittedAt: "2026-12-01T11:00:00.000Z",
+        decision: null,
+      },
+    ],
+  };
+  const { rerender } = renderWithProviders(
+    <ProfileWorkspace profile={history(awaiting)} />,
+  );
+  await user.type(screen.getByRole("textbox", { name: "Affiliation" }), "x");
+  const save = screen.getByRole("button", { name: "Save profile" });
+  await vi.waitFor(() => expect(save.hasAttribute("disabled")).toBe(false));
+  await user.click(save);
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  rerender(<ProfileWorkspace profile={saved(awaiting)} />);
+  alertWith("Revision 3 saved.");
+  expect(screen.getByText(/A revision is awaiting review/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Submit revision/ })).toBeNull();
+});
+
+it("confirms a submission in place and removes Submit", async () => {
+  stubFetch(() => Response.json({ submitted: true }));
+  const user = userEvent.setup();
+  const { rerender } = renderWithProviders(
+    <ProfileWorkspace profile={history({})} />,
+  );
+  const submit = screen.getByRole("button", {
+    name: "Submit revision 2 for review",
+  });
+  await vi.waitFor(() => expect(submit.hasAttribute("disabled")).toBe(false));
+  await user.click(submit);
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  rerender(
+    <ProfileWorkspace
+      profile={history({
+        openSubmissionId: "sub-2",
+        submissions: [
+          {
+            id: "sub-2",
+            revisionId: "rev-2",
+            submittedBy: "Writer",
+            submittedAt: "2026-12-01T11:00:00.000Z",
+            decision: null,
+          },
+        ],
+      })}
+    />,
+  );
+  const alert = alertWith("Revision 2 submitted for review.");
+  expect(document.activeElement).toBe(alert);
+  expect(screen.getByText(/A revision is awaiting review/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Submit revision/ })).toBeNull();
 });
