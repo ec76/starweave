@@ -134,7 +134,7 @@ Work in this order; one issue per branch.
       self-approval fix in `domain/accounts.ts` (`requireIndependentApprover`) and
       `server/account-policy.test.ts`. Done on `claude/profile-approval` (migration
       0009, `/admin/reviews`); `10-profiles.sql` passed on a disposable database
-      2026-12-04. Follow-up: run concurrency probes 11–17 by hand.
+      2026-12-04; concurrency probes 11–17 passed 2026-12-05.
 - [ ] **E2 `[claude]` #27 Write, save and privately preview articles.** Tiptap
       editor, server-side body validation and the shared renderer (app ADR 0001).
 - [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the #26

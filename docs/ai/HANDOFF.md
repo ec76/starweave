@@ -46,12 +46,12 @@ Updated: 2026-12-04 by Claude Code (E1 #26 profile review and approval)
   design-standard headings, 12px panels and 44px links; shared
   `reviewIndependence` policy; migration 0010 lists recent decisions so Approvers
   can reopen completed reviews; a public-reader test for attribution after
-  approval. Concurrency probes 11–17 still need the owner to run them.
+  approval. Concurrency probes 11–17 passed on `e1_migration_test` (2026-12-05).
 
 ## Next
 
-1. Owner: apply 0010 locally and to `e1_migration_test`, then run concurrency
-   probes 11–17 there (two connections; see `database/profile-revisions.md`).
+1. Owner: mark #63 ready, merge, then drop `e1_migration_test` and
+   `e1b_migration_test`. 0010 is applied locally; all SQL checks passed.
 2. Owner, after merge: on the Render demo, apply 0009 and 0010 (`db:migrate -- --apply`
    with the demo env file) and grant `ct_runtime` EXECUTE on
    `dbo.AuthorProfileOperation`. `password-runtime-permissions.sql` never granted it,
