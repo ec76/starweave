@@ -20,7 +20,11 @@ export const RetainedHistory: Story = {
   args: {
     profile: {
       id: "11111111-1111-4111-8111-111111111111",
-      latestRevisionId: "22222222-2222-4222-8222-222222222222",
+      latestRevisionId: "revision-2",
+      approvedRevisionId: "revision-1",
+      openSubmissionId: null,
+      ownerActorId: "33333333-3333-4333-8333-333333333333",
+      submissions: [],
       revisions: [2, 1].map((number) => ({
         id: `revision-${number}`,
         number,
@@ -36,6 +40,28 @@ export const RetainedHistory: Story = {
         savedBy: "Elena Rivera",
         actorId: "33333333-3333-4333-8333-333333333333",
       })),
+    },
+  },
+};
+export const ChangesRequested: Story = {
+  args: {
+    profile: {
+      ...RetainedHistory.args.profile!,
+      submissions: [
+        {
+          id: "submission-2",
+          revisionId: "revision-2",
+          submittedBy: "Elena Rivera",
+          submittedAt: "2026-11-13T15:00:00.000Z",
+          decision: {
+            outcome: "changes_requested",
+            feedback: "Please add your affiliation's full name.",
+            reviewedBy: "Marcus Lee",
+            decidedAt: "2026-11-14T09:00:00.000Z",
+            selfReview: false,
+          },
+        },
+      ],
     },
   },
 };

@@ -130,9 +130,11 @@ Decisions from the 2026-12-04 review are in the comments on #23 and #26–#30,
 [app ADR 0001](../../apps/called-together/docs/adr/0001-tiptap-json-article-body.md).
 Work in this order; one issue per branch.
 
-- [ ] **E1 `[claude]` #26 Review and approve author profiles.** Includes the
+- [x] **E1 `[claude]` #26 Review and approve author profiles.** Includes the
       self-approval fix in `domain/accounts.ts` (`requireIndependentApprover`) and
-      `server/account-policy.test.ts`.
+      `server/account-policy.test.ts`. Done on `claude/profile-approval` (migration
+      0009, `/admin/reviews`); `10-profiles.sql` passed on a disposable database
+      2026-12-04; concurrency probes 11–17 passed 2026-12-05.
 - [ ] **E2 `[claude]` #27 Write, save and privately preview articles.** Tiptap
       editor, server-side body validation and the shared renderer (app ADR 0001).
 - [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the #26

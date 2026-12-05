@@ -70,6 +70,9 @@ describe("migration files and history", () => {
       "0006_password_accounts_and_activity.sql",
       "0007_password_account_operations.sql",
       "0008_author_profile_revisions.sql",
+      "0009_author_profile_review.sql",
+      "0010_profile_review_history.sql",
+      "0011_paged_profile_review_index.sql",
     ]);
     expect(new Set(files.map((file) => file.checksum)).size).toBe(files.length);
   });

@@ -31,6 +31,8 @@ export const AccountCreated: Story = {
         actingAccountId: null,
         targetAccountId: "22222222-2222-4222-8222-222222222222",
         articleId: null,
+        authorId: null,
+        profileRevisionId: null,
         revisionId: null,
         role: null,
         reason: "completed",

@@ -32,15 +32,41 @@ export function requireEditorialRole(
 ) {
   return requireRoles(session, allowed);
 }
-/** A future approval endpoint must apply this after requiring Approver. */
+export interface ReviewSubject {
+  createdByActorId: string | null;
+  ownerActorId: string | null;
+}
+/**
+ * Deciding on a revision one created, or on content one owns, is self-approval:
+ * only an Administrator who also holds Writer and Approver may do it, and it is
+ * always recorded. Pages use this result to explain the rule; services enforce it
+ * with `requireIndependentApprover`, and the database repeats it atomically.
+ */
+export function reviewIndependence(
+  session: Pick<AdminSession, "actorId" | "roles">,
+  subject: ReviewSubject,
+) {
+  const actor = session.actorId.toLowerCase();
+  const selfApproval = [subject.createdByActorId, subject.ownerActorId].some(
+    (id) => id?.toLowerCase() === actor,
+  );
+  const allowed =
+    session.roles.includes("Approver") &&
+    (!selfApproval ||
+      (["Administrator", "Writer"] as const).every((role) =>
+        session.roles.includes(role),
+      ));
+  return { selfApproval, allowed };
+}
+/** Review decisions require Approver and pass `reviewIndependence`. */
 export function requireIndependentApprover(
   session: AdminSession | null,
-  createdByActorId: string,
+  subject: ReviewSubject,
 ) {
   const current = requireEditorialRole(session, ["Approver"]);
-  if (current.actorId.toLowerCase() === createdByActorId.toLowerCase())
-    throw new AdminAccessError(403);
-  return current;
+  const { selfApproval, allowed } = reviewIndependence(current, subject);
+  if (!allowed) throw new AdminAccessError(403);
+  return { session: current, selfApproval };
 }
 export function accountEmail(value: unknown): string {
   if (

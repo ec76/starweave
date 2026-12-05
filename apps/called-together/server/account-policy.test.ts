@@ -5,6 +5,7 @@ import { activityFilter } from "./admin/activity.ts";
 import {
   requireEditorialRole,
   requireIndependentApprover,
+  reviewIndependence,
   requireRoles,
   accountIssuer,
 } from "../domain/accounts";
@@ -51,14 +52,68 @@ describe("account and audit policy", () => {
   it("Administrator alone grants neither editorial permission nor self-approval", () => {
     expect(() => requireEditorialRole(session(["Administrator"]))).toThrow();
     expect(() =>
-      requireIndependentApprover(session(["Administrator", "Approver"]), id),
-    ).toThrow();
-    expect(
-      requireIndependentApprover(session(["Approver"]), "other-actor").userId,
-    ).toBe(id);
+      requireIndependentApprover(session(["Administrator"]), {
+        createdByActorId: "other",
+        ownerActorId: "other",
+      }),
+    ).toThrow("Access required");
     expect(() =>
       requireRoles(session(["Writer"]), ["Administrator"]),
     ).toThrow();
+  });
+  const other = "22222222-2222-4222-8222-222222222222";
+  it.each([
+    ["creator", { createdByActorId: id.toUpperCase(), ownerActorId: other }],
+    ["owner", { createdByActorId: other, ownerActorId: id }],
+    ["legacy owner", { createdByActorId: null, ownerActorId: id }],
+  ])(
+    "only Administrator+Writer+Approver may self-approve as %s, and it is flagged",
+    (_label, subject) => {
+      for (const roles of [
+        ["Approver"],
+        ["Writer", "Approver"],
+        ["Administrator", "Approver"],
+      ] as const)
+        expect(() =>
+          requireIndependentApprover(session(roles), subject),
+        ).toThrow("Access required");
+      expect(
+        requireIndependentApprover(
+          session(["Administrator", "Writer", "Approver"]),
+          subject,
+        ).selfApproval,
+      ).toBe(true);
+    },
+  );
+  it("lets any Approver review someone else's revision without flagging it", () => {
+    const result = requireIndependentApprover(session(["Approver"]), {
+      createdByActorId: other,
+      ownerActorId: other,
+    });
+    expect(result).toMatchObject({ selfApproval: false });
+    expect(result.session.userId).toBe(id);
+    expect(() =>
+      requireIndependentApprover(session(["Writer"]), {
+        createdByActorId: other,
+        ownerActorId: other,
+      }),
+    ).toThrow("Access required");
+  });
+  it("gives pages the same self-approval result the service enforces", () => {
+    const own = { createdByActorId: other, ownerActorId: id };
+    expect(reviewIndependence(session(["Writer", "Approver"]), own)).toEqual({
+      selfApproval: true,
+      allowed: false,
+    });
+    expect(
+      reviewIndependence(session(["Administrator", "Writer", "Approver"]), own),
+    ).toEqual({ selfApproval: true, allowed: true });
+    expect(
+      reviewIndependence(session(["Administrator", "Writer"]), {
+        createdByActorId: other,
+        ownerActorId: other,
+      }),
+    ).toEqual({ selfApproval: false, allowed: false });
   });
   it("bounds activity paging and validates exact dates, account IDs and event filters", () => {
     expect(

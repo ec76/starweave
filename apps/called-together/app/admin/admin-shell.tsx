@@ -14,7 +14,8 @@ import {
 } from "@mui/material";
 import type { AccountRole } from "../../domain/admin-auth";
 
-export type AdminSection = "dashboard" | "accounts" | "activity" | "profiles";
+export type AdminSection =
+  "dashboard" | "accounts" | "activity" | "profiles" | "reviews";
 export function AdminShell({
   section,
   roles,
@@ -36,7 +37,9 @@ export function AdminShell({
         ? "Accounts"
         : section === "profiles"
           ? "Author profiles"
-          : "Activity";
+          : section === "reviews"
+            ? "Profile reviews"
+            : "Activity";
   const links = [
     { section: "dashboard", label: "Dashboard", href: "/admin" },
     ...(roles.includes("Writer")
@@ -45,6 +48,15 @@ export function AdminShell({
             section: "profiles",
             label: "Author profiles",
             href: "/admin/profiles",
+          },
+        ]
+      : []),
+    ...(roles.includes("Approver")
+      ? [
+          {
+            section: "reviews",
+            label: "Profile reviews",
+            href: "/admin/reviews",
           },
         ]
       : []),

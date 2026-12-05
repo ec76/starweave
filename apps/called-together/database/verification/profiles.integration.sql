@@ -33,8 +33,16 @@ EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='save',@Display
 SELECT @profile=Id,@first=LatestProfileRevisionId FROM dbo.Authors WHERE ActorId=CONVERT(uniqueidentifier,@owner);
 IF (SELECT COUNT(*) FROM dbo.AuthorProfileRevisions WHERE AuthorId=@profile AND SavedByActorId=CONVERT(uniqueidentifier,@owner) AND SavedByName=N'Fictional staff' AND SavedAt>=@now)<>1
  THROW 53401,'Initial authenticated save did not retain actor/time/content.',1;
--- Simulate the separately scoped approval boundary, then publish a test article.
-UPDATE dbo.Authors SET ApprovedProfileRevisionId=@first WHERE Id=@profile;
+-- Publish through the real review flow: submit, then an independent Approver approves.
+DECLARE @approverSession nvarchar(36),@submission uniqueidentifier;
+SELECT @approverSession=sessionId FROM @people WHERE mask=2;
+EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='submit',@ProfileId=@profile,@ExpectedRevisionId=@first;
+SELECT @submission=OpenProfileSubmissionId FROM dbo.Authors WHERE Id=@profile;
+IF @submission IS NULL OR EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@profile AND ApprovedProfileRevisionId IS NOT NULL)
+ THROW 53430,'Submission was not opened, or was published before approval.',1;
+EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='approve',@ProfileId=@profile,@SubmissionId=@submission,@ExpectedRevisionId=@first;
+IF NOT EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@profile AND ApprovedProfileRevisionId=@first AND OpenProfileSubmissionId IS NULL)
+ THROW 53431,'Approval did not publish the submitted revision.',1;
 DECLARE @article uniqueidentifier=NEWID(),@articleRevision uniqueidentifier=NEWID();
 INSERT dbo.Articles(Id,PrimaryAuthorId,Language,Slug) VALUES(@article,@profile,'en','fictional-profile-verification');
 INSERT dbo.ArticleRevisions(Id,ArticleId,RevisionNumber,Title,Summary,BodyJson,CreatedByActorId,Status,SubmittedByActorId,SubmittedAt)
@@ -115,6 +123,145 @@ BEGIN TRY
  UPDATE dbo.AuthorProfileRevisions SET DisplayName=N'OVERWRITE' WHERE Id=@first;
  THROW 53423,'Retained snapshot was mutable.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53320 THROW; END CATCH;
+-- Review loop: submit, request changes, resubmit, approve; every step append-only.
+DECLARE @third uniqueidentifier,@fourth uniqueidentifier,@reviewSession nvarchar(36),@reviewMask int,@events int;
+-- @second is now the head (saved by the Administrator+Writer+Approver, mask 7).
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='submit',@ProfileId=@profile,@ExpectedRevisionId=@first;
+ THROW 53432,'Stale revision submitted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53309 THROW; END CATCH;
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='submit',@ProfileId=@profile,@ExpectedRevisionId=@second;
+ THROW 53433,'Non-writer submitted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='submit',@ProfileId=@profile,@ExpectedRevisionId=@second;
+SELECT @submission=OpenProfileSubmissionId FROM dbo.Authors WHERE Id=@profile;
+IF NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileSubmissions WHERE Id=@submission AND RevisionId=@second AND SubmittedByActorId=CONVERT(uniqueidentifier,@owner))
+ THROW 53434,'Submission did not record the exact revision and writer.',1;
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='submit',@ProfileId=@profile,@ExpectedRevisionId=@second;
+ THROW 53435,'Second open submission accepted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53309 THROW; END CATCH;
+-- Only Approvers review; reading for review is not a writer operation.
+SET @reviewMask=0;
+WHILE @reviewMask<8
+BEGIN
+ SELECT @reviewSession=sessionId FROM @people WHERE mask=@reviewMask;
+ IF (@reviewMask & 2)=0
+ BEGIN
+  BEGIN TRY
+   EXEC dbo.AuthorProfileOperation @SessionId=@reviewSession,@Action='approve',@ProfileId=@profile,@SubmissionId=@submission,@ExpectedRevisionId=@second;
+   THROW 53436,'Non-Approver approved.',1;
+  END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+  BEGIN TRY
+   EXEC dbo.AuthorProfileOperation @SessionId=@reviewSession,@Action='review_read',@ProfileId=@profile;
+   THROW 53437,'Non-Approver read a submission for review.',1;
+  END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+ END;
+ SET @reviewMask+=1;
+END;
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='approve',@ProfileId=@profile,@SubmissionId=@submission,@ExpectedRevisionId=@first;
+ THROW 53438,'Approval of a snapshot other than the submitted one accepted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53309 THROW; END CATCH;
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='request_changes',@ProfileId=@profile,@SubmissionId=@submission,@ExpectedRevisionId=@second,@Feedback=N'  ';
+ THROW 53439,'Changes requested without feedback.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53300 THROW; END CATCH;
+EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='request_changes',@ProfileId=@profile,@SubmissionId=@submission,@ExpectedRevisionId=@second,@Feedback=N'Fictional feedback';
+IF NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileReviewDecisions WHERE SubmissionId=@submission AND Decision='changes_requested' AND Feedback=N'Fictional feedback' AND SelfReview=0)
+ OR NOT EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@profile AND OpenProfileSubmissionId IS NULL AND ApprovedProfileRevisionId=@first)
+ OR NOT EXISTS(SELECT 1 FROM dbo.PublicArticles WHERE ArticleId=@article AND AuthorDisplayName=N'Approved pen name')
+ THROW 53440,'Requesting changes did not close the submission or changed public attribution.',1;
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='approve',@ProfileId=@profile,@SubmissionId=@submission,@ExpectedRevisionId=@second;
+ THROW 53441,'Decided submission decided again.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53309 THROW; END CATCH;
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='submit',@ProfileId=@profile,@ExpectedRevisionId=@second;
+ THROW 53442,'Returned revision resubmitted without a new save.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53309 THROW; END CATCH;
+EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='save',@ProfileId=@profile,@ExpectedRevisionId=@second,@DisplayName=N'Resubmitted pen name',@Biography=N'Resubmitted biography';
+SELECT @third=LatestProfileRevisionId FROM dbo.Authors WHERE Id=@profile;
+EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='submit',@ProfileId=@profile,@ExpectedRevisionId=@third;
+SELECT @submission=OpenProfileSubmissionId FROM dbo.Authors WHERE Id=@profile;
+-- Saving while a submission awaits review keeps the submitted snapshot and public profile.
+EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='save',@ProfileId=@profile,@ExpectedRevisionId=@third,@DisplayName=N'PRIVATE later edit';
+SELECT @fourth=LatestProfileRevisionId FROM dbo.Authors WHERE Id=@profile;
+IF NOT EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@profile AND OpenProfileSubmissionId=@submission AND ApprovedProfileRevisionId=@first)
+ THROW 53443,'Saving during review changed the submission or public profile.',1;
+-- Approval and its activity event commit together, or not at all.
+EXEC sys.sp_executesql N'CREATE TRIGGER dbo.ProfileVerificationApprovalFailure ON dbo.ActivityEvents AFTER INSERT AS
+ IF EXISTS(SELECT 1 FROM inserted WHERE EventType=''profile_approved'') THROW 53420,''Deliberate disposable insert failure.'',1;';
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='approve',@ProfileId=@profile,@SubmissionId=@submission,@ExpectedRevisionId=@third;
+ THROW 53444,'Deliberate approval failure was ignored.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53420 THROW; END CATCH;
+DROP TRIGGER dbo.ProfileVerificationApprovalFailure;
+IF EXISTS(SELECT 1 FROM dbo.AuthorProfileReviewDecisions WHERE SubmissionId=@submission)
+ OR NOT EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@profile AND OpenProfileSubmissionId=@submission AND ApprovedProfileRevisionId=@first)
+ OR NOT EXISTS(SELECT 1 FROM dbo.PublicArticles WHERE ArticleId=@article AND AuthorDisplayName=N'Approved pen name')
+ THROW 53445,'Failed approval left a partial decision or exposed the submission.',1;
+-- A revoked Approver role is rechecked live.
+DECLARE @approver nvarchar(36)=(SELECT id FROM @people WHERE mask=2);
+DELETE dbo.AuthRoleAssignments WHERE UserId=@approver AND Role='Approver';
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='approve',@ProfileId=@profile,@SubmissionId=@submission,@ExpectedRevisionId=@third;
+ THROW 53446,'Revoked Approver approved.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+INSERT dbo.AuthRoleAssignments(UserId,Role) VALUES(@approver,'Approver');
+EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='approve',@ProfileId=@profile,@SubmissionId=@submission,@ExpectedRevisionId=@third,@Feedback=N'Fictional approval note';
+IF NOT EXISTS(SELECT 1 FROM dbo.PublicArticles WHERE ArticleId=@article AND AuthorDisplayName=N'Resubmitted pen name' AND AuthorBiography=N'Resubmitted biography')
+ OR NOT EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@profile AND ApprovedProfileRevisionId=@third AND LatestProfileRevisionId=@fourth AND OpenProfileSubmissionId IS NULL)
+ THROW 53447,'Approval did not publish exactly the submitted revision on the next read.',1;
+-- Self-approval: a Writer+Approver may not review their own profile; an
+-- Administrator+Writer+Approver may, and the approval is recorded as such.
+SET @reviewMask=3;
+WHILE @reviewMask<=7
+BEGIN
+ DECLARE @selfProfile uniqueidentifier,@selfHead uniqueidentifier;
+ SELECT @reviewSession=u.sessionId,@selfProfile=p.Id,@selfHead=p.LatestProfileRevisionId
+  FROM @people u JOIN dbo.Authors p ON p.ActorId=CONVERT(uniqueidentifier,u.id) WHERE u.mask=@reviewMask;
+ EXEC dbo.AuthorProfileOperation @SessionId=@reviewSession,@Action='submit',@ProfileId=@selfProfile,@ExpectedRevisionId=@selfHead;
+ SELECT @submission=OpenProfileSubmissionId FROM dbo.Authors WHERE Id=@selfProfile;
+ IF @reviewMask=3
+ BEGIN
+  BEGIN TRY
+   EXEC dbo.AuthorProfileOperation @SessionId=@reviewSession,@Action='approve',@ProfileId=@selfProfile,@SubmissionId=@submission,@ExpectedRevisionId=@selfHead;
+   THROW 53448,'Writer+Approver approved their own profile.',1;
+  END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+  BEGIN TRY
+   EXEC dbo.AuthorProfileOperation @SessionId=@reviewSession,@Action='request_changes',@ProfileId=@selfProfile,@SubmissionId=@submission,@ExpectedRevisionId=@selfHead,@Feedback=N'Self';
+   THROW 53449,'Writer+Approver reviewed their own profile.',1;
+  END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+  EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='approve',@ProfileId=@selfProfile,@SubmissionId=@submission,@ExpectedRevisionId=@selfHead;
+  IF NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileReviewDecisions WHERE SubmissionId=@submission AND SelfReview=0)
+   THROW 53450,'Independent approval was flagged as self-approval.',1;
+ END
+ ELSE
+ BEGIN
+  EXEC dbo.AuthorProfileOperation @SessionId=@reviewSession,@Action='approve',@ProfileId=@selfProfile,@SubmissionId=@submission,@ExpectedRevisionId=@selfHead;
+  IF NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileReviewDecisions WHERE SubmissionId=@submission AND Decision='approved' AND SelfReview=1)
+   OR NOT EXISTS(SELECT 1 FROM dbo.ActivityEvents WHERE AuthorId=@selfProfile AND ProfileRevisionId=@selfHead AND EventType='profile_approved' AND Reason='self_approval')
+   THROW 53451,'Self-approval was not recorded.',1;
+ END;
+ SET @reviewMask+=4;
+END;
+-- History: every save, submission and decision is attributed and retained.
+SELECT @events=COUNT(*) FROM dbo.ActivityEvents WHERE AuthorId=@profile AND ActorKind='account' AND ActingAccountId IS NOT NULL AND ProfileRevisionId IS NOT NULL;
+IF (SELECT COUNT(*) FROM dbo.AuthorProfileSubmissions WHERE AuthorId=@profile)<>3
+ OR (SELECT COUNT(*) FROM dbo.AuthorProfileReviewDecisions d JOIN dbo.AuthorProfileSubmissions s ON s.Id=d.SubmissionId WHERE s.AuthorId=@profile)<>3
+ OR @events<>(SELECT COUNT(*) FROM dbo.AuthorProfileRevisions WHERE AuthorId=@profile)+3+3
+ OR NOT EXISTS(SELECT 1 FROM dbo.ActivityEvents WHERE AuthorId=@profile AND ProfileRevisionId=@second AND EventType='profile_changes_requested' AND ActingAccountId=@approver)
+ THROW 53452,'Profile history is incomplete.',1;
+BEGIN TRY
+ UPDATE dbo.AuthorProfileReviewDecisions SET Feedback=N'OVERWRITE';
+ THROW 53453,'Review decision was mutable.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53320 THROW; END CATCH;
+BEGIN TRY
+ DELETE dbo.AuthorProfileSubmissions;
+ THROW 53454,'Submission was deletable.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53320 THROW; END CATCH;
 -- Role/session changes must be rechecked, rather than trusting a prior page load.
 DELETE dbo.AuthRoleAssignments WHERE UserId=@owner AND Role='Writer';
 BEGIN TRY
@@ -133,4 +280,4 @@ BEGIN TRY
  EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='read',@ProfileId=@profile;
  THROW 53414,'Revoked session read history.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
-PRINT 'Profile persistence, ownership, full role matrix, live authorization, stale saves and approved projection passed. Fictional fixtures retained in this disposable database.';
+PRINT 'Profile persistence, ownership, full role matrix, review and self-approval rules, atomic approval, live authorization, stale saves and approved projection passed. Fictional fixtures retained in this disposable database.';

@@ -11,7 +11,99 @@ import {
 } from "@mui/material";
 import type { ProfileContent, ProfileHistory } from "../../../domain/profiles";
 import { useCsrf } from "../auth-controls";
-import { ActivityTime } from "../activity-time";
+import {
+  latestDecision,
+  panelSx,
+  postProfileAction,
+  RevisionCard,
+  submissionFor,
+  touchLinkSx,
+} from "./profile-revision";
+
+/** What the writer can do next with their latest saved revision. */
+function ReviewStatus({
+  profile,
+  dirty,
+  csrfToken,
+  csrfReady,
+}: {
+  profile: ProfileHistory | null;
+  dirty: boolean;
+  csrfToken: string;
+  csrfReady: boolean;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
+  const latest = profile?.revisions[0];
+  if (!profile || !latest) return null;
+  const decision = latestDecision(profile);
+  const feedback = decision?.outcome === "changes_requested" && (
+    <Alert severity="warning">
+      Changes requested by {decision.reviewedBy}:{" "}
+      <Typography component="span" sx={{ whiteSpace: "pre-wrap" }}>
+        {decision.feedback}
+      </Typography>
+    </Alert>
+  );
+  if (profile.openSubmissionId && !submitted)
+    return (
+      <Alert severity="info">
+        A revision is awaiting review. You can keep saving; submit again after
+        an Approver decides.
+      </Alert>
+    );
+  if (latest.id === profile.approvedRevisionId)
+    return (
+      <Alert severity="success">
+        Revision {latest.number} is public. Save changes to start a new
+        revision.
+      </Alert>
+    );
+  if (submissionFor(profile, latest.id))
+    return (
+      <Stack spacing={2}>
+        {feedback}
+        <Typography>Save a new revision to resubmit.</Typography>
+      </Stack>
+    );
+  return (
+    <Stack spacing={2}>
+      {feedback}
+      {error && <Alert severity="error">{error}</Alert>}
+      <Typography role="status">
+        {submitted
+          ? `Revision ${latest.number} submitted for review.`
+          : dirty
+            ? "Save your edits before submitting."
+            : `Revision ${latest.number} is saved and ready for review.`}
+      </Typography>
+      <Button
+        variant="outlined"
+        disabled={busy || submitted || dirty || !csrfReady}
+        sx={{ minHeight: 44, alignSelf: "flex-start" }}
+        onClick={async () => {
+          setBusy(true);
+          setError("");
+          const failure = await postProfileAction(
+            {
+              action: "submit",
+              csrfToken,
+              profileId: profile.id,
+              expectedRevisionId: latest.id,
+            },
+            "Profile could not be submitted. Try again.",
+          );
+          setBusy(false);
+          if (failure) setError(failure);
+          else setSubmitted(true);
+        }}
+      >
+        Submit revision {latest.number} for review
+      </Button>
+    </Stack>
+  );
+}
 
 export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
   const latest = profile?.revisions[0];
@@ -37,7 +129,7 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
   ] as const;
   return (
     <Stack spacing={3}>
-      <Typography component="h1" variant="h3">
+      <Typography component="h1" variant="h1">
         Author profile
       </Typography>
       <Typography>
@@ -50,7 +142,13 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
           Save is unavailable. Reload to try again.
         </Alert>
       )}
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+      <ReviewStatus
+        profile={profile}
+        dirty={dirty || saved}
+        csrfToken={csrf.csrfToken}
+        csrfReady={!csrf.pending && !csrf.error}
+      />
+      <Paper variant="outlined" sx={panelSx}>
         <Stack
           component="form"
           spacing={2}
@@ -59,36 +157,21 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
             if (busy || saved) return;
             setBusy(true);
             setError("");
-            const form = new FormData();
-            for (const [key, value] of Object.entries(content))
-              form.set(key, value);
-            form.set("csrfToken", csrf.csrfToken);
-            if (profile) form.set("profileId", profile.id);
+            const values: Record<string, string> = {
+              ...content,
+              action: "save",
+              csrfToken: csrf.csrfToken,
+            };
+            if (profile) values.profileId = profile.id;
             if (profile?.latestRevisionId)
-              form.set("expectedRevisionId", profile.latestRevisionId);
-            try {
-              const response = await fetch("/api/admin/profiles", {
-                method: "POST",
-                body: form,
-                credentials: "same-origin",
-              });
-              const result = await response.json();
-              if (!response.ok) {
-                setError(
-                  typeof result.error === "string"
-                    ? result.error
-                    : "Profile could not be saved.",
-                );
-                return;
-              }
-              setSaved(true);
-            } catch {
-              setError(
-                "Profile could not be saved. Keep your edits and try again.",
-              );
-            } finally {
-              setBusy(false);
-            }
+              values.expectedRevisionId = profile.latestRevisionId;
+            const failure = await postProfileAction(
+              values,
+              "Profile could not be saved. Keep your edits and try again.",
+            );
+            setBusy(false);
+            if (failure) setError(failure);
+            else setSaved(true);
           }}
         >
           {fields.map(([key, label, maxLength]) => (
@@ -125,6 +208,7 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
           </Button>
           {saved && (
             <Link
+              sx={touchLinkSx}
               href={
                 profile
                   ? `/admin/profiles?profile=${profile.id}`
@@ -135,6 +219,7 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
             </Link>
           )}
           <Link
+            sx={touchLinkSx}
             href={
               profile
                 ? `/admin/profiles?profile=${profile.id}`
@@ -145,42 +230,14 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
           </Link>
         </Stack>
       </Paper>
-      <Typography component="h2" variant="h4">
+      <Typography component="h2" variant="h2">
         Revision history
       </Typography>
       {!profile?.revisions.length && (
         <Typography>No saved revisions.</Typography>
       )}
       {profile?.revisions.map((revision) => (
-        <Paper
-          key={revision.id}
-          variant="outlined"
-          sx={{ p: { xs: 2, sm: 3 }, overflowWrap: "anywhere" }}
-        >
-          <Stack spacing={2}>
-            <Typography component="h3" variant="h5">
-              Revision {revision.number}
-            </Typography>
-            <Typography>
-              Saved by {revision.savedBy} ·{" "}
-              <ActivityTime instant={revision.savedAt} />
-            </Typography>
-            <Typography variant="body2">
-              {revision.actorId
-                ? `Actor: ${revision.actorId}`
-                : "Retained legacy profile; original saver unknown"}
-            </Typography>
-            <Typography>Public display name: {revision.displayName}</Typography>
-            <Typography sx={{ whiteSpace: "pre-wrap" }}>
-              Biography: {revision.biography || "—"}
-            </Typography>
-            <Typography>Affiliation: {revision.affiliation || "—"}</Typography>
-            <Typography>Photo URL: {revision.photoUrl || "—"}</Typography>
-            <Typography>
-              Photo description: {revision.photoAlt || "—"}
-            </Typography>
-          </Stack>
-        </Paper>
+        <RevisionCard key={revision.id} profile={profile} revision={revision} />
       ))}
     </Stack>
   );

@@ -21,6 +21,10 @@ export const activityTypes = [
   "article_approved",
   "article_published",
   "article_unpublished",
+  "profile_saved",
+  "profile_submitted",
+  "profile_changes_requested",
+  "profile_approved",
 ] as const;
 export type ActivityType = (typeof activityTypes)[number];
 export type SecurityEvent =
@@ -35,8 +39,11 @@ export interface ActivityEvent {
   targetAccountId: string | null;
   articleId: string | null;
   revisionId: string | null;
+  /** Profile events name the author and the exact profile revision. */
+  authorId: string | null;
+  profileRevisionId: string | null;
   role: AccountRole | null;
-  reason: "completed" | "legacy" | "cutover" | "aggregate";
+  reason: "completed" | "legacy" | "cutover" | "aggregate" | "self_approval";
   correlationId: string;
   attempts: number;
 }
