@@ -163,15 +163,16 @@ Work in this order; one issue per branch.
       manual reload link. `profiles/page.tsx` keys `ProfileEditor` by
       `latestRevisionId`, so the refresh remounts it and clears editor-local
       state: keep the success feedback outside the keyed editor (or carry it
-      across the remount) so it survives. Acceptance, checked in a test. After
-      Save, with no reload: an alert names the new revision and has focus, the
-      history lists it, and "Submit revision N for review" is enabled. After
-      Submit, with no reload: an alert confirms the submission and has focus, the
-      review status shows it awaiting review, and Submit is gone. The
-      reload/continue links are removed or reworded accordingly. Follow the design
-      standards; update the editor test and stories. Depends on #64 (shared CSRF
-      token, so save and submit never hit a stale token). Do before E3, which
-      reuses this pattern for articles.
+      across the remount) so it survives. Acceptance, checked in a test. After Save,
+      with no reload: an alert names the new revision and has focus, and the history
+      lists it. If no other revision is awaiting review, "Submit revision N for
+      review" is enabled; if one is (`openSubmissionId` set), the awaiting-review
+      state stays visible and Submit stays blocked, as today. After Submit, with no
+      reload: an alert confirms the submission and has focus, the review status shows
+      it awaiting review, and Submit is gone. The reload/continue links are removed or
+      reworded accordingly. Follow the design standards; update the editor test and
+      stories. Depends on #64 (shared CSRF token, so save and submit never hit a stale
+      token). Do before E3, which reuses this pattern for articles.
 - [ ] **E2 `[claude]` #27 Write, save and privately preview articles.** Tiptap
       editor, server-side body validation and the shared renderer (app ADR 0001).
 - [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the #26
