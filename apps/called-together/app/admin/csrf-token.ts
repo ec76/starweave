@@ -13,18 +13,31 @@ export const csrfRenewBufferMs = 60_000;
 export const csrfRefreshMs = lifetimeMs - csrfRenewBufferMs;
 /** Wait before retrying a failed background renewal. */
 export const csrfRetryMs = 15_000;
+/** Abandon a token request after this long, so renewal can retry. */
+export const csrfRequestTimeoutMs = 10_000;
 
 /** Receives the new token, or null when it expired and could not be renewed. */
 type Listener = (token: string | null) => void;
 let current: { token: string; issuedAt: number } | null = null;
 let inflight: Promise<string> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
+let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<Listener>();
 
 async function request(): Promise<string> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), csrfRequestTimeoutMs);
+  try {
+    return await requestWith(controller.signal);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+async function requestWith(signal: AbortSignal): Promise<string> {
   const response = await fetch("/api/auth/csrf", {
     cache: "no-store",
     credentials: "same-origin",
+    signal,
   });
   if (!response.ok) throw new Error("CSRF token unavailable.");
   const data: unknown = await response.json();
@@ -41,8 +54,26 @@ async function request(): Promise<string> {
 function notify(token: string | null) {
   for (const listener of listeners) listener(token);
 }
-function expired() {
-  return !current || Date.now() - current.issuedAt >= lifetimeMs;
+/** Drop the token once the server stops accepting it. */
+function dropIfExpired() {
+  if (current && Date.now() - current.issuedAt >= lifetimeMs) {
+    current = null;
+    notify(null);
+  }
+}
+/** Expiry timer: runs at the deadline whatever renewal is doing. */
+function expire() {
+  expiryTimer = null;
+  dropIfExpired();
+}
+function armExpiry() {
+  if (expiryTimer) clearTimeout(expiryTimer);
+  expiryTimer = current
+    ? setTimeout(
+        expire,
+        Math.max(0, current.issuedAt + lifetimeMs - Date.now()),
+      )
+    : null;
 }
 function arm(delay: number) {
   if (timer) clearTimeout(timer);
@@ -55,14 +86,8 @@ function schedule() {
 }
 function renew() {
   timer = null;
-  csrfToken({ fresh: true }).catch(() => {
-    // Never leave native forms enabled with a token the server now refuses.
-    if (expired() && current) {
-      current = null;
-      notify(null);
-    }
-    arm(csrfRetryMs);
-  });
+  // Failures and timed-out requests retry; expiry is handled by its own timer.
+  csrfToken({ fresh: true }).catch(() => arm(csrfRetryMs));
 }
 
 /**
@@ -79,6 +104,7 @@ export function csrfToken({ fresh = false } = {}): Promise<string> {
       current = { token, issuedAt: Date.now() };
       notify(token);
       schedule();
+      armExpiry();
       return token;
     })
     .finally(() => {
@@ -89,6 +115,7 @@ export function csrfToken({ fresh = false } = {}): Promise<string> {
 
 export function subscribeCsrf(listener: Listener) {
   listeners.add(listener);
+  dropIfExpired();
   if (listeners.size === 1 && current) schedule();
   return () => {
     listeners.delete(listener);
@@ -105,5 +132,7 @@ export function resetCsrfForTests() {
   inflight = null;
   if (timer) clearTimeout(timer);
   timer = null;
+  if (expiryTimer) clearTimeout(expiryTimer);
+  expiryTimer = null;
   listeners.clear();
 }

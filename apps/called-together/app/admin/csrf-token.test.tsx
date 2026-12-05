@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@repo/ui/test/render-with-providers";
 import {
   csrfRefreshMs,
+  csrfRequestTimeoutMs,
   csrfRetryMs,
   csrfToken,
   resetCsrfForTests,
@@ -20,8 +21,10 @@ import type { ProfileHistory } from "../../domain/profiles";
  */
 function fakeServer() {
   let issued = 0;
+  let attempts = 0;
   let cookie = "";
   let failing = false;
+  let hanging = false;
   const posts: string[] = [];
   const fetcher = vi.fn(async (url: string, options?: RequestInit) => {
     if (options?.method === "POST") {
@@ -36,6 +39,15 @@ function fakeServer() {
     }
     expect(url).toBe("/api/auth/csrf");
     if (failing) return Response.json({}, { status: 503 });
+    if (hanging) {
+      attempts += 1;
+      // Never answers; only the client's own timeout ends the request.
+      return new Promise<Response>((_, reject) =>
+        options?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("Aborted", "AbortError")),
+        ),
+      );
+    }
     issued += 1;
     cookie = String.fromCharCode(96 + issued).repeat(43);
     return Response.json({ csrfToken: cookie });
@@ -49,6 +61,10 @@ function fakeServer() {
     fail: (value: boolean) => {
       failing = value;
     },
+    hang: (value: boolean) => {
+      hanging = value;
+    },
+    attempts: () => attempts,
   };
 }
 beforeEach(() => resetCsrfForTests());
@@ -180,5 +196,39 @@ it("retries a failed renewal and disables forms once the token expires", async (
   server.fail(false);
   await vi.advanceTimersByTimeAsync(csrfRetryMs + 10);
   await vi.waitFor(() => expect(fields()).toEqual([server.cookie()]));
+  expect(server.issued()).toBe(2);
+});
+
+it("disables forms at expiry while renewal requests hang, then recovers", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const server = fakeServer();
+  const view = renderWithProviders(<AuthControls action="logout" />);
+  await vi.waitFor(() => expect(fields()).toEqual([server.cookie()]));
+  // A control mounting mid-lifetime must not cancel the expiry deadline.
+  await vi.advanceTimersByTimeAsync(60_000);
+  view.rerender(
+    <>
+      <AuthControls action="logout" />
+      <AuthControls action="logout" />
+    </>,
+  );
+  await vi.waitFor(() =>
+    expect(fields()).toEqual([server.cookie(), server.cookie()]),
+  );
+  server.hang(true);
+  // Just before the server lifetime ends the old token is still offered.
+  await vi.advanceTimersByTimeAsync(csrfTokenSeconds * 1000 - 61_000);
+  expect(fields()).toEqual([server.cookie(), server.cookie()]);
+  // Hung requests time out and retry rather than blocking renewal.
+  expect(server.attempts()).toBeGreaterThan(1);
+  await vi.advanceTimersByTimeAsync(1_010);
+  await vi.waitFor(() => expect(fields()).toEqual(["", ""]));
+  for (const button of screen.getAllByRole("button", { name: /sign out/i }))
+    expect(button.hasAttribute("disabled")).toBe(true);
+  server.hang(false);
+  await vi.advanceTimersByTimeAsync(csrfRequestTimeoutMs + csrfRetryMs + 10);
+  await vi.waitFor(() =>
+    expect(fields()).toEqual([server.cookie(), server.cookie()]),
+  );
   expect(server.issued()).toBe(2);
 });
