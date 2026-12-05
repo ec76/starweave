@@ -107,7 +107,15 @@ export function AdminShell({
           >
             Menu
           </Button>
-          <Breadcrumbs aria-label="Page context" separator="/">
+          <Breadcrumbs
+            aria-label="Page context"
+            separator="/"
+            // Below sm only the page name fits beside Menu (#68).
+            sx={{
+              "& .MuiBreadcrumbs-li:first-of-type, & .MuiBreadcrumbs-separator":
+                { display: { xs: "none", sm: "flex" } },
+            }}
+          >
             <Link href="/" underline="hover">
               Called Together
             </Link>
@@ -116,9 +124,16 @@ export function AdminShell({
             </Typography>
           </Breadcrumbs>
         </Stack>
+        {/* Below md the account name and actions live in the menu drawer. */}
         <Stack
           direction="row"
-          sx={{ alignItems: "center", gap: 2, minWidth: 0, flexWrap: "wrap" }}
+          sx={{
+            display: { xs: "none", md: "flex" },
+            alignItems: "center",
+            gap: 2,
+            minWidth: 0,
+            flexWrap: "wrap",
+          }}
         >
           {accountName && (
             <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
@@ -143,6 +158,19 @@ export function AdminShell({
           </Button>
           {navigation}
         </Box>
+        {(accountName || actions) && (
+          <Stack
+            spacing={1}
+            sx={{ mx: 2, mb: 2, pt: 2, borderTop: 1, borderColor: "divider" }}
+          >
+            {accountName && (
+              <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+                Signed in as {accountName}
+              </Typography>
+            )}
+            {actions}
+          </Stack>
+        )}
       </Drawer>
       <Box
         sx={{
@@ -162,7 +190,12 @@ export function AdminShell({
           {navigation}
         </Box>
         <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
-          <Breadcrumbs aria-label="Breadcrumb" separator="/" sx={{ mb: 3 }}>
+          {/* The top bar already names the page below md (#68). */}
+          <Breadcrumbs
+            aria-label="Breadcrumb"
+            separator="/"
+            sx={{ mb: 3, display: { xs: "none", md: "block" } }}
+          >
             {section !== "dashboard" && <Link href="/admin">Dashboard</Link>}
             <Typography aria-current="page">{context}</Typography>
           </Breadcrumbs>

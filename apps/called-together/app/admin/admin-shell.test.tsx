@@ -38,7 +38,12 @@ it("opens mobile navigation, marks the current page and restores focus on Escape
   const user = userEvent.setup();
   render(
     <ThemeProvider>
-      <AdminShell section="accounts" roles={["Administrator"]}>
+      <AdminShell
+        section="accounts"
+        roles={["Administrator"]}
+        accountName="Ada Admin"
+        actions={<button type="button">Sign out</button>}
+      >
         <AdminPageHeader title="Accounts" />
       </AdminShell>
     </ThemeProvider>,
@@ -54,6 +59,9 @@ it("opens mobile navigation, marks the current page and restores focus on Escape
       .getAttribute("aria-current"),
   ).toBe("page");
   expect(within(nav).queryByRole("link", { name: "Articles" })).toBeNull();
+  // Below md the account name and sign-out live in the drawer (#68).
+  expect(screen.getByText("Signed in as Ada Admin")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   await user.keyboard("{Escape}");
   await waitFor(() =>
     expect(
