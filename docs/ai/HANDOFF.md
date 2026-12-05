@@ -50,16 +50,17 @@ Updated: 2026-12-05 by Claude Code (E1 merged and live on the demo; #64 CSRF fix
 
 ## In progress
 
-- #64 (Claude, `claude/csrf-shared-token`): one shared CSRF token per admin page.
-  Fixes intermittent "Invalid profile request" on save, submit and approve (two
-  token fetches raced and replaced the cookie). Renewal from issuance, separate
-  expiry timer, request timeout and retry. Codex review complete; ready to merge.
+- #64 merged 2026-12-05: one shared CSRF token per admin page. Fixes the
+  intermittent "Invalid profile request" on save, submit and approve (two token
+  fetches raced and replaced the cookie). Renewal timed from the request, a
+  separate expiry timer, request timeout and retry.
 - #65 (Claude, `claude/tasks-h10-e1a`): tasks H10 and E1a and this handoff.
 
 ## Next
 
-1. Owner: merge #64, then #65.
-2. Claude: E1a (clear save/submit feedback), after #64; before E3.
+1. Owner: merge #65. Check the demo redeployed #64 (save, submit and approve
+   work without a page refresh).
+2. Claude: E1a (clear save/submit feedback); before E3.
 3. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
 4. Claude: E2 (#27, write, save and privately preview articles); E3–E5 follow
    the review pattern set by E1.
