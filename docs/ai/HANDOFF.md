@@ -84,9 +84,13 @@ Updated: 2026-12-05 by Claude Code (demo feedback after E1a: #67–#71)
 
 ## Next
 
-1. Owner: merge #72 (H12 header) and #73 (H11 bootstrap guard). Check the
-   header at 320, 390 and 768px, 200% text and keyboard (stories `Mobile`,
-   `MobileLarge`, `Tablet`). Confirm and correct the stored demo name (#67).
+1. Owner: merge #72 (H12) and #73 (H11). Codex's follow-up reviews of both
+   are addressed: Dashboard and the Accounts error page now pass the name
+   (`accountName` is required), breadcrumb links have 44px targets, the Account
+   dialog closes at `md` and focus moves inline, stories at exactly 320, 390 and
+   768px; #73 refuses C1 controls. Owner: check 320, 390, 768 and 1440px, 200%
+   text and keyboard on the demo; confirm and correct the stored name (#67).
+   The PowerShell runbook update waits for the #67 cause.
 2. Claude: E1b (#69) starts with app ADR 0002 (single autosaved draft, also for
    articles), then plan mode. E2 waits for it.
 3. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.

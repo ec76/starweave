@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Box,
@@ -12,6 +12,8 @@ import {
   Popover,
   Stack,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import type { AccountRole } from "../../domain/admin-auth";
 
@@ -28,10 +30,23 @@ export function AdminShell({
   roles: readonly AccountRole[];
   children: ReactNode;
   actions?: ReactNode;
-  accountName?: string;
+  /** The signed-in account, shown inline or in the Account menu (#68). */
+  accountName: string;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
+  // useTheme falls back to the default theme where no provider is mounted.
+  const wide = useMediaQuery(useTheme().breakpoints.up("md"), { noSsr: true });
+  const inlineAccount = useRef<HTMLDivElement>(null);
+  // Crossing md hides the Account trigger: close its dialog and move focus to
+  // the inline account controls that replace it.
+  useEffect(() => {
+    if (!wide || !accountAnchor) return;
+    setAccountAnchor(null);
+    inlineAccount.current
+      ?.querySelector<HTMLElement>("button, a[href], [tabindex]")
+      ?.focus();
+  }, [wide, accountAnchor]);
   const context =
     section === "dashboard"
       ? "Dashboard"
@@ -121,6 +136,12 @@ export function AdminShell({
               minWidth: 0,
               "& .MuiBreadcrumbs-li:not(:last-of-type), & .MuiBreadcrumbs-separator":
                 { display: { xs: "none", sm: "flex" } },
+              // 44px targets for the breadcrumb links.
+              "& a": {
+                display: "inline-flex",
+                alignItems: "center",
+                minHeight: 44,
+              },
             }}
           >
             <Link href="/" underline="hover">
@@ -139,6 +160,7 @@ export function AdminShell({
         {(accountName || actions) && (
           <>
             <Stack
+              ref={inlineAccount}
               direction="row"
               sx={{
                 display: { xs: "none", md: "flex" },
@@ -167,8 +189,10 @@ export function AdminShell({
             </Button>
             <Popover
               id="admin-account-menu"
-              open={!!accountAnchor}
+              open={!!accountAnchor && !wide}
               anchorEl={accountAnchor}
+              // At md and up the trigger is hidden; focus moves inline instead.
+              disableRestoreFocus={wide}
               onClose={() => setAccountAnchor(null)}
               anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
               transformOrigin={{ vertical: "top", horizontal: "right" }}

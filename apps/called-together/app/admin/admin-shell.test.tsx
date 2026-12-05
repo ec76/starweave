@@ -12,12 +12,17 @@ import { ThemeProvider } from "../theme-provider";
 import { AdminShell, AdminPageHeader } from "./admin-shell";
 import { DashboardView } from "./dashboard-view";
 import { AccountsView } from "./accounts/accounts-view";
-import { AccountManagement } from "./admin-views";
+import { AccountManagement, AdminLanding } from "./admin-views";
+import type { AdminSession } from "../../domain/admin-auth";
 afterEach(cleanup);
 it("uses semantic slash breadcrumbs for page context without a corrupted separator", () => {
   render(
     <ThemeProvider>
-      <AdminShell section="dashboard" roles={["Writer"]}>
+      <AdminShell
+        section="dashboard"
+        roles={["Writer"]}
+        accountName="Wren Writer"
+      >
         {null}
       </AdminShell>
     </ThemeProvider>,
@@ -76,7 +81,11 @@ it("opens mobile navigation, marks the current page and restores focus on Escape
 it("gives a Writer a dashboard without administrative links or account metrics", () => {
   render(
     <ThemeProvider>
-      <AdminShell section="dashboard" roles={["Writer"]}>
+      <AdminShell
+        section="dashboard"
+        roles={["Writer"]}
+        accountName="Wren Writer"
+      >
         <DashboardView administrator={false} />
       </AdminShell>
     </ThemeProvider>,
@@ -154,7 +163,7 @@ it.each([
 ] as const)("shows Profile reviews only to Approvers: %j", (roles, shown) => {
   render(
     <ThemeProvider>
-      <AdminShell section="dashboard" roles={roles}>
+      <AdminShell section="dashboard" roles={roles} accountName="Ada Admin">
         {null}
       </AdminShell>
     </ThemeProvider>,
@@ -186,4 +195,22 @@ it("puts the account name and actions in an Account menu for narrow screens", as
   const menu = await screen.findByRole("dialog", { name: "Account" });
   expect(within(menu).getByText("Signed in as Ada Admin")).toBeTruthy();
   expect(within(menu).getByRole("button", { name: "Sign out" })).toBeTruthy();
+});
+
+it("names the signed-in account in the Dashboard's Account menu", async () => {
+  const user = userEvent.setup();
+  const session = {
+    roles: ["Writer"],
+    identity: { displayName: "Wren Writer" },
+  } as unknown as AdminSession;
+  render(
+    <ThemeProvider>
+      <AdminLanding session={session}>
+        <button type="button">Sign out</button>
+      </AdminLanding>
+    </ThemeProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Account" }));
+  const menu = await screen.findByRole("dialog", { name: "Account" });
+  expect(within(menu).getByText("Signed in as Wren Writer")).toBeTruthy();
 });
