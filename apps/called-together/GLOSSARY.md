@@ -31,7 +31,8 @@ _Avoid_: Signup, registration
 ## Content
 
 **Author**:
-The public identity an article is attributed to, owned by one account.
+The public identity an article is attributed to: owned by one account, or a
+**Guest Author** with no account, managed by Administrators (#71).
 _Avoid_: Byline, user
 
 **Author Profile**:
@@ -39,39 +40,58 @@ The public information about an author (name, biography, photo, affiliation).
 _Avoid_: Bio, user profile
 
 **Article**:
-A piece of writing with a stable slug and language, whose content lives in revisions.
+A piece of writing with a stable slug and language, with one draft and its
+approved versions.
 _Avoid_: Post, story
 
-**Revision**:
-An unchangeable snapshot of an article or author profile, created by each Save.
-_Avoid_: Draft (as a noun for a version), version, autosave
+**Draft**:
+The one editable working copy of an article or author profile. Autosave keeps it
+current; it is never public. See [ADR 0002](docs/adr/0002-single-autosaved-draft.md).
+_Avoid_: Revision, working version
+
+**Draft Status**:
+Where a draft stands: Editing, Submitted for review, or Changes requested.
+Editing a submitted draft returns it to Editing.
+_Avoid_: State, stage
+
+**Autosave**:
+Saving the draft automatically shortly after the writer stops typing. Autosaves
+are not kept as history.
+_Avoid_: Save (as a writer action)
+
+**Approved Version**:
+An unchangeable copy of a draft made at the moment it is approved. Approved
+versions are the only history shown.
+_Avoid_: Revision, snapshot
 
 ## Workflow
 
 **Submission**:
-A writer's request for review of one specific revision.
+A writer's request for review of the draft as it stands. Editing the draft
+withdraws it.
 _Avoid_: Request, proposal
 
 **Review Decision**:
-An Approver's outcome for a submitted revision: approved or changes requested,
+An Approver's outcome for a submission: approved or changes requested,
 with optional feedback.
 _Avoid_: Verdict, sign-off
 
 **Self-approval**:
-Approving a revision of one's own article or author profile; allowed only for an
+Approving one's own article or author profile; allowed only for an
 Administrator who also holds Writer and Approver, and always recorded.
 _Avoid_: Auto-approval
 
 **Publication**:
-Making an approved revision the public one; it happens at the moment of approval,
+Making an approved version the public one; it happens at the moment of approval,
 with no separate publish step.
 _Avoid_: Deploy, release, go live
 
-**Published Revision**:
-The approved revision visitors currently see; it stays public while newer
-revisions are saved, submitted or reviewed.
+**Published Version**:
+The approved version visitors currently see; it stays public while the draft is
+edited, submitted or reviewed.
 _Avoid_: Live version, current version
 
 **Activity Event**:
-An unchangeable record of who did what to which revision, and when.
+An unchangeable record of who did what to which draft or approved version, and
+when. Autosaves are not activity events.
 _Avoid_: Audit log entry, history row
