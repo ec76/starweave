@@ -38,20 +38,21 @@ The owner decided (#69):
   activity events.
 - **Submit.** There is no Save button: the only button submits for review. Submit
   first waits for any pending autosave, then sends the token it last saw. In one
-  transaction the server checks that token, sets the status to `submitted`, and
-  records a **Submission** holding the draft's token _after_ that update (the
-  status change itself changes `rowversion`). A stale token is refused like a
-  stale autosave, so a submission always captures what the writer last saw.
+  transaction the server checks that token, copies the draft into an unchangeable
+  **snapshot**, records a **Submission** of that snapshot, and sets the status to
+  `submitted`. A stale token is refused like a stale autosave, so a submission
+  always captures what the writer last saw.
 - **Withdrawal.** Any change to a `submitted` draft sets its status back to
   `editing` and records a **withdrawn** event on the open submission. That
   submission can no longer be decided.
-- **Review.** An Approver decides an open submission only if the draft token still
-  matches the one the submission recorded. **Changes requested** sets the draft
+- **Review.** An Approver decides only the open submission, and sees its snapshot.
+  Because every edit withdraws the open submission in the same transaction, an
+  open submission always matches the draft. **Changes requested** sets the draft
   status to `changes_requested` and keeps the feedback. The next edit sets it to
   `editing`.
-- **Approval and publication.** Approval copies the draft into a new unchangeable
-  **Approved Version**, makes that version public (publication at approval, as
-  before), and sets the draft back to `editing` with the same content.
+- **Approval and publication.** Approval makes the submitted snapshot the
+  **Approved Version** and public (publication at approval, as before), and sets
+  the draft back to `editing` with the same content.
 - **History.** The history shows Approved Versions only, newest first, in a dialog
   rather than on the page: a scrollable list where the writer selects a version and
   views it read-only. From there, **Copy into draft** replaces the draft's content
@@ -90,9 +91,8 @@ Nothing already stored is rewritten or deleted.
     awaits review. In that case the open submission is closed as **withdrawn**,
     with an activity event, keeping its audit record. The draft starts as
     `editing` and must be submitted again.
-  - A carried submission is bound to the new draft: after the migration's last
-    write to that draft, the submission's token is set to the draft's resulting
-    `rowversion`, so the normal token check accepts a decision on it.
+  - A carried submission needs no binding: its revision is the latest, which is
+    exactly the new draft's content.
   - Contributors are the savers of the revisions after the last approved one, up
     to and including the latest. A carried submission keeps its original
     submitter and gets that set, so the self-approval check is unchanged for work
@@ -104,6 +104,15 @@ Nothing already stored is rewritten or deleted.
   Versions. A draft is created from the latest revision, with the same rule for
   open submissions and changes requested. ADR 0001's rule still holds: Approved
   Versions are never rewritten in place.
+
+## Amendment (2026-12-05, #69 implementation)
+
+The first text had each submission record the draft's `rowversion`, and a review
+compared it with the draft. Implementation instead snapshots the draft at submit
+(above). The guarantee is the same, reviewers decide exactly what was submitted,
+but the snapshot is also what approval publishes, so the public view, review
+decisions and activity events keep pointing at unchangeable rows, and no token
+needs storing or binding during migration.
 
 ## Considered options
 
