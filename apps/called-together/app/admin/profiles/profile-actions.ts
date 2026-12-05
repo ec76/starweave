@@ -20,7 +20,9 @@ export async function postProfileAction(
 export async function sendProfileAction(
   fields: Record<string, string>,
   fallback: string,
-): Promise<{ error: string } | { body: Record<string, unknown> }> {
+): Promise<
+  { error: string; status?: number } | { body: Record<string, unknown> }
+> {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
   try {
@@ -33,7 +35,10 @@ export async function sendProfileAction(
     });
     const body = await response.json().catch(() => ({}));
     if (response.ok) return { body };
-    return { error: typeof body.error === "string" ? body.error : fallback };
+    return {
+      error: typeof body.error === "string" ? body.error : fallback,
+      status: response.status,
+    };
   } catch {
     return { error: fallback };
   }

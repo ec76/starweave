@@ -1,160 +1,225 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   Alert,
   Button,
+  Chip,
   Paper,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
-import type { ProfileContent, ProfileHistory } from "../../../domain/profiles";
-import { useCsrf } from "../auth-controls";
-import { sendProfileAction } from "./profile-actions";
+import type { RowVersion } from "../../../domain/editorial";
 import {
-  latestDecision,
-  panelSx,
-  RevisionCard,
-  submissionFor,
-} from "./profile-revision";
+  emptyProfileContent,
+  latestSubmission,
+  profileContent,
+  profileSubmitProblem,
+  publicVersion,
+  sameProfileContent,
+  type ApprovedVersion,
+  type DraftStatus,
+  type ProfileContent,
+  type ProfileHistory,
+} from "../../../domain/profiles";
+import { useCsrf } from "../auth-controls";
+import { ActivityTime } from "../activity-time";
+import { sendProfileAction } from "./profile-actions";
+import { ProfileHistoryDialog } from "./profile-history-dialog";
+import { panelSx } from "./profile-revision";
+import { useAutosave, type AutosaveState } from "./use-autosave";
 
-/** The submission just recorded, and the revision it covers. */
-export type SubmittedRevision = {
-  submissionId: string;
-  revisionNumber: number;
+const statusLabel: Record<DraftStatus, string> = {
+  editing: "Editing",
+  submitted: "Submitted for review",
+  changes_requested: "Changes requested",
 };
+const statusColor = {
+  editing: "default",
+  submitted: "info",
+  changes_requested: "warning",
+} as const;
 
-/** What the writer can do next with their latest saved revision. */
-function ReviewStatus({
-  profile,
-  dirty,
-  csrfReady,
-  locked,
-  onSubmitted,
+function SaveIndicator({
+  state,
+  error,
+  savedAt,
+  onRetry,
 }: {
-  profile: ProfileHistory | null;
-  dirty: boolean;
-  csrfReady: boolean;
-  locked: boolean;
-  onSubmitted: (submission: SubmittedRevision) => void;
+  state: AutosaveState;
+  error: string;
+  savedAt: string | null;
+  onRetry: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [error, setError] = useState("");
-  const latest = profile?.revisions[0];
-  if (!profile || !latest) return null;
-  const decision = latestDecision(profile);
-  const feedback = decision?.outcome === "changes_requested" && (
-    <Alert severity="warning">
-      Changes requested by {decision.reviewedBy}:{" "}
-      <Typography component="span" sx={{ whiteSpace: "pre-wrap" }}>
-        {decision.feedback}
-      </Typography>
-    </Alert>
-  );
-  if (profile.openSubmissionId)
+  if (state === "conflict")
     return (
-      <Alert severity="info">
-        A revision is awaiting review. You can keep saving; submit again after
-        an Approver decides.
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+        }
+      >
+        {error} Copy any text you want to keep before reloading.
       </Alert>
     );
-  if (latest.id === profile.approvedRevisionId)
+  if (state === "error")
     return (
-      <Alert severity="success">
-        Revision {latest.number} is public. Save changes to start a new
-        revision.
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" onClick={onRetry}>
+            Retry
+          </Button>
+        }
+      >
+        {error}
       </Alert>
-    );
-  if (submissionFor(profile, latest.id))
-    return (
-      <Stack spacing={2}>
-        {feedback}
-        <Typography>Save a new revision to resubmit.</Typography>
-      </Stack>
     );
   return (
-    <Stack spacing={2}>
-      {feedback}
-      {error && <Alert severity="error">{error}</Alert>}
-      <Typography role="status">
-        {dirty
-          ? "Save your edits before submitting."
-          : `Revision ${latest.number} is saved and ready for review.`}
-      </Typography>
-      <Button
-        variant="outlined"
-        disabled={busy || submitted || locked || dirty || !csrfReady}
-        sx={{ alignSelf: "flex-start" }}
-        onClick={async () => {
-          setBusy(true);
-          setError("");
-          const result = await sendProfileAction(
-            {
-              action: "submit",
-              profileId: profile.id,
-              expectedRevisionId: latest.id,
-            },
-            "Profile could not be submitted. Try again.",
-          );
-          setBusy(false);
-          if ("error" in result) setError(result.error);
-          else {
-            // Stays disabled until the refreshed profile shows the submission.
-            setSubmitted(true);
-            onSubmitted({
-              submissionId: String(result.body.submissionId),
-              revisionNumber: latest.number,
-            });
-          }
-        }}
-      >
-        Submit revision {latest.number} for review
-      </Button>
-    </Stack>
+    <Typography variant="body2" color="text.secondary">
+      {state === "saving" ? (
+        "Saving…"
+      ) : state === "saved" && savedAt ? (
+        <>
+          Saved <ActivityTime instant={savedAt} />
+        </>
+      ) : (
+        "Changes save automatically."
+      )}
+    </Typography>
   );
 }
 
 /**
- * Edits the latest revision. The parent keys it by revision and refreshes
- * server data after `onSaved` or `onSubmitted`; `notice` is the parent's
- * confirmation, so it survives the remount.
+ * The author profile's one draft (app ADR 0002). Edits save automatically; the
+ * only button submits the draft for review. Content, Draft Status and the
+ * concurrency token live here, so a refresh of the surrounding history after
+ * a submit or copy never resets what the writer typed.
  */
 export function ProfileEditor({
   profile,
-  notice,
-  onSaved,
-  onSubmitted,
-  onEdit,
-  locked = false,
+  onRefresh,
 }: {
   profile: ProfileHistory | null;
-  notice?: ReactNode;
-  /** Receives the new revision's id. */
-  onSaved: (revisionId: string) => void;
-  onSubmitted: (submission: SubmittedRevision) => void;
-  onEdit: () => void;
-  /**
-   * True while a save or submission awaits its refreshed data. Writes are
-   * serialized so each gets its confirmation, and nothing typed can be lost
-   * when the refreshed revision remounts the editor.
-   */
-  locked?: boolean;
+  /** Reload server data (history, feedback) after a submit or copy. */
+  onRefresh: () => void;
 }) {
-  const latest = profile?.revisions[0];
-  const initial: ProfileContent = {
-    displayName: latest?.displayName ?? "",
-    biography: latest?.biography ?? "",
-    photoUrl: latest?.photoUrl ?? "",
-    photoAlt: latest?.photoAlt ?? "",
-    affiliation: latest?.affiliation ?? "",
-  };
-  const [content, setContent] = useState(initial);
+  const draft = profile?.draft ?? null;
+  const [content, setContent] = useState<ProfileContent>(
+    draft ? profileContent(draft) : emptyProfileContent,
+  );
+  const [status, setStatus] = useState<DraftStatus>(draft?.status ?? "editing");
+  const [withdrawn, setWithdrawn] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const csrf = useCsrf();
-  const dirty = JSON.stringify(content) !== JSON.stringify(initial);
+  const autosave = useAutosave({
+    profileId: profile?.id ?? null,
+    rowVersion: draft?.rowVersion ?? null,
+  });
+  const conflict = autosave.state === "conflict";
+  const ready = !csrf.pending && !csrf.error && !conflict;
+  const published = publicVersion(profile);
+  const latest = latestSubmission(profile);
+  const feedback =
+    status !== "submitted" && latest?.decision?.outcome === "changes_requested"
+      ? latest.decision
+      : null;
+  const unchanged = published ? sameProfileContent(content, published) : false;
+  const problem = profileSubmitProblem(content);
+
+  const edit = (key: keyof ProfileContent, value: string) => {
+    const next = { ...content, [key]: value };
+    setContent(next);
+    setNotice("");
+    setError("");
+    if (status === "submitted") setWithdrawn(true);
+    setStatus("editing");
+    autosave.schedule(next);
+  };
+
+  const submit = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    // Submit exactly what was last saved: wait for any pending autosave.
+    if (!(await autosave.flush())) {
+      setBusy(false);
+      setError(
+        "Your latest edits are not saved yet, so nothing was submitted.",
+      );
+      return;
+    }
+    const { profileId, rowVersion } = autosave.current();
+    if (!profileId || !rowVersion) {
+      setBusy(false);
+      return;
+    }
+    const result = await sendProfileAction(
+      { action: "submit", profileId, expectedRowVersion: rowVersion },
+      "Profile could not be submitted. Try again.",
+    );
+    setBusy(false);
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    autosave.adopt({
+      profileId,
+      rowVersion: result.body.rowVersion as RowVersion,
+    });
+    setStatus("submitted");
+    setWithdrawn(false);
+    setNotice(
+      "Submitted for review. Editing again will withdraw the submission.",
+    );
+    onRefresh();
+  };
+
+  const copy = async (version: ApprovedVersion) => {
+    setBusy(true);
+    setCopyError("");
+    if (!(await autosave.flush())) {
+      setBusy(false);
+      setCopyError("Your latest edits are not saved yet. Try again.");
+      return;
+    }
+    const { profileId, rowVersion } = autosave.current();
+    if (!profileId || !rowVersion) {
+      setBusy(false);
+      return;
+    }
+    const result = await sendProfileAction(
+      {
+        action: "copy_to_draft",
+        profileId,
+        revisionId: version.id,
+        expectedRowVersion: rowVersion,
+      },
+      "That version could not be copied. Try again.",
+    );
+    setBusy(false);
+    if ("error" in result) {
+      setCopyError(result.error);
+      return;
+    }
+    autosave.adopt({
+      profileId,
+      rowVersion: result.body.rowVersion as RowVersion,
+    });
+    setContent(profileContent(version));
+    if (status === "submitted") setWithdrawn(true);
+    setStatus("editing");
+    setHistoryOpen(false);
+    setNotice("Approved version copied into your draft.");
+    onRefresh();
+  };
+
   const fields = [
     ["displayName", "Public display name", 200],
     ["biography", "Biography", 4000],
@@ -167,51 +232,66 @@ export function ProfileEditor({
       <Typography component="h1" variant="h1">
         Author profile
       </Typography>
-      <Typography>
-        Save deliberately to retain a private revision. Public attribution
-        changes only after approval.
-      </Typography>
-      {notice}
-      {error && <Alert severity="error">{error}</Alert>}
+      <Paper variant="outlined" sx={panelSx}>
+        <Stack spacing={1.5}>
+          <Stack
+            direction="row"
+            sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}
+          >
+            <Typography component="h2" variant="h3">
+              Draft
+            </Typography>
+            <Chip color={statusColor[status]} label={statusLabel[status]} />
+          </Stack>
+          {/* Status changes and autosave progress are announced politely. */}
+          <Stack role="status" spacing={1}>
+            {notice && <Typography>{notice}</Typography>}
+            {withdrawn && status === "editing" && (
+              <Typography>
+                Your edit withdrew the submission from review. Submit again when
+                ready.
+              </Typography>
+            )}
+            <SaveIndicator
+              state={autosave.state}
+              error={autosave.error}
+              savedAt={autosave.savedAt}
+              onRetry={() => void autosave.retry()}
+            />
+          </Stack>
+          {status === "submitted" && !notice && (
+            <Typography>
+              An Approver will review it. Editing withdraws it from review.
+            </Typography>
+          )}
+          {feedback && (
+            <Alert severity="warning">
+              Changes requested by {feedback.reviewedBy}:{" "}
+              <Typography component="span" sx={{ whiteSpace: "pre-wrap" }}>
+                {feedback.feedback}
+              </Typography>
+            </Alert>
+          )}
+          <Typography variant="body2">
+            {published
+              ? "Visitors see the approved version until a new one is approved."
+              : "Visitors see nothing until a version is approved."}
+          </Typography>
+        </Stack>
+      </Paper>
       {csrf.error && (
         <Alert severity="error">
-          Save is unavailable. Reload to try again.
+          Saving is unavailable. Reload to try again.
         </Alert>
       )}
-      <ReviewStatus
-        profile={profile}
-        dirty={dirty || saved}
-        csrfReady={!csrf.pending && !csrf.error}
-        locked={locked}
-        onSubmitted={onSubmitted}
-      />
       <Paper variant="outlined" sx={panelSx}>
         <Stack
           component="form"
           spacing={2}
-          onSubmit={async (event) => {
+          noValidate
+          onSubmit={(event) => {
             event.preventDefault();
-            if (busy || saved || locked) return;
-            setBusy(true);
-            setError("");
-            const values: Record<string, string> = {
-              ...content,
-              action: "save",
-            };
-            if (profile) values.profileId = profile.id;
-            if (profile?.latestRevisionId)
-              values.expectedRevisionId = profile.latestRevisionId;
-            const result = await sendProfileAction(
-              values,
-              "Profile could not be saved. Keep your edits and try again.",
-            );
-            setBusy(false);
-            if ("error" in result) setError(result.error);
-            else {
-              // Stays locked until the refreshed profile remounts the editor.
-              setSaved(true);
-              onSaved(String(result.body.revisionId));
-            }
+            if (!busy) void submit();
           }}
         >
           {fields.map(([key, label, maxLength]) => (
@@ -222,52 +302,60 @@ export function ProfileEditor({
               required={key === "displayName"}
               multiline={key === "biography"}
               minRows={key === "biography" ? 4 : undefined}
-              disabled={busy || saved || locked}
+              disabled={!ready || busy}
               slotProps={{ htmlInput: { maxLength } }}
-              onChange={(event) => {
-                setContent({ ...content, [key]: event.target.value });
-                onEdit();
-              }}
+              onChange={(event) => edit(key, event.target.value)}
+              onBlur={() => void autosave.flush()}
             />
           ))}
-          <Typography role="status">
-            {saved
-              ? "Saved"
-              : busy
-                ? "Saving…"
-                : dirty
-                  ? "Unsaved changes"
-                  : "No unsaved changes"}
-          </Typography>
+          {error && <Alert severity="error">{error}</Alert>}
+          {status !== "submitted" && (problem || unchanged) && (
+            <Typography id="profile-submit-help" variant="body2">
+              {problem ?? "This matches the public version: nothing to submit."}
+            </Typography>
+          )}
           <Button
             type="submit"
             variant="contained"
+            sx={{ alignSelf: "flex-start", minHeight: 44 }}
+            aria-describedby={
+              status !== "submitted" && (problem || unchanged)
+                ? "profile-submit-help"
+                : undefined
+            }
             disabled={
-              busy || saved || locked || csrf.pending || csrf.error || !dirty
+              !ready || busy || status === "submitted" || !!problem || unchanged
             }
           >
-            Save profile
+            Submit for review
           </Button>
-          {dirty && !busy && !saved && !locked && (
-            <Button
-              variant="text"
-              sx={{ alignSelf: "flex-start" }}
-              onClick={() => setContent(initial)}
-            >
-              Discard unsaved edits
-            </Button>
-          )}
         </Stack>
       </Paper>
-      <Typography component="h2" variant="h2">
-        Revision history
-      </Typography>
-      {!profile?.revisions.length && (
-        <Typography>No saved revisions.</Typography>
+      {profile && (
+        <>
+          <Button
+            variant="outlined"
+            sx={{ alignSelf: "flex-start", minHeight: 44 }}
+            disabled={!ready}
+            onClick={() => {
+              setCopyError("");
+              setHistoryOpen(true);
+            }}
+          >
+            Approved versions ({profile.approvedVersions.length})
+          </Button>
+          <ProfileHistoryDialog
+            open={historyOpen}
+            versions={profile.approvedVersions}
+            publicId={profile.approvedRevisionId}
+            submitted={status === "submitted"}
+            busy={busy}
+            error={copyError}
+            onCopy={(version) => void copy(version)}
+            onClose={() => setHistoryOpen(false)}
+          />
+        </>
       )}
-      {profile?.revisions.map((revision) => (
-        <RevisionCard key={revision.id} profile={profile} revision={revision} />
-      ))}
     </Stack>
   );
 }

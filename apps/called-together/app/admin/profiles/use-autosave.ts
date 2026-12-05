@@ -1,0 +1,120 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { RowVersion } from "../../../domain/editorial";
+import type { ProfileContent } from "../../../domain/profiles";
+import { sendProfileAction } from "./profile-actions";
+
+export type AutosaveState = "idle" | "saving" | "saved" | "error" | "conflict";
+export const autosaveDelay = 1000;
+
+/**
+ * Saves the draft shortly after typing stops (app ADR 0002). One request runs at
+ * a time and always sends the latest content with the token it last received,
+ * so a stale tab is refused (409 → "conflict") instead of overwriting newer work.
+ */
+export function useAutosave(initial: {
+  profileId: string | null;
+  rowVersion: RowVersion | null;
+}) {
+  const id = useRef(initial.profileId);
+  const token = useRef(initial.rowVersion);
+  const pending = useRef<ProfileContent | null>(null);
+  const running = useRef<Promise<void> | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopped = useRef(false);
+  const [state, setState] = useState<AutosaveState>("idle");
+  const [error, setError] = useState("");
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+
+  const run = useCallback((): Promise<void> => {
+    if (running.current) return running.current;
+    running.current = (async () => {
+      while (pending.current && !stopped.current) {
+        const content = pending.current;
+        pending.current = null;
+        setState("saving");
+        const fields: Record<string, string> = {
+          action: "autosave",
+          ...content,
+        };
+        if (id.current) fields.profileId = id.current;
+        if (token.current) fields.expectedRowVersion = token.current;
+        const result = await sendProfileAction(
+          fields,
+          "Not saved. Your edits are kept; try again.",
+        );
+        if ("error" in result) {
+          // Keep the newest edits for a retry; nothing typed is dropped.
+          pending.current ??= content;
+          setError(result.error);
+          if (result.status === 409) {
+            stopped.current = true;
+            setState("conflict");
+          } else setState("error");
+          return;
+        }
+        id.current = String(result.body.profileId);
+        token.current = result.body.rowVersion as RowVersion;
+        setError("");
+        setSavedAt(new Date().toISOString());
+        if (!pending.current) setState("saved");
+      }
+    })().finally(() => {
+      running.current = null;
+    });
+    return running.current;
+  }, []);
+
+  /** Queue the latest content; it is sent after a short pause. */
+  const schedule = useCallback(
+    (content: ProfileContent) => {
+      if (stopped.current) return;
+      pending.current = content;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => void run(), autosaveDelay);
+    },
+    [run],
+  );
+
+  /** Save anything pending now; resolves true when everything is saved. */
+  const flush = useCallback(async () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (running.current) await running.current;
+    if (pending.current && !stopped.current) await run();
+    return !pending.current && !stopped.current;
+  }, [run]);
+
+  useEffect(() => {
+    // Leaving with an edit not yet saved asks first; nothing is lost silently.
+    const guard = (event: BeforeUnloadEvent) => {
+      if (pending.current || running.current) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => {
+      window.removeEventListener("beforeunload", guard);
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  /** Take the token from another write (submit, Copy into draft). */
+  const adopt = useCallback(
+    (write: { profileId: string; rowVersion: RowVersion }) => {
+      id.current = write.profileId;
+      token.current = write.rowVersion;
+    },
+    [],
+  );
+
+  return {
+    state,
+    error,
+    savedAt,
+    schedule,
+    flush,
+    retry: run,
+    adopt,
+    /** The profile id and token after the latest successful write. */
+    current: () => ({ profileId: id.current, rowVersion: token.current }),
+  };
+}

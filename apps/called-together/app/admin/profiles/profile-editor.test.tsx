@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@repo/ui/test/render-with-providers";
 import { ProfileWorkspace } from "./profile-workspace";
-import type { ProfileHistory } from "../../../domain/profiles";
+import type {
+  ApprovedVersion,
+  ProfileDraft,
+  ProfileHistory,
+} from "../../../domain/profiles";
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 afterEach(() => {
@@ -12,368 +16,228 @@ afterEach(() => {
   vi.unstubAllGlobals();
   refresh.mockReset();
 });
-it("retains edits locally until explicit Save and preserves them when a stale save is rejected", async () => {
-  const fetcher = vi.fn(async (_url: string, options?: RequestInit) =>
-    options?.method === "POST"
-      ? Response.json(
-          { error: "Profile changed. Reload before saving." },
-          { status: 409 },
-        )
-      : Response.json({ csrfToken: "a".repeat(43) }),
-  );
-  vi.stubGlobal("fetch", fetcher);
-  const user = userEvent.setup();
-  renderWithProviders(<ProfileWorkspace profile={null} />);
-  await user.type(
-    screen.getByRole("textbox", { name: "Public display name" }),
-    "Pen name",
-  );
-  expect(
-    fetcher.mock.calls.filter(([, options]) => options?.method === "POST"),
-  ).toHaveLength(0);
-  await user.click(await screen.findByRole("button", { name: "Save profile" }));
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "Profile changed",
-  );
-  expect(
-    (
-      screen.getByRole("textbox", {
-        name: "Public display name",
-      }) as HTMLInputElement
-    ).value,
-  ).toBe("Pen name");
-});
-
-it("saves the selected head explicitly, confirms success, and retains inspectable earlier content", async () => {
-  const fetcher = vi.fn(async (_url: string, options?: RequestInit) =>
-    options?.method === "POST"
-      ? Response.json({
-          saved: true,
-          revisionId: "33333333-3333-4333-8333-333333333333",
-        })
-      : Response.json({ csrfToken: "a".repeat(43) }),
-  );
-  vi.stubGlobal("fetch", fetcher);
-  const user = userEvent.setup();
-  const id = "11111111-1111-4111-8111-111111111111";
-  const head = "22222222-2222-4222-8222-222222222222";
-  renderWithProviders(
-    <ProfileWorkspace
-      profile={{
-        id,
-        latestRevisionId: head,
-        approvedRevisionId: "old",
-        openSubmissionId: null,
-        ownerActorId: "actor-two",
-        submissions: [],
-        revisions: [
-          {
-            id: head,
-            number: 2,
-            displayName: "Current pen name",
-            biography: "Current biography",
-            photoUrl: "",
-            photoAlt: "",
-            affiliation: "Current group",
-            savedBy: "Editor Two",
-            actorId: "actor-two",
-            savedAt: "2026-11-14T14:00:00.000Z",
-          },
-          {
-            id: "old",
-            number: 1,
-            displayName: "Original pen name",
-            biography: "Earlier biography",
-            photoUrl: "https://example.invalid/old.jpg",
-            photoAlt: "Earlier portrait",
-            affiliation: "Earlier group",
-            savedBy: "Editor One",
-            actorId: "actor-one",
-            savedAt: "2026-11-13T14:00:00.000Z",
-          },
-        ],
-      }}
-    />,
-  );
-  await user.type(
-    screen.getByRole("textbox", { name: "Biography" }),
-    " revised",
-  );
-  await user.click(screen.getByRole("button", { name: "Save profile" }));
-  expect(await screen.findByText("Saved")).toBeTruthy();
-  expect(
-    screen
-      .getByRole("button", { name: "Save profile" })
-      .hasAttribute("disabled"),
-  ).toBe(true);
-  const form = fetcher.mock.calls.find(
-    ([, options]) => options?.method === "POST",
-  )?.[1]?.body as FormData;
-  expect(form.get("profileId")).toBe(id);
-  expect(form.get("expectedRevisionId")).toBe(head);
-  expect(form.get("biography")).toBe("Current biography revised");
-  expect(screen.getByText("Biography: Earlier biography")).toBeTruthy();
-  expect(screen.getByText(/Saved by Editor One/)).toBeTruthy();
-  expect(screen.getByText("Photo description: Earlier portrait")).toBeTruthy();
-});
 
 const profileId = "11111111-1111-4111-8111-111111111111";
-const revision = (id: string, number: number) => ({
-  id,
-  number,
-  displayName: `Pen name ${number}`,
-  biography: "",
+const token = (n: number) =>
+  `0x${n.toString(16).padStart(16, "0")}` as ProfileDraft["rowVersion"];
+const content = {
+  displayName: "Pen name",
+  biography: "Draft biography",
   photoUrl: "",
   photoAlt: "",
   affiliation: "",
+};
+const approved: ApprovedVersion = {
+  ...content,
+  id: "rev-1",
+  number: 1,
+  biography: "Approved biography",
   savedBy: "Writer",
-  actorId: "actor",
   savedAt: "2026-12-01T10:00:00.000Z",
-});
-const history = (overrides: Partial<ProfileHistory>): ProfileHistory => ({
+  actorId: "actor",
+  approvedBy: "Approver One",
+  approvedAt: "2026-12-01T12:00:00.000Z",
+};
+const history = (
+  draft: Partial<ProfileDraft> = {},
+  overrides: Partial<ProfileHistory> = {},
+): ProfileHistory => ({
   id: profileId,
-  latestRevisionId: "rev-2",
-  approvedRevisionId: null,
+  approvedRevisionId: approved.id,
   openSubmissionId: null,
   ownerActorId: "actor",
-  revisions: [revision("rev-2", 2), revision("rev-1", 1)],
+  draft: {
+    ...content,
+    status: "editing",
+    rowVersion: token(1),
+    updatedAt: "2026-12-02T10:00:00.000Z",
+    ...draft,
+  },
+  approvedVersions: [approved],
   submissions: [],
+  contributorActorIds: [],
+  submittedRevisions: [],
   ...overrides,
 });
-const stubFetch = (post: () => Response) => {
-  const fetcher = vi.fn(async (_url: string, options?: RequestInit) =>
-    options?.method === "POST"
-      ? post()
-      : Response.json({ csrfToken: "a".repeat(43) }),
-  );
-  vi.stubGlobal("fetch", fetcher);
-  return fetcher;
-};
 
-const submission = (
-  id: string,
-  revisionId: string,
-  decision: ProfileHistory["submissions"][number]["decision"] = null,
-) => ({
-  id,
-  revisionId,
-  submittedBy: "Writer",
-  submittedAt: "2026-12-01T11:00:00.000Z",
-  decision,
-});
-/** Revision 2 submitted and awaiting review. */
-const awaiting = {
-  openSubmissionId: "sub-2",
-  submissions: [submission("sub-2", "rev-2")],
-};
-const changesRequested = {
-  outcome: "changes_requested" as const,
-  feedback: "Shorten the biography.",
-  reviewedBy: "Approver One",
-  decidedAt: "2026-12-01T12:00:00.000Z",
-  selfReview: false,
-};
-/** History after saves; the first number is the latest revision. */
-const withRevisions = (
-  numbers: number[],
-  overrides: Partial<ProfileHistory> = {},
-) =>
-  history({
-    latestRevisionId: `rev-${numbers[0]}`,
-    revisions: numbers.map((number) => revision(`rev-${number}`, number)),
-    ...overrides,
-  });
-/** The one alert containing `text` (MUI alerts all have role="alert"). */
-const alertWith = (text: string) => {
-  const matches = screen
-    .getAllByRole("alert")
-    .filter((node) => node.textContent?.includes(text));
-  expect(matches).toHaveLength(1);
-  return matches[0]!;
-};
-const user = () => userEvent.setup();
-const enabled = (button: HTMLElement) =>
-  vi.waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
-const saveEdit = async (actor: ReturnType<typeof user>) => {
-  await actor.type(screen.getByRole("textbox", { name: "Affiliation" }), "x");
-  const save = screen.getByRole("button", { name: "Save profile" });
-  await enabled(save);
-  await actor.click(save);
-  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-};
-const submitLatest = async (actor: ReturnType<typeof user>, number = 2) => {
-  const submit = screen.getByRole("button", {
-    name: `Submit revision ${number} for review`,
-  });
-  await enabled(submit);
-  await actor.click(submit);
-  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-};
-
-it("submits exactly the latest saved revision", async () => {
-  const fetcher = stubFetch(() =>
-    Response.json({ submitted: true, submissionId: "sub-2" }),
+/** Answers each profile action in turn; records what was posted. */
+const stubServer = (answer: (form: FormData) => Response) => {
+  const posts: FormData[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, options?: RequestInit) => {
+      if (options?.method !== "POST")
+        return Response.json({ csrfToken: "a".repeat(43) });
+      posts.push(options.body as FormData);
+      return answer(options.body as FormData);
+    }),
   );
-  renderWithProviders(<ProfileWorkspace profile={history({})} />);
-  await submitLatest(user());
-  const form = fetcher.mock.calls.find(
-    ([, options]) => options?.method === "POST",
-  )?.[1]?.body as FormData;
-  expect(Object.fromEntries(form)).toMatchObject({
-    action: "submit",
+  return posts;
+};
+const saved = (n: number) =>
+  Response.json({ saved: true, profileId, rowVersion: token(n) });
+const field = (name: string) =>
+  screen.getByRole("textbox", { name }) as HTMLInputElement;
+const submitButton = () =>
+  screen.getByRole("button", { name: "Submit for review" });
+
+it("autosaves the draft with its token, with no Save button, and chains the next token", async () => {
+  const posts = stubServer(() => saved(posts.length + 1));
+  const user = userEvent.setup();
+  renderWithProviders(<ProfileWorkspace profile={history()} />);
+  expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+  await vi.waitFor(() => expect(field("Biography").disabled).toBe(false));
+  await user.type(field("Biography"), " one");
+  await user.tab(); // Leaving the field saves at once.
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  expect(Object.fromEntries(posts[0]!)).toMatchObject({
+    action: "autosave",
     profileId,
-    expectedRevisionId: "rev-2",
+    expectedRowVersion: token(1),
+    biography: "Draft biography one",
   });
+  expect(await screen.findByText(/^Saved/)).toBeTruthy();
+  await user.type(field("Biography"), " two");
+  await user.tab();
+  await vi.waitFor(() => expect(posts).toHaveLength(2));
+  expect(posts[1]!.get("expectedRowVersion")).toBe(token(2));
 });
 
-it("requires saving edits before submitting", async () => {
-  stubFetch(() => Response.json({}));
-  renderWithProviders(<ProfileWorkspace profile={history({})} />);
-  await user().type(screen.getByRole("textbox", { name: "Affiliation" }), "x");
-  expect(screen.getByText("Save your edits before submitting.")).toBeTruthy();
+it("withdraws a submitted draft on the first edit and says so", async () => {
+  stubServer(() => saved(2));
+  const user = userEvent.setup();
+  renderWithProviders(
+    <ProfileWorkspace profile={history({ status: "submitted" })} />,
+  );
+  expect(screen.getByText("Submitted for review")).toBeTruthy();
+  expect(submitButton().hasAttribute("disabled")).toBe(true);
+  await vi.waitFor(() => expect(field("Biography").disabled).toBe(false));
+  await user.type(field("Biography"), "!");
+  expect(screen.getByText("Editing")).toBeTruthy();
+  expect(screen.getByText(/Your edit withdrew the submission/)).toBeTruthy();
+});
+
+it("stops on a stale token, keeps the typed text and asks for a reload", async () => {
+  stubServer(() =>
+    Response.json(
+      { error: "Profile changed in another tab. Reload before editing." },
+      { status: 409 },
+    ),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ProfileWorkspace profile={history()} />);
+  await vi.waitFor(() => expect(field("Biography").disabled).toBe(false));
+  await user.type(field("Biography"), " mine");
+  await user.tab();
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("another tab");
+  expect(within(alert).getByRole("button", { name: "Reload" })).toBeTruthy();
+  expect(field("Biography").value).toBe("Draft biography mine");
+  expect(field("Biography").disabled).toBe(true);
+});
+
+it("saves pending edits before submitting, then submits with the newest token", async () => {
+  const posts = stubServer((form) =>
+    form.get("action") === "submit"
+      ? Response.json({
+          submitted: true,
+          submissionId: "sub",
+          rowVersion: token(3),
+        })
+      : saved(2),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ProfileWorkspace profile={history()} />);
+  await vi.waitFor(() => expect(field("Biography").disabled).toBe(false));
+  await user.type(field("Biography"), " final");
+  await user.click(submitButton());
+  await vi.waitFor(() => expect(posts).toHaveLength(2));
+  expect(posts.map((form) => form.get("action"))).toEqual([
+    "autosave",
+    "submit",
+  ]);
+  expect(posts[1]!.get("expectedRowVersion")).toBe(token(2));
   expect(
-    screen
-      .getByRole("button", { name: "Submit revision 2 for review" })
-      .hasAttribute("disabled"),
-  ).toBe(true);
+    await screen.findByText(/Submitted for review\. Editing/),
+  ).toBeTruthy();
+  expect(refresh).toHaveBeenCalledOnce();
 });
 
-it("shows reviewer feedback, keeps the returned revision inspectable and asks for a new save", () => {
-  stubFetch(() => Response.json({}));
+it("explains why the draft cannot be submitted yet", async () => {
+  stubServer(() => saved(2));
+  renderWithProviders(
+    <ProfileWorkspace profile={history({ biography: approved.biography })} />,
+  );
+  // Same content as the public version.
+  expect(screen.getByText(/nothing to submit/)).toBeTruthy();
+  expect(submitButton().hasAttribute("disabled")).toBe(true);
+  cleanup();
+  renderWithProviders(<ProfileWorkspace profile={null} />);
+  expect(screen.getByText("Add a public display name.")).toBeTruthy();
+});
+
+it("shows the reviewer's feedback while changes are requested", () => {
+  stubServer(() => saved(2));
   renderWithProviders(
     <ProfileWorkspace
-      profile={history({
-        approvedRevisionId: "rev-1",
-        submissions: [submission("sub-2", "rev-2", changesRequested)],
-      })}
+      profile={history(
+        { status: "changes_requested" },
+        {
+          submissions: [
+            {
+              id: "sub",
+              revisionId: "rev-2",
+              submittedByActorId: "actor",
+              submittedBy: "Writer",
+              submittedAt: "2026-12-02T11:00:00.000Z",
+              decision: {
+                outcome: "changes_requested",
+                feedback: "Shorten the biography.",
+                reviewedBy: "Approver One",
+                decidedAt: "2026-12-02T12:00:00.000Z",
+                selfReview: false,
+              },
+              withdrawnAt: null,
+            },
+          ],
+        },
+      )}
     />,
   );
-  expect(screen.getAllByText("Shorten the biography.").length).toBe(2);
-  expect(screen.getByText("Save a new revision to resubmit.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Submit revision/ })).toBeNull();
-  expect(screen.getByText("Public")).toBeTruthy();
   expect(screen.getByText("Changes requested")).toBeTruthy();
+  expect(screen.getByText("Shorten the biography.")).toBeTruthy();
 });
 
-it("explains that a submission is awaiting review", () => {
-  stubFetch(() => Response.json({}));
-  renderWithProviders(<ProfileWorkspace profile={history(awaiting)} />);
-  expect(screen.getByText(/A revision is awaiting review/)).toBeTruthy();
-  expect(screen.getByText("Awaiting review")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Submit revision/ })).toBeNull();
-});
-
-it("confirms a save in place, lists the new revision and offers to submit it", async () => {
-  stubFetch(() => Response.json({ saved: true, revisionId: "rev-3" }));
-  const { rerender } = renderWithProviders(
-    <ProfileWorkspace profile={history({})} />,
+it("lists approved versions in a dialog and copies one into the draft", async () => {
+  const posts = stubServer(() =>
+    Response.json({ copied: true, rowVersion: token(2) }),
   );
-  await saveEdit(user());
-  alertWith("Profile saved. Updating history");
-  rerender(<ProfileWorkspace profile={withRevisions([3, 2, 1])} />);
-  const alert = alertWith("Revision 3 saved.");
-  expect(document.activeElement).toBe(alert);
-  expect(screen.getByRole("heading", { name: "Revision 3" })).toBeTruthy();
-  await enabled(
-    screen.getByRole("button", { name: "Submit revision 3 for review" }),
-  );
-  expect(screen.queryByRole("link", { name: /Continue editing/ })).toBeNull();
-});
-
-it("names the revision this save created, not a later one from another tab", async () => {
-  stubFetch(() => Response.json({ saved: true, revisionId: "rev-3" }));
-  const { rerender } = renderWithProviders(
-    <ProfileWorkspace profile={history({})} />,
-  );
-  await saveEdit(user());
-  rerender(<ProfileWorkspace profile={withRevisions([4, 3, 2, 1])} />);
-  alertWith("Revision 3 saved.");
-});
-
-it("keeps submission blocked after a save while another revision awaits review", async () => {
-  stubFetch(() => Response.json({ saved: true, revisionId: "rev-3" }));
-  const { rerender } = renderWithProviders(
-    <ProfileWorkspace profile={history(awaiting)} />,
-  );
-  await saveEdit(user());
-  rerender(<ProfileWorkspace profile={withRevisions([3, 2, 1], awaiting)} />);
-  alertWith("Revision 3 saved.");
-  expect(screen.getByText(/A revision is awaiting review/)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Submit revision/ })).toBeNull();
-});
-
-it("confirms a submission in place and removes Submit", async () => {
-  stubFetch(() => Response.json({ submitted: true, submissionId: "sub-2" }));
-  const { rerender } = renderWithProviders(
-    <ProfileWorkspace profile={history({})} />,
-  );
-  await submitLatest(user());
-  alertWith("Profile submitted. Updating review status");
-  rerender(<ProfileWorkspace profile={history(awaiting)} />);
-  const alert = alertWith("Revision 2 submitted for review.");
-  expect(document.activeElement).toBe(alert);
-  expect(screen.getByText(/A revision is awaiting review/)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Submit revision/ })).toBeNull();
-});
-
-it("confirms the submitted revision even if another tab saved a newer one", async () => {
-  stubFetch(() => Response.json({ submitted: true, submissionId: "sub-2" }));
-  const { rerender } = renderWithProviders(
-    <ProfileWorkspace profile={history({})} />,
-  );
-  await submitLatest(user());
-  rerender(<ProfileWorkspace profile={withRevisions([3, 2, 1], awaiting)} />);
-  alertWith("Revision 2 submitted for review.");
-});
-
-it("confirms a submission an Approver decided before the refresh arrived", async () => {
-  stubFetch(() => Response.json({ submitted: true, submissionId: "sub-2" }));
-  const { rerender } = renderWithProviders(
-    <ProfileWorkspace profile={history({})} />,
-  );
-  await submitLatest(user());
-  rerender(
-    <ProfileWorkspace
-      profile={history({
-        submissions: [submission("sub-2", "rev-2", changesRequested)],
-      })}
-    />,
-  );
-  const alert = alertWith("Revision 2 submitted for review.");
-  expect(document.activeElement).toBe(alert);
-  // The confirmation only records the submission; the status explains what next.
-  expect(alert.textContent).not.toContain("Approver decides");
-  expect(screen.getByText("Save a new revision to resubmit.")).toBeTruthy();
-});
-
-it("locks writes until a submission is confirmed, even when another tab saved meanwhile", async () => {
-  stubFetch(() => Response.json({ submitted: true, submissionId: "sub-2" }));
-  const actor = user();
-  const { rerender } = renderWithProviders(
-    <ProfileWorkspace profile={history({})} />,
-  );
-  await submitLatest(actor);
-  alertWith("Profile submitted. Updating review status");
-  // Nothing can be typed or saved, so no later save replaces this
-  // confirmation and no draft is lost when the editor remounts.
-  for (const name of ["Affiliation", "Biography"])
-    expect(screen.getByRole("textbox", { name }).hasAttribute("disabled")).toBe(
-      true,
-    );
+  const user = userEvent.setup();
+  renderWithProviders(<ProfileWorkspace profile={history()} />);
+  const open = screen.getByRole("button", { name: "Approved versions (1)" });
+  await vi.waitFor(() => expect(open.hasAttribute("disabled")).toBe(false));
+  await user.click(open);
+  const dialog = await screen.findByRole("dialog", {
+    name: "Approved versions",
+  });
+  const copy = within(dialog).getByRole("button", { name: "Copy into draft" });
+  expect(copy.hasAttribute("disabled")).toBe(true);
+  await user.click(within(dialog).getByText(/Approved by Approver One/));
   expect(
-    screen
-      .getByRole("button", { name: "Save profile" })
-      .hasAttribute("disabled"),
-  ).toBe(true);
-  rerender(<ProfileWorkspace profile={withRevisions([3, 2, 1], awaiting)} />);
-  const alert = alertWith("Revision 2 submitted for review.");
-  expect(document.activeElement).toBe(alert);
-  const affiliation = screen.getByRole("textbox", { name: "Affiliation" });
-  expect(affiliation.hasAttribute("disabled")).toBe(false);
-  await actor.type(affiliation, "y");
-  expect(
-    screen
-      .queryAllByRole("alert")
-      .some((node) => node.textContent?.includes("submitted for review")),
-  ).toBe(false);
+    within(dialog).getByText("Biography: Approved biography"),
+  ).toBeTruthy();
+  await user.click(copy);
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  expect(Object.fromEntries(posts[0]!)).toMatchObject({
+    action: "copy_to_draft",
+    profileId,
+    revisionId: approved.id,
+    expectedRowVersion: token(1),
+  });
+  expect(await screen.findByText(/copied into your draft/)).toBeTruthy();
+  // The dialog closes; the page is queryable again after its transition.
+  await vi.waitFor(() =>
+    expect(field("Biography").value).toBe("Approved biography"),
+  );
+  expect(refresh).toHaveBeenCalledOnce();
 });

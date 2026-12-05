@@ -9,6 +9,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import { publicVersion } from "../../../domain/profiles";
 import type {
   ProfileHistory,
   ProfileReviewOutcome,
@@ -21,7 +22,7 @@ import { AdminPageHeader } from "../admin-shell";
 import {
   panelSx,
   ProfileContentView,
-  RevisionCard,
+  SubmissionCard,
   touchLinkSx,
 } from "../profiles/profile-revision";
 
@@ -77,8 +78,7 @@ export function PendingProfiles({ queue }: { queue: ProfileReviewQueue }) {
               </Link>
             </Typography>
             <Typography>
-              Revision {profile.revisionNumber} · submitted by{" "}
-              {profile.submittedBy} ·{" "}
+              Submitted by {profile.submittedBy} ·{" "}
               <ActivityTime instant={profile.submittedAt} />
             </Typography>
             <Typography variant="body2">
@@ -115,7 +115,7 @@ export function PendingProfiles({ queue }: { queue: ProfileReviewQueue }) {
               </Link>
             </Typography>
             <Typography>
-              Latest decision: revision {review.revisionNumber}{" "}
+              Latest decision:{" "}
               {review.outcome === "approved" ? "approved" : "changes requested"}{" "}
               by {review.reviewedBy}
               {review.selfReview && review.outcome === "approved"
@@ -173,12 +173,10 @@ export function ProfileReview({
   const submission = profile.submissions.find(
     (value) => value.id === profile.openSubmissionId,
   );
-  const submitted = profile.revisions.find(
+  const submitted = profile.submittedRevisions.find(
     (value) => value.id === submission?.revisionId,
   );
-  const approved = profile.revisions.find(
-    (value) => value.id === profile.approvedRevisionId,
-  );
+  const approved = publicVersion(profile);
   const csrf = useCsrf();
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
@@ -187,21 +185,22 @@ export function ProfileReview({
   const history = (
     <>
       <Typography component="h2" variant="h2">
-        Revision history
+        Review history
       </Typography>
-      {profile.revisions.map((revision) => (
-        <RevisionCard key={revision.id} profile={profile} revision={revision} />
+      {profile.submissions.map((value) => (
+        <SubmissionCard key={value.id} profile={profile} submission={value} />
       ))}
     </>
   );
   if (!submission || !submitted) {
-    const name = (approved ?? profile.revisions[0])?.displayName ?? "Profile";
+    const name =
+      approved?.displayName || profile.draft?.displayName || "Profile";
     return (
       <Stack spacing={3}>
         <AdminPageHeader title={`Review history: ${name}`} />
         <Alert severity="info">
-          No submission is awaiting review. Earlier revisions and decisions are
-          listed below.
+          No submission is awaiting review. Earlier submissions and decisions
+          are listed below.
         </Alert>
         {backLink}
         {history}
@@ -233,17 +232,17 @@ export function ProfileReview({
     <Stack spacing={3}>
       <AdminPageHeader
         title={`Review ${submitted.displayName}`}
-        description="Approval publishes the submitted revision immediately."
+        description="Approval publishes the submitted profile immediately."
       />
       <Typography>
-        Revision {submitted.number} submitted by {submission.submittedBy} ·{" "}
+        Submitted by {submission.submittedBy} ·{" "}
         <ActivityTime instant={submission.submittedAt} />
       </Typography>
       <Stack direction={{ xs: "column", md: "row" }} spacing={3}>
         <Paper variant="outlined" sx={{ ...panelSx, flex: 1, minWidth: 0 }}>
           <Stack spacing={2}>
             <Typography component="h2" variant="h3">
-              Submitted revision {submitted.number}
+              As submitted
             </Typography>
             <ProfileContentView revision={submitted} />
           </Stack>
@@ -251,9 +250,7 @@ export function ProfileReview({
         <Paper variant="outlined" sx={{ ...panelSx, flex: 1, minWidth: 0 }}>
           <Stack spacing={2}>
             <Typography component="h2" variant="h3">
-              {approved
-                ? `Currently public: revision ${approved.number}`
-                : "Currently public"}
+              Currently public
             </Typography>
             {approved ? (
               <ProfileContentView revision={approved} />
@@ -266,8 +263,8 @@ export function ProfileReview({
       {selfReview && (
         <Alert severity={canDecide ? "warning" : "error"}>
           {canDecide
-            ? "This is your own profile or your own revision. An approval will be recorded as self-approval."
-            : "This is your own profile or your own revision. Another Approver must review it."}
+            ? "You own, submitted or edited this profile. An approval will be recorded as self-approval."
+            : "You own, submitted or edited this profile. Another Approver must review it."}
         </Alert>
       )}
       {error && <Alert severity="error">{error}</Alert>}
@@ -275,7 +272,7 @@ export function ProfileReview({
         <Stack spacing={2}>
           <Typography role="status">
             {done === "approved"
-              ? `Revision ${submitted.number} approved and published.`
+              ? "Approved and published."
               : "Changes requested. The writer can now see your feedback."}
           </Typography>
           {backLink}
