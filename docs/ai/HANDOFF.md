@@ -49,13 +49,12 @@ Updated: 2026-12-04 by Claude Code (E1 #26 profile review and approval)
   approval. Concurrency probes 11–17 passed on `e1_migration_test` (2026-12-05).
 - Codex re-reviewed `f9adf1e` and found older reviews fell out of the latest-50
   list. Migration 0011 replaces it with a paged index of every reviewed profile
-  (latest decision, 25 per page, Newer/Older links). 0011 is not yet applied or
-  run against SQL: the owner applies it locally and re-runs the fixture.
+  (latest decision, 25 per page, Newer/Older links). 0011 is applied locally and
+  verified on a disposable database (fixture passed; paging correct) 2026-12-05.
 
 ## Next
 
-1. Owner: apply 0011 locally and verify the paged index on a disposable
-   database (commands in the E1 session), then mark #63 ready and merge.
+1. Owner: mark #63 ready and merge. Disposable test databases are dropped.
 2. Owner, after merge: on the Render demo, apply 0009–0011 (`db:migrate -- --apply`
    with the demo env file) and grant `ct_runtime` EXECUTE on
    `dbo.AuthorProfileOperation`. `password-runtime-permissions.sql` never granted it,
