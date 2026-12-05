@@ -68,6 +68,13 @@ Updated: 2026-12-05 by Claude Code (E1a on `claude/profile-save-feedback`)
   it is in the history (even if already decided), and is cleared by edits only
   after it has been shown. Callbacks are required; tests share fixtures (13 pass).
   Still open: the design-system viewport, 200% text and keyboard checks.
+- Codex re-reviewed `8008ec3` in [PR #66](https://github.com/ec76/starweave/pull/66#issuecomment-7442335208).
+  All 13 focused editor tests passed. The individual fixes hold in those tests.
+  The follow-up flags overlapping saves and submit confirmations, draft loss when
+  a submit refresh brings in a newer revision, and stale copy after a fast decision.
+  Claude fixed these by locking edits, Save and Submit from a successful write
+  until its refreshed data confirms it. The submit confirmation now only records
+  the submission. Buttons use the theme's 2.75rem minimum.
 
 ## Next
 

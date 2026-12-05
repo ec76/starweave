@@ -29,11 +29,13 @@ function ReviewStatus({
   profile,
   dirty,
   csrfReady,
+  locked,
   onSubmitted,
 }: {
   profile: ProfileHistory | null;
   dirty: boolean;
   csrfReady: boolean;
+  locked: boolean;
   onSubmitted: (submission: SubmittedRevision) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -82,8 +84,8 @@ function ReviewStatus({
       </Typography>
       <Button
         variant="outlined"
-        disabled={busy || submitted || dirty || !csrfReady}
-        sx={{ minHeight: 44, alignSelf: "flex-start" }}
+        disabled={busy || submitted || locked || dirty || !csrfReady}
+        sx={{ alignSelf: "flex-start" }}
         onClick={async () => {
           setBusy(true);
           setError("");
@@ -124,6 +126,7 @@ export function ProfileEditor({
   onSaved,
   onSubmitted,
   onEdit,
+  locked = false,
 }: {
   profile: ProfileHistory | null;
   notice?: ReactNode;
@@ -131,6 +134,12 @@ export function ProfileEditor({
   onSaved: (revisionId: string) => void;
   onSubmitted: (submission: SubmittedRevision) => void;
   onEdit: () => void;
+  /**
+   * True while a save or submission awaits its refreshed data. Writes are
+   * serialized so each gets its confirmation, and nothing typed can be lost
+   * when the refreshed revision remounts the editor.
+   */
+  locked?: boolean;
 }) {
   const latest = profile?.revisions[0];
   const initial: ProfileContent = {
@@ -173,6 +182,7 @@ export function ProfileEditor({
         profile={profile}
         dirty={dirty || saved}
         csrfReady={!csrf.pending && !csrf.error}
+        locked={locked}
         onSubmitted={onSubmitted}
       />
       <Paper variant="outlined" sx={panelSx}>
@@ -181,7 +191,7 @@ export function ProfileEditor({
           spacing={2}
           onSubmit={async (event) => {
             event.preventDefault();
-            if (busy || saved) return;
+            if (busy || saved || locked) return;
             setBusy(true);
             setError("");
             const values: Record<string, string> = {
@@ -212,7 +222,7 @@ export function ProfileEditor({
               required={key === "displayName"}
               multiline={key === "biography"}
               minRows={key === "biography" ? 4 : undefined}
-              disabled={busy || saved}
+              disabled={busy || saved || locked}
               slotProps={{ htmlInput: { maxLength } }}
               onChange={(event) => {
                 setContent({ ...content, [key]: event.target.value });
@@ -232,15 +242,16 @@ export function ProfileEditor({
           <Button
             type="submit"
             variant="contained"
-            disabled={busy || saved || csrf.pending || csrf.error || !dirty}
-            sx={{ minHeight: 44 }}
+            disabled={
+              busy || saved || locked || csrf.pending || csrf.error || !dirty
+            }
           >
             Save profile
           </Button>
-          {dirty && !busy && !saved && (
+          {dirty && !busy && !saved && !locked && (
             <Button
               variant="text"
-              sx={{ minHeight: 44, alignSelf: "flex-start" }}
+              sx={{ alignSelf: "flex-start" }}
               onClick={() => setContent(initial)}
             >
               Discard unsaved edits

@@ -341,21 +341,35 @@ it("confirms a submission an Approver decided before the refresh arrived", async
   );
   const alert = alertWith("Revision 2 submitted for review.");
   expect(document.activeElement).toBe(alert);
+  // The confirmation only records the submission; the status explains what next.
+  expect(alert.textContent).not.toContain("Approver decides");
   expect(screen.getByText("Save a new revision to resubmit.")).toBeTruthy();
 });
 
-it("keeps a pending confirmation when the writer types, then clears it once shown", async () => {
+it("locks writes until a submission is confirmed, even when another tab saved meanwhile", async () => {
   stubFetch(() => Response.json({ submitted: true, submissionId: "sub-2" }));
   const actor = user();
   const { rerender } = renderWithProviders(
     <ProfileWorkspace profile={history({})} />,
   );
   await submitLatest(actor);
-  const affiliation = screen.getByRole("textbox", { name: "Affiliation" });
-  await actor.type(affiliation, "x");
   alertWith("Profile submitted. Updating review status");
-  rerender(<ProfileWorkspace profile={history(awaiting)} />);
-  alertWith("Revision 2 submitted for review.");
+  // Nothing can be typed or saved, so no later save replaces this
+  // confirmation and no draft is lost when the editor remounts.
+  for (const name of ["Affiliation", "Biography"])
+    expect(screen.getByRole("textbox", { name }).hasAttribute("disabled")).toBe(
+      true,
+    );
+  expect(
+    screen
+      .getByRole("button", { name: "Save profile" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  rerender(<ProfileWorkspace profile={withRevisions([3, 2, 1], awaiting)} />);
+  const alert = alertWith("Revision 2 submitted for review.");
+  expect(document.activeElement).toBe(alert);
+  const affiliation = screen.getByRole("textbox", { name: "Affiliation" });
+  expect(affiliation.hasAttribute("disabled")).toBe(false);
   await actor.type(affiliation, "y");
   expect(
     screen

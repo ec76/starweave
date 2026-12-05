@@ -32,7 +32,7 @@ export function ProfileNotice({
         : `Revision ${revisionNumber} saved. It stays private until an Approver approves it.`
       : revisionNumber === null
         ? "Profile submitted. Updating review status…"
-        : `Revision ${revisionNumber} submitted for review. You can keep saving; submit again after an Approver decides.`;
+        : `Revision ${revisionNumber} submitted for review.`;
   return (
     <Alert ref={ref} severity="success" role="alert" tabIndex={-1}>
       {text}
@@ -104,10 +104,9 @@ export function ProfileWorkspace({
       onSubmitted={(submission) =>
         refresh({ kind: "submitted", ...submission })
       }
-      // Keep a pending confirmation until it has been shown and focused.
-      onEdit={() => {
-        if (hasRefreshedResult) setAction(null);
-      }}
+      locked={!!action && !hasRefreshedResult}
+      // Edits are only possible once the confirmation has been shown.
+      onEdit={() => setAction(null)}
     />
   );
 }
