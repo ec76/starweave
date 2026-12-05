@@ -15,3 +15,8 @@ export interface AdminSession {
   readonly roles: readonly AccountRole[];
   readonly expiresAt: number;
 }
+/**
+ * Lifetime of the sealed admin CSRF token and its cookie. Shared so the browser
+ * can renew before the server stops accepting it.
+ */
+export const csrfTokenSeconds = 300;
