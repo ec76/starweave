@@ -97,30 +97,33 @@ it("refuses bootstrap and SQL verification on Render before opening a pool", asy
   expect(getPool).not.toHaveBeenCalled();
 });
 
-it("tells the operator when a value carries a cmd.exe escape caret", () => {
-  let thrown: unknown;
+const failureFor = (args: string[]) => {
   try {
-    bootstrapArguments([
-      "--email",
-      "admin@example.invalid",
-      "--name",
-      "^Eric^ Crews^",
-    ]);
+    bootstrapArguments(args);
   } catch (error) {
-    thrown = error;
+    return bootstrapFailureMessage(error);
   }
+  throw new Error("Expected the arguments to be refused.");
+};
+
+it.each([
+  ["--name", ["--email", "admin@example.invalid", "--name", "^Eric^ Crews^"]],
+  ["--email", ["--email", "^admin@example.invalid^", "--name", "Eric Crews"]],
+])("tells the operator when %s carries a cmd.exe escape caret", (arg, args) => {
   // What the CLI prints, not only what the parser throws.
-  expect(bootstrapFailureMessage(thrown)).toMatch(/--name contains "\^"/);
+  const message = failureFor(args);
+  expect(message).toContain(`${arg} contains "^"`);
+  expect(message).toContain("cmd.exe's escape character");
 });
 
-it("names the invalid argument and refuses control characters, including DEL", () => {
-  let thrown: unknown;
-  try {
-    bootstrapArguments(["--email", "admin@example.invalid", "--name", "A\x7f"]);
-  } catch (error) {
-    thrown = error;
-  }
-  expect(bootstrapFailureMessage(thrown)).toMatch(/^Invalid --name\./);
+it.each([
+  ["DEL", "A\x7f"],
+  ["C1 (U+0085)", "A\x85B"],
+  ["C1 (U+009F)", "A\x9f"],
+])("names the invalid argument and refuses %s in a name", (_label, name) => {
+  expect(
+    failureFor(["--email", "admin@example.invalid", "--name", name]),
+  ).toMatch(/^Invalid --name\./);
 });
 
 it("keeps unexpected failures generic", () => {
