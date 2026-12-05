@@ -1,9 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Alert,
   Button,
-  Link,
   Paper,
   Stack,
   TextField,
@@ -11,24 +10,33 @@ import {
 } from "@mui/material";
 import type { ProfileContent, ProfileHistory } from "../../../domain/profiles";
 import { useCsrf } from "../auth-controls";
-import { postProfileAction } from "./profile-actions";
+import { sendProfileAction } from "./profile-actions";
 import {
   latestDecision,
   panelSx,
   RevisionCard,
   submissionFor,
-  touchLinkSx,
 } from "./profile-revision";
+
+/** The submission just recorded, and the revision it covers. */
+export type SubmittedRevision = {
+  submissionId: string;
+  revisionNumber: number;
+};
 
 /** What the writer can do next with their latest saved revision. */
 function ReviewStatus({
   profile,
   dirty,
   csrfReady,
+  locked,
+  onSubmitted,
 }: {
   profile: ProfileHistory | null;
   dirty: boolean;
   csrfReady: boolean;
+  locked: boolean;
+  onSubmitted: (submission: SubmittedRevision) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -44,7 +52,7 @@ function ReviewStatus({
       </Typography>
     </Alert>
   );
-  if (profile.openSubmissionId && !submitted)
+  if (profile.openSubmissionId)
     return (
       <Alert severity="info">
         A revision is awaiting review. You can keep saving; submit again after
@@ -70,20 +78,18 @@ function ReviewStatus({
       {feedback}
       {error && <Alert severity="error">{error}</Alert>}
       <Typography role="status">
-        {submitted
-          ? `Revision ${latest.number} submitted for review.`
-          : dirty
-            ? "Save your edits before submitting."
-            : `Revision ${latest.number} is saved and ready for review.`}
+        {dirty
+          ? "Save your edits before submitting."
+          : `Revision ${latest.number} is saved and ready for review.`}
       </Typography>
       <Button
         variant="outlined"
-        disabled={busy || submitted || dirty || !csrfReady}
-        sx={{ minHeight: 44, alignSelf: "flex-start" }}
+        disabled={busy || submitted || locked || dirty || !csrfReady}
+        sx={{ alignSelf: "flex-start" }}
         onClick={async () => {
           setBusy(true);
           setError("");
-          const failure = await postProfileAction(
+          const result = await sendProfileAction(
             {
               action: "submit",
               profileId: profile.id,
@@ -92,8 +98,15 @@ function ReviewStatus({
             "Profile could not be submitted. Try again.",
           );
           setBusy(false);
-          if (failure) setError(failure);
-          else setSubmitted(true);
+          if ("error" in result) setError(result.error);
+          else {
+            // Stays disabled until the refreshed profile shows the submission.
+            setSubmitted(true);
+            onSubmitted({
+              submissionId: String(result.body.submissionId),
+              revisionNumber: latest.number,
+            });
+          }
         }}
       >
         Submit revision {latest.number} for review
@@ -102,7 +115,32 @@ function ReviewStatus({
   );
 }
 
-export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
+/**
+ * Edits the latest revision. The parent keys it by revision and refreshes
+ * server data after `onSaved` or `onSubmitted`; `notice` is the parent's
+ * confirmation, so it survives the remount.
+ */
+export function ProfileEditor({
+  profile,
+  notice,
+  onSaved,
+  onSubmitted,
+  onEdit,
+  locked = false,
+}: {
+  profile: ProfileHistory | null;
+  notice?: ReactNode;
+  /** Receives the new revision's id. */
+  onSaved: (revisionId: string) => void;
+  onSubmitted: (submission: SubmittedRevision) => void;
+  onEdit: () => void;
+  /**
+   * True while a save or submission awaits its refreshed data. Writes are
+   * serialized so each gets its confirmation, and nothing typed can be lost
+   * when the refreshed revision remounts the editor.
+   */
+  locked?: boolean;
+}) {
   const latest = profile?.revisions[0];
   const initial: ProfileContent = {
     displayName: latest?.displayName ?? "",
@@ -133,6 +171,7 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
         Save deliberately to retain a private revision. Public attribution
         changes only after approval.
       </Typography>
+      {notice}
       {error && <Alert severity="error">{error}</Alert>}
       {csrf.error && (
         <Alert severity="error">
@@ -143,6 +182,8 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
         profile={profile}
         dirty={dirty || saved}
         csrfReady={!csrf.pending && !csrf.error}
+        locked={locked}
+        onSubmitted={onSubmitted}
       />
       <Paper variant="outlined" sx={panelSx}>
         <Stack
@@ -150,7 +191,7 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
           spacing={2}
           onSubmit={async (event) => {
             event.preventDefault();
-            if (busy || saved) return;
+            if (busy || saved || locked) return;
             setBusy(true);
             setError("");
             const values: Record<string, string> = {
@@ -160,13 +201,17 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
             if (profile) values.profileId = profile.id;
             if (profile?.latestRevisionId)
               values.expectedRevisionId = profile.latestRevisionId;
-            const failure = await postProfileAction(
+            const result = await sendProfileAction(
               values,
               "Profile could not be saved. Keep your edits and try again.",
             );
             setBusy(false);
-            if (failure) setError(failure);
-            else setSaved(true);
+            if ("error" in result) setError(result.error);
+            else {
+              // Stays locked until the refreshed profile remounts the editor.
+              setSaved(true);
+              onSaved(String(result.body.revisionId));
+            }
           }}
         >
           {fields.map(([key, label, maxLength]) => (
@@ -177,16 +222,17 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
               required={key === "displayName"}
               multiline={key === "biography"}
               minRows={key === "biography" ? 4 : undefined}
-              disabled={busy || saved}
+              disabled={busy || saved || locked}
               slotProps={{ htmlInput: { maxLength } }}
-              onChange={(event) =>
-                setContent({ ...content, [key]: event.target.value })
-              }
+              onChange={(event) => {
+                setContent({ ...content, [key]: event.target.value });
+                onEdit();
+              }}
             />
           ))}
           <Typography role="status">
             {saved
-              ? "Profile saved. Revision retained."
+              ? "Saved"
               : busy
                 ? "Saving…"
                 : dirty
@@ -196,33 +242,21 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
           <Button
             type="submit"
             variant="contained"
-            disabled={busy || saved || csrf.pending || csrf.error || !dirty}
-            sx={{ minHeight: 44 }}
+            disabled={
+              busy || saved || locked || csrf.pending || csrf.error || !dirty
+            }
           >
             Save profile
           </Button>
-          {saved && (
-            <Link
-              sx={touchLinkSx}
-              href={
-                profile
-                  ? `/admin/profiles?profile=${profile.id}`
-                  : "/admin/profiles"
-              }
+          {dirty && !busy && !saved && !locked && (
+            <Button
+              variant="text"
+              sx={{ alignSelf: "flex-start" }}
+              onClick={() => setContent(initial)}
             >
-              Continue editing and view saved history
-            </Link>
+              Discard unsaved edits
+            </Button>
           )}
-          <Link
-            sx={touchLinkSx}
-            href={
-              profile
-                ? `/admin/profiles?profile=${profile.id}`
-                : "/admin/profiles"
-            }
-          >
-            Reload saved profile (discards unsaved edits)
-          </Link>
         </Stack>
       </Paper>
       <Typography component="h2" variant="h2">

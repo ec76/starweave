@@ -152,12 +152,12 @@ Work in this order; one issue per branch.
       `server/account-policy.test.ts`. Done on `claude/profile-approval` (migration
       0009, `/admin/reviews`); `10-profiles.sql` passed on a disposable database
       2026-12-04; concurrency probes 11–17 passed 2026-12-05.
-- [ ] **E1a `[claude]` Make saving and submitting an author profile obvious.**
-      Owner feedback 2026-12-05 on the demo: it wasn't clear the profile saved.
-      Today a save in `app/admin/profiles/profile-editor.tsx` only changes a small
-      status line ("Profile saved. Revision retained.") and locks the form; the new
-      revision is missing from the history until the "Continue editing" link
-      reloads the page, and `ReviewStatus` (passed `dirty || saved`) then says
+- [x] **E1a `[claude]` Make saving and submitting an author profile obvious.**
+      Done on `claude/profile-save-feedback` (`ProfileWorkspace`). Owner feedback 2026-12-05 on the demo: it wasn't clear the profile saved.
+      Before this task, a save in `app/admin/profiles/profile-editor.tsx` only changed a small
+      status line ("Profile saved. Revision retained.") and locked the form; the new
+      revision was missing from the history until the "Continue editing" link
+      reloaded the page, and `ReviewStatus` (passed `dirty || saved`) then said
       "Save your edits before submitting." with Submit disabled. Refresh the
       server data in place with `router.refresh()`; no full page reload and no
       manual reload link. `profiles/page.tsx` keys `ProfileEditor` by
