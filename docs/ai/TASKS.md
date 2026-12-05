@@ -189,8 +189,9 @@ Work in this order; one issue per branch.
       Do before E2.
 - [ ] **E1c `[claude]` #70 Navigation attention markers.** Review count for
       Approvers first; "Changes requested" marker after E1b.
-- [ ] **E1d `[claude]` #71 Administrator author picker and Add author.** Blocked
-      on the owner's answer in #71 (Writer account or guest byline) and on E1b.
+- [ ] **E1d `[claude]` #71 Administrator author picker and Add author.** Owner
+      decision 2026-12-05: Add author creates a guest byline with no account
+      (implications in #71). Blocked by E1b.
 - [ ] **E2 `[claude]` #27 Write, save and privately preview articles.** Tiptap
       editor, server-side body validation and the shared renderer (app ADR 0001).
 - [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the #26
