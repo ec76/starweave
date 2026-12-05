@@ -10,13 +10,19 @@ import {
 } from "@mui/material";
 import type { ProfileContent, ProfileHistory } from "../../../domain/profiles";
 import { useCsrf } from "../auth-controls";
-import { postProfileAction } from "./profile-actions";
+import { sendProfileAction } from "./profile-actions";
 import {
   latestDecision,
   panelSx,
   RevisionCard,
   submissionFor,
 } from "./profile-revision";
+
+/** The submission just recorded, and the revision it covers. */
+export type SubmittedRevision = {
+  submissionId: string;
+  revisionNumber: number;
+};
 
 /** What the writer can do next with their latest saved revision. */
 function ReviewStatus({
@@ -28,7 +34,7 @@ function ReviewStatus({
   profile: ProfileHistory | null;
   dirty: boolean;
   csrfReady: boolean;
-  onSubmitted: () => void;
+  onSubmitted: (submission: SubmittedRevision) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -81,7 +87,7 @@ function ReviewStatus({
         onClick={async () => {
           setBusy(true);
           setError("");
-          const failure = await postProfileAction(
+          const result = await sendProfileAction(
             {
               action: "submit",
               profileId: profile.id,
@@ -90,11 +96,14 @@ function ReviewStatus({
             "Profile could not be submitted. Try again.",
           );
           setBusy(false);
-          if (failure) setError(failure);
+          if ("error" in result) setError(result.error);
           else {
             // Stays disabled until the refreshed profile shows the submission.
             setSubmitted(true);
-            onSubmitted();
+            onSubmitted({
+              submissionId: String(result.body.submissionId),
+              revisionNumber: latest.number,
+            });
           }
         }}
       >
@@ -112,15 +121,16 @@ function ReviewStatus({
 export function ProfileEditor({
   profile,
   notice,
-  onSaved = () => {},
-  onSubmitted = () => {},
-  onEdit = () => {},
+  onSaved,
+  onSubmitted,
+  onEdit,
 }: {
   profile: ProfileHistory | null;
   notice?: ReactNode;
-  onSaved?: () => void;
-  onSubmitted?: () => void;
-  onEdit?: () => void;
+  /** Receives the new revision's id. */
+  onSaved: (revisionId: string) => void;
+  onSubmitted: (submission: SubmittedRevision) => void;
+  onEdit: () => void;
 }) {
   const latest = profile?.revisions[0];
   const initial: ProfileContent = {
@@ -181,16 +191,16 @@ export function ProfileEditor({
             if (profile) values.profileId = profile.id;
             if (profile?.latestRevisionId)
               values.expectedRevisionId = profile.latestRevisionId;
-            const failure = await postProfileAction(
+            const result = await sendProfileAction(
               values,
               "Profile could not be saved. Keep your edits and try again.",
             );
             setBusy(false);
-            if (failure) setError(failure);
+            if ("error" in result) setError(result.error);
             else {
               // Stays locked until the refreshed profile remounts the editor.
               setSaved(true);
-              onSaved();
+              onSaved(String(result.body.revisionId));
             }
           }}
         >

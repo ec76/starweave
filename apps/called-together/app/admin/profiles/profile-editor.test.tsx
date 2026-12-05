@@ -3,7 +3,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@repo/ui/test/render-with-providers";
-import { ProfileEditor } from "./profile-editor";
 import { ProfileWorkspace } from "./profile-workspace";
 import type { ProfileHistory } from "../../../domain/profiles";
 const refresh = vi.hoisted(() => vi.fn());
@@ -24,7 +23,7 @@ it("retains edits locally until explicit Save and preserves them when a stale sa
   );
   vi.stubGlobal("fetch", fetcher);
   const user = userEvent.setup();
-  renderWithProviders(<ProfileEditor profile={null} />);
+  renderWithProviders(<ProfileWorkspace profile={null} />);
   await user.type(
     screen.getByRole("textbox", { name: "Public display name" }),
     "Pen name",
@@ -48,7 +47,10 @@ it("retains edits locally until explicit Save and preserves them when a stale sa
 it("saves the selected head explicitly, confirms success, and retains inspectable earlier content", async () => {
   const fetcher = vi.fn(async (_url: string, options?: RequestInit) =>
     options?.method === "POST"
-      ? Response.json({ saved: true })
+      ? Response.json({
+          saved: true,
+          revisionId: "33333333-3333-4333-8333-333333333333",
+        })
       : Response.json({ csrfToken: "a".repeat(43) }),
   );
   vi.stubGlobal("fetch", fetcher);
@@ -56,7 +58,7 @@ it("saves the selected head explicitly, confirms success, and retains inspectabl
   const id = "11111111-1111-4111-8111-111111111111";
   const head = "22222222-2222-4222-8222-222222222222";
   renderWithProviders(
-    <ProfileEditor
+    <ProfileWorkspace
       profile={{
         id,
         latestRevisionId: head,
@@ -148,16 +150,72 @@ const stubFetch = (post: () => Response) => {
   return fetcher;
 };
 
-it("submits exactly the latest saved revision and confirms it", async () => {
-  const fetcher = stubFetch(() => Response.json({ submitted: true }));
-  const user = userEvent.setup();
-  renderWithProviders(<ProfileEditor profile={history({})} />);
-  const submit = await screen.findByRole("button", {
-    name: "Submit revision 2 for review",
+const submission = (
+  id: string,
+  revisionId: string,
+  decision: ProfileHistory["submissions"][number]["decision"] = null,
+) => ({
+  id,
+  revisionId,
+  submittedBy: "Writer",
+  submittedAt: "2026-12-01T11:00:00.000Z",
+  decision,
+});
+/** Revision 2 submitted and awaiting review. */
+const awaiting = {
+  openSubmissionId: "sub-2",
+  submissions: [submission("sub-2", "rev-2")],
+};
+const changesRequested = {
+  outcome: "changes_requested" as const,
+  feedback: "Shorten the biography.",
+  reviewedBy: "Approver One",
+  decidedAt: "2026-12-01T12:00:00.000Z",
+  selfReview: false,
+};
+/** History after saves; the first number is the latest revision. */
+const withRevisions = (
+  numbers: number[],
+  overrides: Partial<ProfileHistory> = {},
+) =>
+  history({
+    latestRevisionId: `rev-${numbers[0]}`,
+    revisions: numbers.map((number) => revision(`rev-${number}`, number)),
+    ...overrides,
   });
-  await vi.waitFor(() => expect(submit.hasAttribute("disabled")).toBe(false));
-  await user.click(submit);
-  await vi.waitFor(() => expect(submit.hasAttribute("disabled")).toBe(true));
+/** The one alert containing `text` (MUI alerts all have role="alert"). */
+const alertWith = (text: string) => {
+  const matches = screen
+    .getAllByRole("alert")
+    .filter((node) => node.textContent?.includes(text));
+  expect(matches).toHaveLength(1);
+  return matches[0]!;
+};
+const user = () => userEvent.setup();
+const enabled = (button: HTMLElement) =>
+  vi.waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+const saveEdit = async (actor: ReturnType<typeof user>) => {
+  await actor.type(screen.getByRole("textbox", { name: "Affiliation" }), "x");
+  const save = screen.getByRole("button", { name: "Save profile" });
+  await enabled(save);
+  await actor.click(save);
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+};
+const submitLatest = async (actor: ReturnType<typeof user>, number = 2) => {
+  const submit = screen.getByRole("button", {
+    name: `Submit revision ${number} for review`,
+  });
+  await enabled(submit);
+  await actor.click(submit);
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+};
+
+it("submits exactly the latest saved revision", async () => {
+  const fetcher = stubFetch(() =>
+    Response.json({ submitted: true, submissionId: "sub-2" }),
+  );
+  renderWithProviders(<ProfileWorkspace profile={history({})} />);
+  await submitLatest(user());
   const form = fetcher.mock.calls.find(
     ([, options]) => options?.method === "POST",
   )?.[1]?.body as FormData;
@@ -169,10 +227,9 @@ it("submits exactly the latest saved revision and confirms it", async () => {
 });
 
 it("requires saving edits before submitting", async () => {
-  stubFetch(() => Response.json({ submitted: true }));
-  const user = userEvent.setup();
-  renderWithProviders(<ProfileEditor profile={history({})} />);
-  await user.type(screen.getByRole("textbox", { name: "Affiliation" }), "x");
+  stubFetch(() => Response.json({}));
+  renderWithProviders(<ProfileWorkspace profile={history({})} />);
+  await user().type(screen.getByRole("textbox", { name: "Affiliation" }), "x");
   expect(screen.getByText("Save your edits before submitting.")).toBeTruthy();
   expect(
     screen
@@ -184,24 +241,10 @@ it("requires saving edits before submitting", async () => {
 it("shows reviewer feedback, keeps the returned revision inspectable and asks for a new save", () => {
   stubFetch(() => Response.json({}));
   renderWithProviders(
-    <ProfileEditor
+    <ProfileWorkspace
       profile={history({
         approvedRevisionId: "rev-1",
-        submissions: [
-          {
-            id: "sub-2",
-            revisionId: "rev-2",
-            submittedBy: "Writer",
-            submittedAt: "2026-12-01T11:00:00.000Z",
-            decision: {
-              outcome: "changes_requested",
-              feedback: "Shorten the biography.",
-              reviewedBy: "Approver One",
-              decidedAt: "2026-12-01T12:00:00.000Z",
-              selfReview: false,
-            },
-          },
-        ],
+        submissions: [submission("sub-2", "rev-2", changesRequested)],
       })}
     />,
   );
@@ -214,128 +257,109 @@ it("shows reviewer feedback, keeps the returned revision inspectable and asks fo
 
 it("explains that a submission is awaiting review", () => {
   stubFetch(() => Response.json({}));
-  renderWithProviders(
-    <ProfileEditor
-      profile={history({
-        openSubmissionId: "sub-2",
-        submissions: [
-          {
-            id: "sub-2",
-            revisionId: "rev-2",
-            submittedBy: "Writer",
-            submittedAt: "2026-12-01T11:00:00.000Z",
-            decision: null,
-          },
-        ],
-      })}
-    />,
-  );
+  renderWithProviders(<ProfileWorkspace profile={history(awaiting)} />);
   expect(screen.getByText(/A revision is awaiting review/)).toBeTruthy();
   expect(screen.getByText("Awaiting review")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Submit revision/ })).toBeNull();
 });
 
-/** The one alert containing `text` (MUI alerts all have role="alert"). */
-const alertWith = (text: string) => {
-  const matches = screen
-    .getAllByRole("alert")
-    .filter((node) => node.textContent?.includes(text));
-  expect(matches).toHaveLength(1);
-  return matches[0]!;
-};
-const saved = (overrides: Partial<ProfileHistory> = {}) =>
-  history({
-    latestRevisionId: "rev-3",
-    revisions: [
-      revision("rev-3", 3),
-      revision("rev-2", 2),
-      revision("rev-1", 1),
-    ],
-    ...overrides,
-  });
-
 it("confirms a save in place, lists the new revision and offers to submit it", async () => {
-  stubFetch(() => Response.json({ saved: true }));
-  const user = userEvent.setup();
+  stubFetch(() => Response.json({ saved: true, revisionId: "rev-3" }));
   const { rerender } = renderWithProviders(
     <ProfileWorkspace profile={history({})} />,
   );
-  await user.type(screen.getByRole("textbox", { name: "Affiliation" }), "x");
-  const save = screen.getByRole("button", { name: "Save profile" });
-  await vi.waitFor(() => expect(save.hasAttribute("disabled")).toBe(false));
-  await user.click(save);
-  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  await saveEdit(user());
   alertWith("Profile saved. Updating history");
-  rerender(<ProfileWorkspace profile={saved()} />);
+  rerender(<ProfileWorkspace profile={withRevisions([3, 2, 1])} />);
   const alert = alertWith("Revision 3 saved.");
   expect(document.activeElement).toBe(alert);
   expect(screen.getByRole("heading", { name: "Revision 3" })).toBeTruthy();
-  const submit = screen.getByRole("button", {
-    name: "Submit revision 3 for review",
-  });
-  await vi.waitFor(() => expect(submit.hasAttribute("disabled")).toBe(false));
+  await enabled(
+    screen.getByRole("button", { name: "Submit revision 3 for review" }),
+  );
   expect(screen.queryByRole("link", { name: /Continue editing/ })).toBeNull();
 });
 
+it("names the revision this save created, not a later one from another tab", async () => {
+  stubFetch(() => Response.json({ saved: true, revisionId: "rev-3" }));
+  const { rerender } = renderWithProviders(
+    <ProfileWorkspace profile={history({})} />,
+  );
+  await saveEdit(user());
+  rerender(<ProfileWorkspace profile={withRevisions([4, 3, 2, 1])} />);
+  alertWith("Revision 3 saved.");
+});
+
 it("keeps submission blocked after a save while another revision awaits review", async () => {
-  stubFetch(() => Response.json({ saved: true }));
-  const user = userEvent.setup();
-  const awaiting = {
-    openSubmissionId: "sub-2",
-    submissions: [
-      {
-        id: "sub-2",
-        revisionId: "rev-2",
-        submittedBy: "Writer",
-        submittedAt: "2026-12-01T11:00:00.000Z",
-        decision: null,
-      },
-    ],
-  };
+  stubFetch(() => Response.json({ saved: true, revisionId: "rev-3" }));
   const { rerender } = renderWithProviders(
     <ProfileWorkspace profile={history(awaiting)} />,
   );
-  await user.type(screen.getByRole("textbox", { name: "Affiliation" }), "x");
-  const save = screen.getByRole("button", { name: "Save profile" });
-  await vi.waitFor(() => expect(save.hasAttribute("disabled")).toBe(false));
-  await user.click(save);
-  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-  rerender(<ProfileWorkspace profile={saved(awaiting)} />);
+  await saveEdit(user());
+  rerender(<ProfileWorkspace profile={withRevisions([3, 2, 1], awaiting)} />);
   alertWith("Revision 3 saved.");
   expect(screen.getByText(/A revision is awaiting review/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Submit revision/ })).toBeNull();
 });
 
 it("confirms a submission in place and removes Submit", async () => {
-  stubFetch(() => Response.json({ submitted: true }));
-  const user = userEvent.setup();
+  stubFetch(() => Response.json({ submitted: true, submissionId: "sub-2" }));
   const { rerender } = renderWithProviders(
     <ProfileWorkspace profile={history({})} />,
   );
-  const submit = screen.getByRole("button", {
-    name: "Submit revision 2 for review",
-  });
-  await vi.waitFor(() => expect(submit.hasAttribute("disabled")).toBe(false));
-  await user.click(submit);
-  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  await submitLatest(user());
+  alertWith("Profile submitted. Updating review status");
+  rerender(<ProfileWorkspace profile={history(awaiting)} />);
+  const alert = alertWith("Revision 2 submitted for review.");
+  expect(document.activeElement).toBe(alert);
+  expect(screen.getByText(/A revision is awaiting review/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Submit revision/ })).toBeNull();
+});
+
+it("confirms the submitted revision even if another tab saved a newer one", async () => {
+  stubFetch(() => Response.json({ submitted: true, submissionId: "sub-2" }));
+  const { rerender } = renderWithProviders(
+    <ProfileWorkspace profile={history({})} />,
+  );
+  await submitLatest(user());
+  rerender(<ProfileWorkspace profile={withRevisions([3, 2, 1], awaiting)} />);
+  alertWith("Revision 2 submitted for review.");
+});
+
+it("confirms a submission an Approver decided before the refresh arrived", async () => {
+  stubFetch(() => Response.json({ submitted: true, submissionId: "sub-2" }));
+  const { rerender } = renderWithProviders(
+    <ProfileWorkspace profile={history({})} />,
+  );
+  await submitLatest(user());
   rerender(
     <ProfileWorkspace
       profile={history({
-        openSubmissionId: "sub-2",
-        submissions: [
-          {
-            id: "sub-2",
-            revisionId: "rev-2",
-            submittedBy: "Writer",
-            submittedAt: "2026-12-01T11:00:00.000Z",
-            decision: null,
-          },
-        ],
+        submissions: [submission("sub-2", "rev-2", changesRequested)],
       })}
     />,
   );
   const alert = alertWith("Revision 2 submitted for review.");
   expect(document.activeElement).toBe(alert);
-  expect(screen.getByText(/A revision is awaiting review/)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Submit revision/ })).toBeNull();
+  expect(screen.getByText("Save a new revision to resubmit.")).toBeTruthy();
+});
+
+it("keeps a pending confirmation when the writer types, then clears it once shown", async () => {
+  stubFetch(() => Response.json({ submitted: true, submissionId: "sub-2" }));
+  const actor = user();
+  const { rerender } = renderWithProviders(
+    <ProfileWorkspace profile={history({})} />,
+  );
+  await submitLatest(actor);
+  const affiliation = screen.getByRole("textbox", { name: "Affiliation" });
+  await actor.type(affiliation, "x");
+  alertWith("Profile submitted. Updating review status");
+  rerender(<ProfileWorkspace profile={history(awaiting)} />);
+  alertWith("Revision 2 submitted for review.");
+  await actor.type(affiliation, "y");
+  expect(
+    screen
+      .queryAllByRole("alert")
+      .some((node) => node.textContent?.includes("submitted for review")),
+  ).toBe(false);
 });

@@ -13,6 +13,8 @@ const meta = {
     ),
   ],
   parameters: { layout: "padded" },
+  // The page's ProfileWorkspace refreshes server data; stories show fixed states.
+  args: { onSaved: () => {}, onSubmitted: () => {}, onEdit: () => {} },
 } satisfies Meta<typeof ProfileEditor>;
 export default meta;
 type Story = StoryObj<typeof meta>;

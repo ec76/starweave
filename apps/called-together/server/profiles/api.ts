@@ -32,12 +32,12 @@ export async function profilePost(request: Request) {
     const session = await requestAdminSession(request);
     const service = profileService(profiles);
     if (action === "save") {
-      await service.save(session, form);
-      return adminJson({ saved: true });
+      const revisionId = await service.save(session, form);
+      return adminJson({ saved: true, revisionId });
     }
     if (action === "submit") {
-      await service.submit(session, form);
-      return adminJson({ submitted: true });
+      const submissionId = await service.submit(session, form);
+      return adminJson({ submitted: true, submissionId });
     }
     await service.review(session, form);
     return adminJson({ reviewed: action });

@@ -60,6 +60,14 @@ Updated: 2026-12-05 by Claude Code (E1a on `claude/profile-save-feedback`)
   remount. The reload and continue links are replaced by "Discard unsaved edits".
   Unit tests and Storybook pass; not yet tried against a real Next server (local
   SQL or the demo). E3 reuses this pattern for articles.
+- Codex reviewed E1a in [PR #66](https://github.com/ec76/starweave/pull/66#issuecomment-7442231261).
+  All nine focused editor tests passed. The review found cases where a refreshed
+  confirmation can name the wrong revision, stay pending, or disappear before focus.
+  Claude fixed all three: the API now returns the saved `revisionId` and the
+  `submissionId`; the notice names that revision, confirms a submission once
+  it is in the history (even if already decided), and is cleared by edits only
+  after it has been shown. Callbacks are required; tests share fixtures (13 pass).
+  Still open: the design-system viewport, 200% text and keyboard checks.
 
 ## Next
 

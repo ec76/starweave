@@ -9,6 +9,18 @@ export async function postProfileAction(
   fields: Record<string, string>,
   fallback: string,
 ): Promise<string | null> {
+  const result = await sendProfileAction(fields, fallback);
+  return "error" in result ? result.error : null;
+}
+
+/**
+ * Like `postProfileAction`, but resolves to the response body on success,
+ * so callers can read ids such as the saved `revisionId`.
+ */
+export async function sendProfileAction(
+  fields: Record<string, string>,
+  fallback: string,
+): Promise<{ error: string } | { body: Record<string, unknown> }> {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
   try {
@@ -19,10 +31,10 @@ export async function postProfileAction(
       body: form,
       credentials: "same-origin",
     });
-    if (response.ok) return null;
-    const result = await response.json().catch(() => ({}));
-    return typeof result.error === "string" ? result.error : fallback;
+    const body = await response.json().catch(() => ({}));
+    if (response.ok) return { body };
+    return { error: typeof body.error === "string" ? body.error : fallback };
   } catch {
-    return fallback;
+    return { error: fallback };
   }
 }

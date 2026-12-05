@@ -40,6 +40,34 @@ export function ProfileNotice({
   );
 }
 
+/** The action to confirm, identified by what the server returned. */
+type ProfileAction =
+  | { kind: "saved"; revisionId: string }
+  | { kind: "submitted"; submissionId: string; revisionNumber: number };
+
+/**
+ * The revision number to confirm once the refreshed profile reflects the
+ * action, or null while it does not yet. Uses the ids the server returned,
+ * not the latest revision, so a concurrent save in another tab cannot be
+ * named instead; a submission counts once it is in the history, even if an
+ * Approver has already decided it.
+ */
+function refreshedRevisionNumber(
+  action: ProfileAction,
+  profile: ProfileHistory | null,
+): number | null {
+  if (action.kind === "saved")
+    return (
+      profile?.revisions.find((revision) => revision.id === action.revisionId)
+        ?.number ?? null
+    );
+  return profile?.submissions.some(
+    (submission) => submission.id === action.submissionId,
+  )
+    ? action.revisionNumber
+    : null;
+}
+
 /**
  * The profile editor plus feedback that survives the editor's remount when
  * `router.refresh()` delivers the newly saved revision.
@@ -51,40 +79,35 @@ export function ProfileWorkspace({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [notice, setNotice] = useState<{
-    kind: ProfileNoticeKind;
-    from: ProfileHistory | null;
-  } | null>(null);
-  const refresh = (kind: ProfileNoticeKind) => {
-    setNotice({ kind, from: profile });
+  const [action, setAction] = useState<ProfileAction | null>(null);
+  const refresh = (next: ProfileAction) => {
+    setAction(next);
     startTransition(() => router.refresh());
   };
-  const landed =
-    !!notice &&
-    !pending &&
-    !!profile &&
-    (notice.kind === "saved"
-      ? profile.latestRevisionId !== (notice.from?.latestRevisionId ?? null)
-      : profile.openSubmissionId !== null &&
-        profile.openSubmissionId !== notice.from?.openSubmissionId);
+  const revisionNumber =
+    action && !pending ? refreshedRevisionNumber(action, profile) : null;
+  const hasRefreshedResult = revisionNumber !== null;
   return (
     <ProfileEditor
       key={profile?.latestRevisionId ?? "none"}
       profile={profile}
       notice={
-        notice && (
+        action && (
           <ProfileNotice
-            kind={notice.kind}
-            revisionNumber={
-              landed ? (profile?.revisions[0]?.number ?? null) : null
-            }
-            focus={landed}
+            kind={action.kind}
+            revisionNumber={revisionNumber}
+            focus={hasRefreshedResult}
           />
         )
       }
-      onSaved={() => refresh("saved")}
-      onSubmitted={() => refresh("submitted")}
-      onEdit={() => setNotice(null)}
+      onSaved={(revisionId) => refresh({ kind: "saved", revisionId })}
+      onSubmitted={(submission) =>
+        refresh({ kind: "submitted", ...submission })
+      }
+      // Keep a pending confirmation until it has been shown and focused.
+      onEdit={() => {
+        if (hasRefreshedResult) setAction(null);
+      }}
     />
   );
 }
