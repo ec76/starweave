@@ -14,26 +14,51 @@ class BootstrapDeliveryError extends Error {
   }
 }
 
+/** An argument problem; its message is safe to show the operator. */
+class BootstrapArgumentError extends Error {}
+
 export function bootstrapArguments(args: readonly string[]) {
+  const usage = "Usage: --email address --name display-name [--apply]";
   const allowed = new Set(["--email", "--name", "--apply"]);
   const values = new Map<string, string>();
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     if (!allowed.has(arg) || values.has(arg))
-      throw new Error("Usage: --email address --name display-name [--apply]");
+      throw new BootstrapArgumentError(usage);
     if (arg === "--apply") values.set(arg, "true");
     else {
       const value = args[++i];
       if (!value || value.startsWith("--"))
-        throw new Error("Missing argument.");
+        throw new BootstrapArgumentError(`Missing value for ${arg}. ${usage}`);
+      // cmd.exe's escape character; argument quoting can leave it inside a
+      // value, and it was found in a stored display name (#67).
+      if (value.includes("^"))
+        throw new BootstrapArgumentError(
+          `${arg} contains "^", cmd.exe's escape character, which argument quoting can leave inside a value. Check the value and how it was quoted, then run again.`,
+        );
       values.set(arg, value);
     }
   }
+  const valid = <T>(arg: string, parse: () => T) => {
+    try {
+      return parse();
+    } catch {
+      throw new BootstrapArgumentError(`Invalid ${arg}. ${usage}`);
+    }
+  };
   return {
-    email: accountEmail(values.get("--email")),
-    name: accountName(values.get("--name")),
+    email: valid("--email", () => accountEmail(values.get("--email"))),
+    name: valid("--name", () => accountName(values.get("--name"))),
     apply: values.has("--apply"),
   };
+}
+
+/** What the CLI prints on failure: specific when safe, generic otherwise. */
+export function bootstrapFailureMessage(error: unknown) {
+  return error instanceof BootstrapDeliveryError ||
+    error instanceof BootstrapArgumentError
+    ? error.message
+    : "Administrator bootstrap failed. Check arguments, identity, target, migrations and existing administrator state.";
 }
 export async function run(args: readonly string[]) {
   if (isHostedEnvironment())
@@ -77,10 +102,6 @@ export async function run(args: readonly string[]) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   run(process.argv.slice(2)).catch((error: unknown) => {
-    console.error(
-      error instanceof BootstrapDeliveryError
-        ? error.message
-        : "Administrator bootstrap failed. Check arguments, identity, target, migrations and existing administrator state.",
-    );
+    console.error(bootstrapFailureMessage(error));
     process.exitCode = 1;
   });

@@ -75,7 +75,7 @@ export function accountEmail(value: unknown): string {
     !/^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(
       value,
     ) ||
-    /[\s\x00-\x1f]/.test(value)
+    /[\s\x00-\x1f\x7f-\x9f]/.test(value)
   )
     throw new Error("Invalid email.");
   return value.toLowerCase();
@@ -85,7 +85,7 @@ export function accountName(value: unknown): string {
     typeof value !== "string" ||
     !value.trim() ||
     value.trim().length > 200 ||
-    /[\x00-\x1f]/.test(value)
+    /[\x00-\x1f\x7f-\x9f]/.test(value)
   )
     throw new Error("Invalid name.");
   return value.trim();
