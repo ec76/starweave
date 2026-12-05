@@ -3,7 +3,7 @@ import { Alert, Link, Stack } from "@mui/material";
 import { currentAdminSession } from "../../../server/admin/access";
 import { profiles } from "../../../server/profiles/repository";
 import { profileService } from "../../../server/profiles/service";
-import { AdminShell } from "../admin-shell";
+import { AdminPageHeader, AdminShell } from "../admin-shell";
 import { AuthControls } from "../auth-controls";
 import { ProfileWorkspace } from "./profile-workspace";
 
@@ -36,11 +36,15 @@ export default async function ProfilesPage({
       </Stack>
     );
   } catch {
+    // A heading even here: on phones the header shows no page title (#75).
     content = (
-      <Alert severity="error">
-        Profile unavailable. Writer access and profile ownership are required.{" "}
-        <Link href="/admin/profiles">Try my profile again</Link>
-      </Alert>
+      <>
+        <AdminPageHeader title="Author profile" />
+        <Alert severity="error">
+          Profile unavailable. Writer access and profile ownership are required.{" "}
+          <Link href="/admin/profiles">Try my profile again</Link>
+        </Alert>
+      </>
     );
   }
   return (
