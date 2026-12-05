@@ -122,6 +122,19 @@ in `AGENTS.md` before opening a PR.
       keep root `package.json` and CI/packaging scripts as deploy triggers. Add cases
       to `scripts/deployment-decisions.test.mjs` and update the selection table in
       `docs/development-guide.md`. Verify: `node --test scripts/*.test.mjs`.
+- [ ] **H10 `[codex]` Explain that role and session changes sign the account out.**
+      Granting or revoking a role, revoking sessions, or disabling an account
+      deletes all of that account's sessions (`AuthManageAccount` in migration
+      0007; `database/admin-auth.md` "Role changes revoke affected sessions"), so
+      an Administrator who changes their own roles is signed out without warning.
+      In `AccountManagement` (`apps/called-together/app/admin/admin-views.tsx`, the
+      per-account role form) add helper text that these actions sign the account
+      out of every device. When the account is the signed-in Administrator's own,
+      say instead that they will be signed out and must sign in again (pass the
+      current `session.userId` from `app/admin/accounts/page.tsx`). Keep the
+      design-system rules (44px targets, theme typography); no behavior change.
+      Add a test only for the own-account condition, and update
+      `admin-views.stories.tsx`. Verify: `npm test`, `npm run build-storybook`.
 
 ## Called Together editorial milestone ([#23](https://github.com/ec76/starweave/issues/23))
 
@@ -135,6 +148,20 @@ Work in this order; one issue per branch.
       `server/account-policy.test.ts`. Done on `claude/profile-approval` (migration
       0009, `/admin/reviews`); `10-profiles.sql` passed on a disposable database
       2026-12-04; concurrency probes 11–17 passed 2026-12-05.
+- [ ] **E1a `[claude]` Make saving and submitting an author profile obvious.**
+      Owner feedback 2026-12-05 on the demo: it wasn't clear the profile saved.
+      In `app/admin/profiles/profile-editor.tsx` a save only changes a small
+      status line ("Profile saved. Revision retained.") and locks the form; the
+      new revision is missing from the history until the "Continue editing" link
+      reloads the page, and `ReviewStatus` (passed `dirty || saved`) then says
+      "Save your edits before submitting." with Submit disabled. After a
+      successful save, refresh the server data (`router.refresh()` or reload) so
+      the new revision and the "Submit revision N for review" action appear,
+      show a visible success alert naming the revision, and move focus to it;
+      apply the same to submit. Revisit the wording of the status, reload and
+      continue links. Follow the design standards; update the editor test and
+      stories. Do before E3, which reuses this pattern for articles. Builds on
+      #64 (shared CSRF token); after both, save and submit never need a reload.
 - [ ] **E2 `[claude]` #27 Write, save and privately preview articles.** Tiptap
       editor, server-side body validation and the shared renderer (app ADR 0001).
 - [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the #26
