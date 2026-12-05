@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-04 by Claude Code (E1 #26 profile review and approval)
+Updated: 2026-12-05 by Claude Code (E1 merged and live on the demo; #64 CSRF fix)
 
 ## Current state
 
@@ -33,35 +33,36 @@ Updated: 2026-12-04 by Claude Code (E1 #26 profile review and approval)
   removed (H8). H2/H3: no TODO/FIXME/HACK in source here or in the OneDrive copy.
 - #23 reviewed 2026-12-04: decisions on the issues, `GLOSSARY-MAP.md`, app ADR 0001.
   Matt Pocock's skills are plugins in Claude Code and Codex; stashes dropped.
-- E1 (#26) on `claude/profile-approval`: migration 0009 (profile submissions and
-  review decisions, profile activity events), review actions in
-  `dbo.AuthorProfileOperation`, `/admin/reviews` for Approvers, self-approval rule
-  in `requireIndependentApprover`. 0009 is applied to the owner's local
-  `called_together`; `10-profiles.sql` passed on disposable `e1_migration_test`.
+- E1 (#26) merged as #63 on 2026-12-05: migrations 0009–0011 (profile
+  submissions, review decisions, profile activity events, paged reviewed-profile
+  index), review actions in `dbo.AuthorProfileOperation`, `/admin/reviews` for
+  Approvers, self-approval rule (`reviewIndependence` /
+  `requireIndependentApprover`). SQL fixture and concurrency probes passed on a
+  disposable database; disposable databases dropped.
+- Demo updated 2026-12-05 (owner): 0009–0011 applied, `ct_runtime` granted
+  EXECUTE on `dbo.AuthorProfileOperation`, temporary firewall rule removed.
+  Owner submitted and approved a profile on the demo.
+- Account actions (role changes, revoke sessions, enable, disable) sign the
+  account out by design; H10 adds the missing warning.
+- Auto mode refuses some database writes (`db:migrate --apply`, `sa` with the
+  root `.env`); the owner runs those with `!` when asked. Use Bash syntax with
+  `!`; the owner's terminal is PowerShell.
 
 ## In progress
 
-- Draft PR for E1 (#26) awaiting review and merge.
-- Codex reviewed PR #63 at `82a056f` (6 inline comments). Claude addressed them:
-  design-standard headings, 12px panels and 44px links; shared
-  `reviewIndependence` policy; migration 0010 lists recent decisions so Approvers
-  can reopen completed reviews; a public-reader test for attribution after
-  approval. Concurrency probes 11–17 passed on `e1_migration_test` (2026-12-05).
-- Codex re-reviewed `f9adf1e` and found older reviews fell out of the latest-50
-  list. Migration 0011 replaces it with a paged index of every reviewed profile
-  (latest decision, 25 per page, Newer/Older links). 0011 is applied locally and
-  verified on a disposable database (fixture passed; paging correct) 2026-12-05.
+- #64 (Claude, `claude/csrf-shared-token`): one shared CSRF token per admin page.
+  Fixes intermittent "Invalid profile request" on save, submit and approve (two
+  token fetches raced and replaced the cookie). Renewal from issuance, separate
+  expiry timer, request timeout and retry. Codex review complete; ready to merge.
+- #65 (Claude, `claude/tasks-h10-e1a`): tasks H10 and E1a and this handoff.
 
 ## Next
 
-1. Owner: mark #63 ready and merge. Disposable test databases are dropped.
-2. Owner, after merge: on the Render demo, apply 0009–0011 (`db:migrate -- --apply`
-   with the demo env file) and grant `ct_runtime` EXECUTE on
-   `dbo.AuthorProfileOperation`. `password-runtime-permissions.sql` never granted it,
-   so profile pages probably fail on the demo today.
-3. Claude: E2 (#27) next; E3–E5 follow the review pattern set by E1.
-4. Auto mode refuses `sa`/root `.env` database work and `db:migrate --apply`;
-   the owner runs those with `!` (commands in the E1 session).
+1. Owner: merge #64, then #65.
+2. Claude: E1a (clear save/submit feedback), after #64; before E3.
+3. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
+4. Claude: E2 (#27, write, save and privately preview articles); E3–E5 follow
+   the review pattern set by E1.
 
 ## Owner prerequisites
 
