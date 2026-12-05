@@ -55,8 +55,8 @@ Updated: 2026-12-05 by Claude Code (E1 merged and live on the demo; #64 CSRF fix
   fetches raced and replaced the cookie). Renewal timed from the request, a
   separate expiry timer, request timeout and retry.
 - #65 (Claude, `claude/tasks-h10-e1a`): tasks H10 and E1a and this handoff.
-  Codex re-reviewed `94adc63`. One E1a clarification remains: saving while
-  a review is open must preserve the awaiting-review state and block resubmission.
+  Codex re-reviewed `0ebca29`. The E1a task now specifies that saving while
+  a review is open preserves the awaiting-review state and blocks resubmission.
 
 ## Next
 
