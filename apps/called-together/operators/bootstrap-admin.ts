@@ -26,12 +26,6 @@ export function bootstrapArguments(args: readonly string[]) {
       const value = args[++i];
       if (!value || value.startsWith("--"))
         throw new Error("Missing argument.");
-      // npm.cmd passes arguments through cmd.exe, which can leave its `^`
-      // escape characters inside quoted values (#67).
-      if (value.includes("^"))
-        throw new Error(
-          `${arg} contains "^", probably added by cmd.exe through npm.cmd. Run npm (not npm.cmd) from PowerShell or Git Bash.`,
-        );
       values.set(arg, value);
     }
   }

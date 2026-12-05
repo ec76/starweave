@@ -9,6 +9,7 @@ import {
   Button,
   Container,
   Paper,
+  Popover,
   Stack,
   Typography,
 } from "@mui/material";
@@ -30,6 +31,7 @@ export function AdminShell({
   accountName?: string;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
   const context =
     section === "dashboard"
       ? "Dashboard"
@@ -98,50 +100,97 @@ export function AdminShell({
           borderColor: "divider",
         }}
       >
-        <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+        <Stack
+          direction="row"
+          sx={{ alignItems: "center", gap: 1, minWidth: 0 }}
+        >
           <Button
             onClick={() => setMobileOpen(true)}
             aria-expanded={mobileOpen}
             aria-controls={mobileOpen ? "admin-mobile-navigation" : undefined}
-            sx={{ display: { xs: "inline-flex", md: "none" }, minHeight: 44 }}
+            sx={{ display: { xs: "inline-flex", md: "none" } }}
           >
             Menu
           </Button>
+          {/* The page's only breadcrumb (#68). Below sm only the current
+              page fits beside Menu; the drawer keeps the other links. */}
           <Breadcrumbs
             aria-label="Page context"
             separator="/"
-            // Below sm only the page name fits beside Menu (#68).
             sx={{
-              "& .MuiBreadcrumbs-li:first-of-type, & .MuiBreadcrumbs-separator":
+              minWidth: 0,
+              "& .MuiBreadcrumbs-li:not(:last-of-type), & .MuiBreadcrumbs-separator":
                 { display: { xs: "none", sm: "flex" } },
             }}
           >
             <Link href="/" underline="hover">
               Called Together
             </Link>
+            {section !== "dashboard" && (
+              <Link href="/admin" underline="hover">
+                Dashboard
+              </Link>
+            )}
             <Typography aria-current="page" sx={{ fontWeight: 600 }}>
               {context}
             </Typography>
           </Breadcrumbs>
         </Stack>
-        {/* Below md the account name and actions live in the menu drawer. */}
-        <Stack
-          direction="row"
-          sx={{
-            display: { xs: "none", md: "flex" },
-            alignItems: "center",
-            gap: 2,
-            minWidth: 0,
-            flexWrap: "wrap",
-          }}
-        >
-          {accountName && (
-            <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
-              {accountName}
-            </Typography>
-          )}
-          {actions}
-        </Stack>
+        {(accountName || actions) && (
+          <>
+            <Stack
+              direction="row"
+              sx={{
+                display: { xs: "none", md: "flex" },
+                alignItems: "center",
+                gap: 2,
+                minWidth: 0,
+                flexWrap: "wrap",
+              }}
+            >
+              {accountName && (
+                <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+                  {accountName}
+                </Typography>
+              )}
+              {actions}
+            </Stack>
+            {/* Below md the name and actions share one account menu. */}
+            <Button
+              onClick={(event) => setAccountAnchor(event.currentTarget)}
+              aria-haspopup="dialog"
+              aria-expanded={!!accountAnchor}
+              aria-controls={accountAnchor ? "admin-account-menu" : undefined}
+              sx={{ display: { xs: "inline-flex", md: "none" } }}
+            >
+              Account
+            </Button>
+            <Popover
+              id="admin-account-menu"
+              open={!!accountAnchor}
+              anchorEl={accountAnchor}
+              onClose={() => setAccountAnchor(null)}
+              anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+              transformOrigin={{ vertical: "top", horizontal: "right" }}
+              slotProps={{
+                paper: {
+                  role: "dialog",
+                  "aria-label": "Account",
+                  sx: { p: 2, maxWidth: "min(320px, 90vw)" },
+                },
+              }}
+            >
+              <Stack spacing={1}>
+                {accountName && (
+                  <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+                    Signed in as {accountName}
+                  </Typography>
+                )}
+                {actions}
+              </Stack>
+            </Popover>
+          </>
+        )}
       </Stack>
       <Drawer open={mobileOpen} onClose={() => setMobileOpen(false)}>
         <Box
@@ -157,20 +206,18 @@ export function AdminShell({
             Close menu
           </Button>
           {navigation}
-        </Box>
-        {(accountName || actions) && (
-          <Stack
-            spacing={1}
-            sx={{ mx: 2, mb: 2, pt: 2, borderTop: 1, borderColor: "divider" }}
+          <Link
+            href="/"
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              minHeight: 44,
+              mt: 2,
+            }}
           >
-            {accountName && (
-              <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
-                Signed in as {accountName}
-              </Typography>
-            )}
-            {actions}
-          </Stack>
-        )}
+            Called Together home
+          </Link>
+        </Box>
       </Drawer>
       <Box
         sx={{
@@ -189,18 +236,7 @@ export function AdminShell({
         >
           {navigation}
         </Box>
-        <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
-          {/* The top bar already names the page below md (#68). */}
-          <Breadcrumbs
-            aria-label="Breadcrumb"
-            separator="/"
-            sx={{ mb: 3, display: { xs: "none", md: "block" } }}
-          >
-            {section !== "dashboard" && <Link href="/admin">Dashboard</Link>}
-            <Typography aria-current="page">{context}</Typography>
-          </Breadcrumbs>
-          {children}
-        </Box>
+        <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>{children}</Box>
       </Box>
     </Container>
   );

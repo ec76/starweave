@@ -140,14 +140,16 @@ in `AGENTS.md` before opening a PR.
       typography). Test only the own-account and disable variants; update
       `admin-views.stories.tsx`. Verify: `npm test`, `npm run build-storybook`.
 
-- [ ] **H11 `[claude]` #67 Caret characters in the demo admin name.** Done on
-      `claude/admin-header-and-name`: bootstrap refuses arguments containing `^`.
-      Not reproduced: `npm.cmd` from PowerShell passed `"Eric Crews"` intact.
-      Owner: check how the account was created and correct the stored name.
+- [ ] **H11 `[claude]` #67 Caret characters in the demo admin name.** PR #73
+      (`claude/bootstrap-caret-guard`): the bootstrap CLI prints argument errors,
+      refuses `^` and DEL. Not reproduced: `npm.cmd` from PowerShell passed
+      `"Eric Crews"` intact. Owner: say how the account was created and correct
+      the stored name.
 - [x] **H12 `[claude]` #68 Admin header on small screens.** Done on
-      `claude/admin-header-and-name`. Below `md` the name and Sign out move to
-      the menu drawer and the second breadcrumb is hidden; below `sm` only the
-      page name sits beside Menu. Owner checks 320, 390 and 768px on the demo.
+      `claude/admin-header-and-name`: one breadcrumb at every width (Called
+      Together / Dashboard / page); below `md` an Account menu holds the name and
+      Sign out; below `sm` only the page name sits beside Menu, and the drawer
+      has a "Called Together home" link. Owner checks 320, 390 and 768px.
 
 ## Called Together editorial milestone ([#23](https://github.com/ec76/starweave/issues/23))
 

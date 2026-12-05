@@ -53,7 +53,9 @@ Updated: 2026-12-05 by Claude Code (demo feedback after E1a: #67–#71)
 - Owner demo feedback 2026-12-05 after E1a (#66, merged): issues #67 (caret
   name), #68 (header), #69 (single autosaved draft, owner decisions; applies to
   articles too), #70 (nav markers), #71 (author picker; Add author creates a guest byline, no account).
-  `claude/admin-header-and-name` fixes #68 and guards #67.
+  #72 (`claude/admin-header-and-name`) fixes #68 after Codex review: one
+  breadcrumb at every width, an Account menu below `md`. #73
+  (`claude/bootstrap-caret-guard`) guards #67, split out of #72.
 - #64 merged 2026-12-05: one shared CSRF token per admin page. Fixes the
   intermittent "Invalid profile request" on save, submit and approve (two token
   fetches raced and replaced the cookie). Renewal timed from the request, a
@@ -82,11 +84,9 @@ Updated: 2026-12-05 by Claude Code (demo feedback after E1a: #67–#71)
 
 ## Next
 
-1. Claude: address the review of PR #72 at `8cd8245`. The desktop shell still
-   shows two breadcrumbs, the mobile account controls are in the navigation
-   drawer, and the CLI hides the caret-specific error. The 13 focused tests
-   passed. Update the shell stories and verify the viewports, 200% text, and
-   keyboard behavior. Owner: confirm and correct the stored demo name (#67).
+1. Owner: merge #72 (H12 header) and #73 (H11 bootstrap guard). Check the
+   header at 320, 390 and 768px, 200% text and keyboard (stories `Mobile`,
+   `MobileLarge`, `Tablet`). Confirm and correct the stored demo name (#67).
 2. Claude: E1b (#69) starts with app ADR 0002 (single autosaved draft, also for
    articles), then plan mode. E2 waits for it.
 3. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.

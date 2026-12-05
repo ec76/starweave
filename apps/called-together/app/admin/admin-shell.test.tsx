@@ -59,9 +59,12 @@ it("opens mobile navigation, marks the current page and restores focus on Escape
       .getAttribute("aria-current"),
   ).toBe("page");
   expect(within(nav).queryByRole("link", { name: "Articles" })).toBeNull();
-  // Below md the account name and sign-out live in the drawer (#68).
-  expect(screen.getByText("Signed in as Ada Admin")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+  // The drawer keeps the homepage link the narrow breadcrumb hides (#68).
+  expect(
+    within(nav)
+      .getByRole("link", { name: "Called Together home" })
+      .getAttribute("href"),
+  ).toBe("/");
   await user.keyboard("{Escape}");
   await waitFor(() =>
     expect(
@@ -159,4 +162,28 @@ it.each([
   expect(
     screen.queryAllByRole("link", { name: "Profile reviews" }).length > 0,
   ).toBe(shown);
+});
+
+it("puts the account name and actions in an Account menu for narrow screens", async () => {
+  const user = userEvent.setup();
+  render(
+    <ThemeProvider>
+      <AdminShell
+        section="profiles"
+        roles={["Writer"]}
+        accountName="Ada Admin"
+        actions={<button type="button">Sign out</button>}
+      >
+        {null}
+      </AdminShell>
+    </ThemeProvider>,
+  );
+  // One breadcrumb at every width: home, dashboard, current page (#68).
+  expect(
+    screen.getAllByRole("navigation", { name: /context|Breadcrumb/ }),
+  ).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Account" }));
+  const menu = await screen.findByRole("dialog", { name: "Account" });
+  expect(within(menu).getByText("Signed in as Ada Admin")).toBeTruthy();
+  expect(within(menu).getByRole("button", { name: "Sign out" })).toBeTruthy();
 });

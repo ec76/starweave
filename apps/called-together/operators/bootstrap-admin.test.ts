@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { bootstrapArguments, run } from "./bootstrap-admin.ts";
+import { run } from "./bootstrap-admin.ts";
 import { verifySql } from "./verify-sql.ts";
 import { database } from "../server/database.js";
 import { emailConfig } from "../server/admin/email-config.ts";
@@ -91,15 +91,4 @@ it("refuses bootstrap and SQL verification on Render before opening a pool", asy
   await expect(run(args)).rejects.toThrow("authorized local operator");
   await expect(verifySql()).resolves.toBe(1);
   expect(getPool).not.toHaveBeenCalled();
-});
-
-it("refuses values carrying cmd.exe escape carets", () => {
-  expect(() =>
-    bootstrapArguments([
-      "--email",
-      "admin@example.invalid",
-      "--name",
-      "^Eric^ Crews^",
-    ]),
-  ).toThrow(/cmd\.exe/);
 });

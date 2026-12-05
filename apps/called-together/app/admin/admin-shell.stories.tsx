@@ -158,6 +158,16 @@ export const Mobile: Story = {
   ...AccountSearch,
   globals: { viewport: { value: "mobile1", isRotated: false } },
 };
+/** About 390px: Menu, page name and Account share one row (#68). */
+export const MobileLarge: Story = {
+  ...AccountSearch,
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+};
+/** Below md: one breadcrumb, no duplicate above the content (#68). */
+export const Tablet: Story = {
+  ...AccountSearch,
+  globals: { viewport: { value: "tablet", isRotated: false } },
+};
 
 export const Loading: Story = {
   args: { ...Administrator.args, children: <LoadingView /> },
