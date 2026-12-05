@@ -20,7 +20,7 @@ Existing account management, editorial schema, and public article readers provid
 
 ## Solution
 
-Deliver an authenticated editorial workspace connected to the existing account system and public article routes. Keep account security separate from public author attribution. Save changes only through explicit Save actions, retain revisions, and attach review decisions to exact submitted revisions. Publish approved content immediately without a separate publish action or deployment. Keep previously approved content public while replacements await approval.
+Deliver an authenticated editorial workspace connected to the existing account system and public article routes. Keep account security separate from public author attribution. Edit one autosaved draft per profile and article, keep approved versions as history, and attach review decisions to exactly what was submitted ([app ADR 0002](../apps/called-together/docs/adr/0002-single-autosaved-draft.md)). Publish approved content immediately without a separate publish action or deployment. Keep previously approved content public while replacements await approval.
 
 Administrator, Writer, and Approver are independent permissions. Administrator alone grants neither writing nor approval. Administrators with Writer may edit any article or profile; Administrators with Approver may review and approve. Only an Administrator who also holds Writer and Approver may approve their own changes. This is an intentional initial policy for a small staff, with traceable history, and may be tightened later.
 

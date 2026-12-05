@@ -186,8 +186,8 @@ Work in this order; one issue per branch.
       token). Do before E3, which reuses this pattern for articles.
 - [ ] **E1b `[claude]` #69 One autosaved draft per profile; approved-only history.**
       Owner decisions 2026-12-05 are in #69 and also apply to articles (E2–E5).
-      First app ADR 0002 (proposed on `claude/profile-draft-adr`, with the
-      glossary), superseding revision-per-save; then migration,
+      First app ADR 0002 (accepted; #74, with the glossary), superseding
+      revision-per-save; then migration,
       autosave API, status UI and the history modal with "Copy into draft".
       Do before E2.
 - [ ] **E1c `[claude]` #70 Navigation attention markers.** Review count for

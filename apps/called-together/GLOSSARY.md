@@ -31,8 +31,7 @@ _Avoid_: Signup, registration
 ## Content
 
 **Author**:
-The public identity an article is attributed to: owned by one account, or a
-**Guest Author** with no account, managed by Administrators (#71).
+The public identity an article is attributed to, owned by one account.
 _Avoid_: Byline, user
 
 **Author Profile**:
@@ -94,4 +93,9 @@ _Avoid_: Live version, current version
 **Activity Event**:
 An unchangeable record of who did what to which draft or approved version, and
 when. Autosaves are not activity events.
+
+**Draft Contributor**:
+An account whose autosave or Copy into draft changed a draft since its last
+approval. Contributors count as authors for the self-approval rule.
+_Avoid_: Editor (as a role), co-author
 _Avoid_: Audit log entry, history row

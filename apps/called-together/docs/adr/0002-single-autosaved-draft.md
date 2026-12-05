@@ -64,7 +64,16 @@ The owner decided (#69):
 - **Activity.** Activity events record submitted, withdrawn, changes requested and
   approved, plus copy into draft, against the draft and, for approval, the Approved
   Version. Autosaves are not events.
-- **Unchanged:** the self-approval rule (`requireIndependentApprover`), Approver and
+- **Authorship for self-approval.** The draft keeps its **contributors**: every
+  account whose autosave or Copy into draft changed it since the last approval.
+  The set is not a history of content; it only says who shaped the draft. Each
+  submission records its submitter and a copy of the contributor set. An Approver
+  is reviewing their own work, and needs the existing self-approval exception
+  (Administrator who is also a Writer, always recorded), if they own the profile
+  or article, submitted it, or are among the submission's contributors. So
+  changing who submits, or who edited last, cannot remove anyone's authorship.
+  Approval clears the set for the next round.
+- **Unchanged:** the self-approval policy (`requireIndependentApprover`), Approver and
   Writer roles, publication at the moment of approval, and the article body format
   (ADR 0001).
 
@@ -81,6 +90,13 @@ Nothing already stored is rewritten or deleted.
     awaits review. In that case the open submission is closed as **withdrawn**,
     with an activity event, keeping its audit record. The draft starts as
     `editing` and must be submitted again.
+  - A carried submission is bound to the new draft: after the migration's last
+    write to that draft, the submission's token is set to the draft's resulting
+    `rowversion`, so the normal token check accepts a decision on it.
+  - Contributors are the savers of the revisions after the last approved one, up
+    to and including the latest. A carried submission keeps its original
+    submitter and gets that set, so the self-approval check is unchanged for work
+    already awaiting review.
   - `changes_requested` carries over only if that decision was on the latest
     revision; otherwise the draft starts as `editing`.
   - Other past revisions stay stored for audit but are not shown.
