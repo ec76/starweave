@@ -6,6 +6,7 @@ import type {
   ProfileSubmission,
 } from "../../../domain/profiles";
 import { ActivityTime } from "../activity-time";
+import { csrfToken } from "../csrf-token";
 import { tokens } from "../../design-tokens";
 
 /** Outlined admin panel surface: 12px corners and card padding (design standard). */
@@ -21,7 +22,10 @@ export const touchLinkSx = {
   minHeight: 44,
 } as const;
 
-/** Posts one profile action; resolves to an error message, or null on success. */
+/**
+ * Posts one profile action with a freshly issued CSRF token; resolves to an
+ * error message, or null on success.
+ */
 export async function postProfileAction(
   fields: Record<string, string>,
   fallback: string,
@@ -29,6 +33,8 @@ export async function postProfileAction(
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
   try {
+    // A fresh token, so another form or tab cannot have replaced the cookie.
+    form.set("csrfToken", await csrfToken({ fresh: true }));
     const response = await fetch("/api/admin/profiles", {
       method: "POST",
       body: form,

@@ -218,7 +218,6 @@ export function ProfileReview({
     const failure = await postProfileAction(
       {
         action: outcome === "approved" ? "approve" : "request_changes",
-        csrfToken: csrf.csrfToken,
         profileId: profile.id,
         submissionId: submission.id,
         expectedRevisionId: submitted.id,

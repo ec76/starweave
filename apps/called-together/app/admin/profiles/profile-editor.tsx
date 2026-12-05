@@ -24,12 +24,10 @@ import {
 function ReviewStatus({
   profile,
   dirty,
-  csrfToken,
   csrfReady,
 }: {
   profile: ProfileHistory | null;
   dirty: boolean;
-  csrfToken: string;
   csrfReady: boolean;
 }) {
   const [busy, setBusy] = useState(false);
@@ -88,7 +86,6 @@ function ReviewStatus({
           const failure = await postProfileAction(
             {
               action: "submit",
-              csrfToken,
               profileId: profile.id,
               expectedRevisionId: latest.id,
             },
@@ -145,7 +142,6 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
       <ReviewStatus
         profile={profile}
         dirty={dirty || saved}
-        csrfToken={csrf.csrfToken}
         csrfReady={!csrf.pending && !csrf.error}
       />
       <Paper variant="outlined" sx={panelSx}>
@@ -160,7 +156,6 @@ export function ProfileEditor({ profile }: { profile: ProfileHistory | null }) {
             const values: Record<string, string> = {
               ...content,
               action: "save",
-              csrfToken: csrf.csrfToken,
             };
             if (profile) values.profileId = profile.id;
             if (profile?.latestRevisionId)
