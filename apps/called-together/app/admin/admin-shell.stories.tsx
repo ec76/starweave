@@ -13,7 +13,29 @@ const meta = {
     accountName: "Morgan Example",
     actions: <AuthActionForm action="logout" csrfToken="" />,
   },
-  parameters: { layout: "fullscreen" },
+  parameters: {
+    layout: "fullscreen",
+    // The widths the design standards ask to check (#68).
+    viewport: {
+      options: {
+        w320: {
+          name: "320px",
+          styles: { width: "320px", height: "568px" },
+          type: "mobile",
+        },
+        w390: {
+          name: "390px",
+          styles: { width: "390px", height: "844px" },
+          type: "mobile",
+        },
+        w768: {
+          name: "768px",
+          styles: { width: "768px", height: "1024px" },
+          type: "tablet",
+        },
+      },
+    },
+  },
   decorators: [
     (Story) => (
       <ThemeProvider>
@@ -156,7 +178,17 @@ export const EmptySearch: Story = {
 };
 export const Mobile: Story = {
   ...AccountSearch,
-  globals: { viewport: { value: "mobile1", isRotated: false } },
+  globals: { viewport: { value: "w320", isRotated: false } },
+};
+/** 390px: Menu, page name and Account share one row (#68). */
+export const MobileLarge: Story = {
+  ...AccountSearch,
+  globals: { viewport: { value: "w390", isRotated: false } },
+};
+/** 768px, below md: one breadcrumb, no duplicate above the content (#68). */
+export const Tablet: Story = {
+  ...AccountSearch,
+  globals: { viewport: { value: "w768", isRotated: false } },
 };
 
 export const Loading: Story = {

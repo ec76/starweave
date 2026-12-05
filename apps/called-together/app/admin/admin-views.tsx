@@ -136,7 +136,12 @@ export function AdminLanding({
   summary?: DashboardSummary;
 }) {
   return (
-    <AdminShell section="dashboard" roles={session.roles} actions={children}>
+    <AdminShell
+      section="dashboard"
+      roles={session.roles}
+      accountName={session.identity.displayName}
+      actions={children}
+    >
       <AdminPageHeader
         title="Dashboard"
         description={"Welcome, " + session.identity.displayName}

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Box,
@@ -9,8 +9,11 @@ import {
   Button,
   Container,
   Paper,
+  Popover,
   Stack,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import type { AccountRole } from "../../domain/admin-auth";
 
@@ -27,9 +30,23 @@ export function AdminShell({
   roles: readonly AccountRole[];
   children: ReactNode;
   actions?: ReactNode;
-  accountName?: string;
+  /** The signed-in account, shown inline or in the Account menu (#68). */
+  accountName: string;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
+  // useTheme falls back to the default theme where no provider is mounted.
+  const wide = useMediaQuery(useTheme().breakpoints.up("md"), { noSsr: true });
+  const inlineAccount = useRef<HTMLDivElement>(null);
+  // Crossing md hides the Account trigger: close its dialog and move focus to
+  // the inline account controls that replace it.
+  useEffect(() => {
+    if (!wide || !accountAnchor) return;
+    setAccountAnchor(null);
+    inlineAccount.current
+      ?.querySelector<HTMLElement>("button, a[href], [tabindex]")
+      ?.focus();
+  }, [wide, accountAnchor]);
   const context =
     section === "dashboard"
       ? "Dashboard"
@@ -98,35 +115,106 @@ export function AdminShell({
           borderColor: "divider",
         }}
       >
-        <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+        <Stack
+          direction="row"
+          sx={{ alignItems: "center", gap: 1, minWidth: 0 }}
+        >
           <Button
             onClick={() => setMobileOpen(true)}
             aria-expanded={mobileOpen}
             aria-controls={mobileOpen ? "admin-mobile-navigation" : undefined}
-            sx={{ display: { xs: "inline-flex", md: "none" }, minHeight: 44 }}
+            sx={{ display: { xs: "inline-flex", md: "none" } }}
           >
             Menu
           </Button>
-          <Breadcrumbs aria-label="Page context" separator="/">
+          {/* The page's only breadcrumb (#68). Below sm only the current
+              page fits beside Menu; the drawer keeps the other links. */}
+          <Breadcrumbs
+            aria-label="Page context"
+            separator="/"
+            sx={{
+              minWidth: 0,
+              "& .MuiBreadcrumbs-li:not(:last-of-type), & .MuiBreadcrumbs-separator":
+                { display: { xs: "none", sm: "flex" } },
+              // 44px targets for the breadcrumb links.
+              "& a": {
+                display: "inline-flex",
+                alignItems: "center",
+                minHeight: 44,
+              },
+            }}
+          >
             <Link href="/" underline="hover">
               Called Together
             </Link>
+            {section !== "dashboard" && (
+              <Link href="/admin" underline="hover">
+                Dashboard
+              </Link>
+            )}
             <Typography aria-current="page" sx={{ fontWeight: 600 }}>
               {context}
             </Typography>
           </Breadcrumbs>
         </Stack>
-        <Stack
-          direction="row"
-          sx={{ alignItems: "center", gap: 2, minWidth: 0, flexWrap: "wrap" }}
-        >
-          {accountName && (
-            <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
-              {accountName}
-            </Typography>
-          )}
-          {actions}
-        </Stack>
+        {(accountName || actions) && (
+          <>
+            <Stack
+              ref={inlineAccount}
+              direction="row"
+              sx={{
+                display: { xs: "none", md: "flex" },
+                alignItems: "center",
+                gap: 2,
+                minWidth: 0,
+                flexWrap: "wrap",
+              }}
+            >
+              {accountName && (
+                <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+                  {accountName}
+                </Typography>
+              )}
+              {actions}
+            </Stack>
+            {/* Below md the name and actions share one account menu. */}
+            <Button
+              onClick={(event) => setAccountAnchor(event.currentTarget)}
+              aria-haspopup="dialog"
+              aria-expanded={!!accountAnchor}
+              aria-controls={accountAnchor ? "admin-account-menu" : undefined}
+              sx={{ display: { xs: "inline-flex", md: "none" } }}
+            >
+              Account
+            </Button>
+            <Popover
+              id="admin-account-menu"
+              open={!!accountAnchor && !wide}
+              anchorEl={accountAnchor}
+              // At md and up the trigger is hidden; focus moves inline instead.
+              disableRestoreFocus={wide}
+              onClose={() => setAccountAnchor(null)}
+              anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+              transformOrigin={{ vertical: "top", horizontal: "right" }}
+              slotProps={{
+                paper: {
+                  role: "dialog",
+                  "aria-label": "Account",
+                  sx: { p: 2, maxWidth: "min(320px, 90vw)" },
+                },
+              }}
+            >
+              <Stack spacing={1}>
+                {accountName && (
+                  <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+                    Signed in as {accountName}
+                  </Typography>
+                )}
+                {actions}
+              </Stack>
+            </Popover>
+          </>
+        )}
       </Stack>
       <Drawer open={mobileOpen} onClose={() => setMobileOpen(false)}>
         <Box
@@ -142,6 +230,17 @@ export function AdminShell({
             Close menu
           </Button>
           {navigation}
+          <Link
+            href="/"
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              minHeight: 44,
+              mt: 2,
+            }}
+          >
+            Called Together home
+          </Link>
         </Box>
       </Drawer>
       <Box
@@ -161,13 +260,7 @@ export function AdminShell({
         >
           {navigation}
         </Box>
-        <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
-          <Breadcrumbs aria-label="Breadcrumb" separator="/" sx={{ mb: 3 }}>
-            {section !== "dashboard" && <Link href="/admin">Dashboard</Link>}
-            <Typography aria-current="page">{context}</Typography>
-          </Breadcrumbs>
-          {children}
-        </Box>
+        <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>{children}</Box>
       </Box>
     </Container>
   );

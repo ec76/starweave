@@ -89,6 +89,7 @@ export default async function AccountsPage({
         <AdminShell
           section="accounts"
           roles={session.roles}
+          accountName={session.identity.displayName}
           actions={<AuthControls action="logout" />}
         >
           <AdminPageHeader title="Accounts" />
