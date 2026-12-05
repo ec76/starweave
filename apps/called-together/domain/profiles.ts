@@ -52,7 +52,7 @@ export interface PendingProfile {
   submittedAt: string;
   hasApprovedRevision: boolean;
 }
-/** A completed review decision, listed so Approvers can reopen its history. */
+/** A reviewed profile with its latest decision, listed so Approvers can reopen its history. */
 export interface ReviewedProfile {
   decisionId: string;
   id: string;
@@ -63,9 +63,13 @@ export interface ReviewedProfile {
   decidedAt: string;
   selfReview: boolean;
 }
+export const reviewedPageSize = 25;
 export interface ProfileReviewQueue {
   pending: PendingProfile[];
-  recent: ReviewedProfile[];
+  /** Every reviewed profile, newest decision first, one page at a time. */
+  reviewed: ReviewedProfile[];
+  page: number;
+  hasMore: boolean;
 }
 export class ProfileError extends Error {
   constructor(

@@ -252,3 +252,20 @@ it("refuses a decision on a submission that is no longer open", async () => {
   ).rejects.toThrow("no longer awaiting review");
   expect(repository.review).not.toHaveBeenCalled();
 });
+
+it("validates the reviewed-profile page before querying", async () => {
+  const reviewQueue = vi.fn(async () => ({
+    pending: [],
+    reviewed: [],
+    page: 2,
+    hasMore: false,
+  }));
+  const service = profileService(fake({ reviewQueue }));
+  await service.reviewQueue(approver, "2");
+  expect(reviewQueue).toHaveBeenCalledWith("session", 2);
+  for (const page of ["0", "01", "1.5", "-1", "10001", "", "x", ["1"]])
+    expect(() => service.reviewQueue(approver, page)).toThrow(
+      "Invalid review page",
+    );
+  expect(reviewQueue).toHaveBeenCalledOnce();
+});

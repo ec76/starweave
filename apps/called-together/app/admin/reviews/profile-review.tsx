@@ -90,12 +90,20 @@ export function PendingProfiles({ queue }: { queue: ProfileReviewQueue }) {
         </Paper>
       ))}
       <Typography component="h2" variant="h2">
-        Recently reviewed
+        Reviewed profiles
       </Typography>
-      {queue.recent.length === 0 && (
-        <Typography>No completed reviews yet.</Typography>
+      <Typography color="text.secondary">
+        Every reviewed profile with its latest decision, newest first. Open one
+        to see all of its revisions, decisions and feedback.
+      </Typography>
+      {queue.reviewed.length === 0 && (
+        <Typography>
+          {queue.page === 1
+            ? "No completed reviews yet."
+            : "No reviewed profiles on this page."}
+        </Typography>
       )}
-      {queue.recent.map((review) => (
+      {queue.reviewed.map((review) => (
         <Paper key={review.decisionId} variant="outlined" sx={panelSx}>
           <Stack spacing={1}>
             <Typography component="h3" variant="h3">
@@ -107,7 +115,7 @@ export function PendingProfiles({ queue }: { queue: ProfileReviewQueue }) {
               </Link>
             </Typography>
             <Typography>
-              Revision {review.revisionNumber} ·{" "}
+              Latest decision: revision {review.revisionNumber}{" "}
               {review.outcome === "approved" ? "approved" : "changes requested"}{" "}
               by {review.reviewedBy}
               {review.selfReview && review.outcome === "approved"
@@ -118,6 +126,31 @@ export function PendingProfiles({ queue }: { queue: ProfileReviewQueue }) {
           </Stack>
         </Paper>
       ))}
+      {(queue.page > 1 || queue.hasMore) && (
+        <Stack
+          component="nav"
+          aria-label="Reviewed profile pages"
+          direction="row"
+          sx={{ flexWrap: "wrap", gap: 2 }}
+        >
+          {queue.page > 1 && (
+            <Link
+              href={`/admin/reviews?page=${queue.page - 1}`}
+              sx={touchLinkSx}
+            >
+              Newer reviews
+            </Link>
+          )}
+          {queue.hasMore && (
+            <Link
+              href={`/admin/reviews?page=${queue.page + 1}`}
+              sx={touchLinkSx}
+            >
+              Older reviews
+            </Link>
+          )}
+        </Stack>
+      )}
     </Stack>
   );
 }

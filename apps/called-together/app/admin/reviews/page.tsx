@@ -10,7 +10,10 @@ import { PendingProfiles, ProfileReview, ReviewNotice } from "./profile-review";
 export default async function ReviewsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ profile?: string | string[] }>;
+  searchParams: Promise<{
+    profile?: string | string[];
+    page?: string | string[];
+  }>;
 }) {
   const session = await currentAdminSession();
   if (!session) redirect("/admin/login?returnTo=/admin/reviews");
@@ -24,11 +27,14 @@ export default async function ReviewsPage({
   else
     try {
       const params = await searchParams;
-      if (Array.isArray(params.profile)) throw new Error();
+      if (Array.isArray(params.profile) || Array.isArray(params.page))
+        throw new Error();
       const service = profileService(profiles);
       if (!params.profile)
         content = (
-          <PendingProfiles queue={await service.reviewQueue(session)} />
+          <PendingProfiles
+            queue={await service.reviewQueue(session, params.page ?? "1")}
+          />
         );
       else {
         const profile = await service.readForReview(session, params.profile);

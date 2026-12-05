@@ -5,6 +5,7 @@ import {
   ProfileError,
   type PendingProfile,
   type ProfileReviewQueue,
+  reviewedPageSize,
   type ProfileContent,
   type ProfileHistory,
   type ProfileRevision,
@@ -18,6 +19,7 @@ interface OperationInput {
   content?: ProfileContent;
   submissionId?: string;
   feedback?: string | null;
+  page?: number;
 }
 async function operation(
   sessionId: string,
@@ -32,7 +34,8 @@ async function operation(
       .input("ProfileId", sql.UniqueIdentifier, input.id ?? null)
       .input("ExpectedRevisionId", sql.UniqueIdentifier, input.expected ?? null)
       .input("SubmissionId", sql.UniqueIdentifier, input.submissionId ?? null)
-      .input("Feedback", sql.NVarChar(sql.MAX), input.feedback || null);
+      .input("Feedback", sql.NVarChar(sql.MAX), input.feedback || null)
+      .input("Page", sql.Int, input.page ?? null);
     const content = input.content;
     if (content)
       request
@@ -115,8 +118,8 @@ export const profiles: ProfileRepository = {
       (await operation(sessionId, "submit", { id, expected })).recordset[0].id,
     );
   },
-  async reviewQueue(sessionId): Promise<ProfileReviewQueue> {
-    const result = await operation(sessionId, "review_list");
+  async reviewQueue(sessionId, page): Promise<ProfileReviewQueue> {
+    const result = await operation(sessionId, "review_list", { page });
     const sets = result.recordsets as sql.IRecordSet<Record<string, unknown>>[];
     return {
       pending: (sets[0] ?? []).map((row): PendingProfile => ({
@@ -129,7 +132,7 @@ export const profiles: ProfileRepository = {
         submittedAt: iso(row.submittedAt as Date),
         hasApprovedRevision: Boolean(row.hasApprovedRevision),
       })),
-      recent: (sets[1] ?? []).map((row) => ({
+      reviewed: (sets[1] ?? []).slice(0, reviewedPageSize).map((row) => ({
         decisionId: String(row.decisionId),
         id: String(row.id),
         displayName: String(row.displayName),
@@ -139,6 +142,8 @@ export const profiles: ProfileRepository = {
         decidedAt: iso(row.decidedAt as Date),
         selfReview: Boolean(row.selfReview),
       })),
+      page,
+      hasMore: page < 10000 && (sets[1]?.length ?? 0) > reviewedPageSize,
     };
   },
   readForReview: (sessionId, id) => readHistory(sessionId, "review_read", id),

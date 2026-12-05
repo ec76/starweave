@@ -125,7 +125,7 @@ it("explains self-review and hides the decision form when it is not allowed", ()
   ).toBeNull();
 });
 
-it("lists pending and recently reviewed profiles with 44px links to their history", () => {
+it("lists pending and reviewed profiles with links to their history", () => {
   renderWithProviders(
     <PendingProfiles
       queue={{
@@ -141,7 +141,9 @@ it("lists pending and recently reviewed profiles with 44px links to their histor
             hasApprovedRevision: false,
           },
         ],
-        recent: [
+        page: 1,
+        hasMore: false,
+        reviewed: [
           {
             decisionId: "decision-1",
             id: "reviewed",
@@ -165,7 +167,12 @@ it("lists pending and recently reviewed profiles with 44px links to their histor
   expect(
     screen.getByRole("link", { name: "Reviewed name" }).getAttribute("href"),
   ).toBe("/admin/reviews?profile=reviewed");
-  expect(screen.getByText(/changes requested by Approver One/)).toBeTruthy();
+  expect(
+    screen.getByText(/revision 1 changes requested by Approver One/),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("navigation", { name: "Reviewed profile pages" }),
+  ).toBeNull();
   expect(screen.getByText("First public profile.")).toBeTruthy();
 });
 
@@ -202,4 +209,23 @@ it("keeps a completed review inspectable without a decision form", () => {
   expect(
     screen.queryByRole("button", { name: "Approve and publish" }),
   ).toBeNull();
+});
+
+it("pages through every reviewed profile", () => {
+  renderWithProviders(
+    <PendingProfiles
+      queue={{ pending: [], reviewed: [], page: 2, hasMore: true }}
+    />,
+  );
+  const pages = screen.getByRole("navigation", {
+    name: "Reviewed profile pages",
+  });
+  expect(
+    screen.getByRole("link", { name: "Newer reviews" }).getAttribute("href"),
+  ).toBe("/admin/reviews?page=1");
+  expect(
+    screen.getByRole("link", { name: "Older reviews" }).getAttribute("href"),
+  ).toBe("/admin/reviews?page=3");
+  expect(pages).toBeTruthy();
+  expect(screen.getByText("No reviewed profiles on this page.")).toBeTruthy();
 });

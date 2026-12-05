@@ -39,9 +39,9 @@ writer may keep saving while it waits, but cannot submit again until an Approver
 decides. A revision is submitted at most once, so resubmission after feedback
 requires a new save.
 
-Approvers find pending profiles at `/admin/reviews`, which also lists the 50
-most recent decisions (migration 0010) so completed reviews and their history can
-be reopened. Approvers either request changes
+Approvers find pending profiles at `/admin/reviews`, which also lists every
+reviewed profile with its latest decision, newest first, 25 per page (migrations
+0010 and 0011), so completed reviews and their history can always be reopened. Approvers either request changes
 (feedback required) or approve (feedback optional). `AuthorProfileReviewDecisions`
 records the decision, feedback, reviewer and time. The decision names both the
 submission and the inspected revision; a decided, replaced or mismatched

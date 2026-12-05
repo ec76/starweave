@@ -42,7 +42,7 @@ export interface ProfileRepository {
     profileId: string,
     expectedRevisionId: string,
   ): Promise<string>;
-  reviewQueue(sessionId: string): Promise<ProfileReviewQueue>;
+  reviewQueue(sessionId: string, page: number): Promise<ProfileReviewQueue>;
   readForReview(
     sessionId: string,
     profileId: string,
@@ -124,9 +124,17 @@ export function profileService(repository: ProfileRepository) {
         reference(form.get("expectedRevisionId")),
       );
     },
-    /** Submissions awaiting review and recently completed reviews. */
-    reviewQueue(session: AdminSession | null) {
-      return repository.reviewQueue(requireRoles(session, ["Approver"]).id);
+    /** Submissions awaiting review and one page of every reviewed profile. */
+    reviewQueue(session: AdminSession | null, page: unknown = "1") {
+      const current = requireRoles(session, ["Approver"]);
+      const number = typeof page === "string" ? Number(page) : NaN;
+      if (
+        typeof page !== "string" ||
+        !/^[1-9][0-9]{0,4}$/.test(page) ||
+        number > 10000
+      )
+        throw new ProfileError("Invalid review page.", 400);
+      return repository.reviewQueue(current.id, number);
     },
     readForReview(session: AdminSession | null, id: string) {
       const current = requireRoles(session, ["Approver"]);
