@@ -5,7 +5,9 @@ import {
   requireIndependentApprover,
   requireRoles,
 } from "../../domain/accounts";
+import { isRowVersion, type RowVersion } from "../../domain/editorial";
 import {
+  profileSubmitProblem,
   ProfileError,
   type ProfileContent,
   type ProfileHistory,
@@ -17,21 +19,32 @@ import {
 export interface ProfileReviewDecision {
   profileId: string;
   submissionId: string;
-  /** The exact submitted revision the Approver inspected. */
+  /** The submitted snapshot the Approver inspected. */
   revisionId: string;
   outcome: ProfileReviewOutcome;
   feedback: string | null;
+}
+/** The draft's id and new concurrency token after a write. */
+export interface DraftWrite {
+  id: string;
+  rowVersion: RowVersion;
 }
 // The repository rechecks live identity, roles, ownership and self-approval in the
 // same transaction as the operation. Client fields never supply an actor, owner,
 // or permission.
 export interface ProfileRepository {
-  save(
+  autosave(
     sessionId: string,
     profileId: string | null,
-    expectedRevisionId: string | null,
+    expectedRowVersion: RowVersion | null,
     content: ProfileContent,
-  ): Promise<string>;
+  ): Promise<DraftWrite>;
+  copyToDraft(
+    sessionId: string,
+    profileId: string,
+    revisionId: string,
+    expectedRowVersion: RowVersion,
+  ): Promise<DraftWrite>;
   read(
     sessionId: string,
     profileId: string | null,
@@ -40,8 +53,8 @@ export interface ProfileRepository {
   submit(
     sessionId: string,
     profileId: string,
-    expectedRevisionId: string,
-  ): Promise<string>;
+    expectedRowVersion: RowVersion,
+  ): Promise<DraftWrite>;
   reviewQueue(sessionId: string, page: number): Promise<ProfileReviewQueue>;
   readForReview(
     sessionId: string,
@@ -56,6 +69,35 @@ const reference = (value: unknown) => {
     throw new ProfileError("Invalid profile or revision reference.", 400);
   }
 };
+const token = (value: unknown) => {
+  if (typeof value === "string" && isRowVersion(value.toLowerCase()))
+    return value.toLowerCase() as RowVersion;
+  throw new ProfileError("Reload the page to keep editing.", 400);
+};
+/**
+ * Draft fields as typed. Autosave keeps work in progress, so only lengths and
+ * control characters are checked here; `profileSubmitProblem` decides whether
+ * the draft is complete enough to submit.
+ */
+function draftContent(form: FormData): ProfileContent {
+  const text = (key: string, max: number) => {
+    const value = form.get(key) ?? "";
+    if (
+      typeof value !== "string" ||
+      value.trim().length > max ||
+      /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value)
+    )
+      throw new ProfileError(`Invalid ${key}.`, 400);
+    return value.trim();
+  };
+  return {
+    displayName: text("displayName", 200),
+    biography: text("biography", 4000),
+    photoUrl: text("photoUrl", 2048),
+    photoAlt: text("photoAlt", 500),
+    affiliation: text("affiliation", 300),
+  };
+}
 export function profileService(repository: ProfileRepository) {
   return {
     read(session: AdminSession | null, id: string | null = null) {
@@ -65,63 +107,35 @@ export function profileService(repository: ProfileRepository) {
     list(session: AdminSession | null) {
       return repository.list(requireRoles(session, ["Writer"]).id);
     },
-    save(session: AdminSession | null, form: FormData) {
+    /** Saves the draft as typed; any edit withdraws an open submission. */
+    autosave(session: AdminSession | null, form: FormData) {
       const current = requireRoles(session, ["Writer"]);
-      const text = (key: string, max: number, required = false) => {
-        const value = form.get(key) ?? "";
-        if (
-          typeof value !== "string" ||
-          value.trim().length > max ||
-          (required && !value.trim()) ||
-          /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value)
-        )
-          throw new ProfileError(`Invalid ${key}.`, 400);
-        return value.trim();
-      };
-      const content: ProfileContent = {
-        displayName: text("displayName", 200, true),
-        biography: text("biography", 4000),
-        photoUrl: text("photoUrl", 2048),
-        photoAlt: text("photoAlt", 500),
-        affiliation: text("affiliation", 300),
-      };
-      if (content.photoUrl) {
-        try {
-          const url = new URL(content.photoUrl);
-          if (
-            url.protocol !== "https:" ||
-            url.username ||
-            url.password ||
-            !content.photoAlt
-          )
-            throw new Error();
-        } catch {
-          throw new ProfileError(
-            "Use an HTTPS photo URL and describe the photo.",
-            400,
-          );
-        }
-      } else if (content.photoAlt)
-        throw new ProfileError(
-          "Add a photo URL or remove its description.",
-          400,
-        );
       const id = form.get("profileId"),
-        expected = form.get("expectedRevisionId");
-      return repository.save(
+        expected = form.get("expectedRowVersion");
+      return repository.autosave(
         current.id,
         id ? reference(id) : null,
-        expected ? reference(expected) : null,
-        content,
+        expected ? token(expected) : null,
+        draftContent(form),
       );
     },
-    /** Submits exactly the revision the writer last saw. */
+    /** Replaces the draft's content with an approved version's content. */
+    copyToDraft(session: AdminSession | null, form: FormData) {
+      const current = requireRoles(session, ["Writer"]);
+      return repository.copyToDraft(
+        current.id,
+        reference(form.get("profileId")),
+        reference(form.get("revisionId")),
+        token(form.get("expectedRowVersion")),
+      );
+    },
+    /** Submits exactly the draft the writer last saw (by its token). */
     submit(session: AdminSession | null, form: FormData) {
       const current = requireRoles(session, ["Writer"]);
       return repository.submit(
         current.id,
         reference(form.get("profileId")),
-        reference(form.get("expectedRevisionId")),
+        token(form.get("expectedRowVersion")),
       );
     },
     /** Submissions awaiting review and one page of every reviewed profile. */
@@ -171,12 +185,13 @@ export function profileService(repository: ProfileRepository) {
       );
       const same = (a: string | null | undefined, b: string) =>
         a?.toLowerCase() === b.toLowerCase();
-      const revision = history?.revisions.find((value) =>
-        same(value.id, decision.revisionId),
+      const submission = history?.submissions.find((value) =>
+        same(value.id, decision.submissionId),
       );
       if (
         !history ||
-        !revision ||
+        !submission ||
+        !same(submission.revisionId, decision.revisionId) ||
         !same(history.openSubmissionId, decision.submissionId)
       )
         throw new ProfileError(
@@ -184,8 +199,11 @@ export function profileService(repository: ProfileRepository) {
           409,
         );
       requireIndependentApprover(current, {
-        createdByActorId: revision.actorId,
         ownerActorId: history.ownerActorId,
+        authorActorIds: [
+          submission.submittedByActorId,
+          ...history.contributorActorIds,
+        ],
       });
       return repository.review(current.id, decision);
     },
