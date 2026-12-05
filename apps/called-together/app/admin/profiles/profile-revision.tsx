@@ -21,27 +21,6 @@ export const touchLinkSx = {
   minHeight: 44,
 } as const;
 
-/** Posts one profile action; resolves to an error message, or null on success. */
-export async function postProfileAction(
-  fields: Record<string, string>,
-  fallback: string,
-): Promise<string | null> {
-  const form = new FormData();
-  for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  try {
-    const response = await fetch("/api/admin/profiles", {
-      method: "POST",
-      body: form,
-      credentials: "same-origin",
-    });
-    if (response.ok) return null;
-    const result = await response.json().catch(() => ({}));
-    return typeof result.error === "string" ? result.error : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 export function submissionFor(
   profile: ProfileHistory,
   revisionId: string,

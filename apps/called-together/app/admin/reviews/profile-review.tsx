@@ -15,11 +15,11 @@ import type {
   ProfileReviewQueue,
 } from "../../../domain/profiles";
 import { useCsrf } from "../auth-controls";
+import { postProfileAction } from "../profiles/profile-actions";
 import { ActivityTime } from "../activity-time";
 import { AdminPageHeader } from "../admin-shell";
 import {
   panelSx,
-  postProfileAction,
   ProfileContentView,
   RevisionCard,
   touchLinkSx,
@@ -218,7 +218,6 @@ export function ProfileReview({
     const failure = await postProfileAction(
       {
         action: outcome === "approved" ? "approve" : "request_changes",
-        csrfToken: csrf.csrfToken,
         profileId: profile.id,
         submissionId: submission.id,
         expectedRevisionId: submitted.id,
