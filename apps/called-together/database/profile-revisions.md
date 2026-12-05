@@ -1,4 +1,4 @@
-# Author profile revisions
+# Author profile revisions and drafts
 
 Issue #25 adds migration `0008`; applied migrations remain unchanged. Accounts
 and editorial actors retain their existing binding. `Authors` is the stable
@@ -71,32 +71,72 @@ The existing public `SELECT dbo.PublicArticles` grant continues through ownershi
 chaining. Existing password-only permission scripts describe their older baseline;
 do not replay them as a profile permission migration.
 
+## One autosaved draft (#69, migration 0012)
+
+[App ADR 0002](../docs/adr/0002-single-autosaved-draft.md) replaces revision-per-save.
+Sections above describe 0008–0011; where they differ, this section wins.
+
+- `AuthorProfileDrafts` holds each profile's one mutable draft: content, `Status`
+  (`editing`, `submitted`, `changes_requested`) and a `rowversion` token. Autosave
+  (`@Action='autosave'`) and Copy into draft (`copy_to_draft`) send the token they
+  last saw (`@ExpectedRowVersion`, null only for a first save); a stale token fails
+  with 53309 and changes nothing. Autosaves create no revision and no event. Blank
+  fields are stored as NULL. `save` now fails with 53300 so old pages reload.
+- Submit (`submit`) checks the token, validates the content, refuses a draft that
+  matches the public version, and appends an immutable snapshot to
+  `AuthorProfileRevisions` (`Source='save'`). The submission points at that
+  snapshot, so reviewers decide exactly what was submitted, and approval
+  publishes it. An approved snapshot is an **Approved Version**.
+- Any autosave or copy while a submission is open withdraws it in the same
+  transaction: `AuthorProfileSubmissionWithdrawals` (immutable) records who and
+  why, a `profile_withdrawn` event names the withdrawn snapshot, and the
+  submission can no longer be decided (53309).
+- `AuthorProfileDraftContributors` lists every account that changed the draft
+  since the last approval; submit copies it to `AuthorProfileSubmissionContributors`
+  (immutable). Self-approval now means owner, submitter or contributor. Approval
+  clears the draft's set.
+- `copy_to_draft` accepts only an approved (or legacy published) version of the
+  same profile and appends `profile_copied_to_draft`.
+- Migration: each draft starts from the latest revision. An open submission of
+  that revision stays open (status `submitted`); an open submission of an older
+  revision is withdrawn (`Reason='migration'`, system `profile_withdrawn` event
+  with `Reason='cutover'`). `changes_requested` carries over only if that
+  decision was on the latest revision. Contributors are the savers of revisions
+  after the approved one. Nothing stored is rewritten or deleted.
+- The procedure is replaced with `CREATE OR ALTER`, so the existing `EXECUTE`
+  grant still applies; the new tables need no grant.
+
 ## Disposable verification
 
 Use the existing `db:prepare-verification` command and two explicitly selected
-empty `_migration_test` databases described in `verification/README.md`. It now
-also prepares `10-profiles.sql`. Run that script **after** `09-final.sql` only in
-the dedicated normal target. It checks all eight role combinations, ownership,
-immutable content/actor/time, stale saves, failure rollback, pending privacy,
-the review loop (submit, request changes, resubmit, approve), self-approval,
-atomic approval and live role/disable/session rechecks. Unlike scripts 01–09, script 10 deliberately
+empty `_migration_test` databases described in `verification/README.md`. It also
+prepares `10-profiles.sql`. Run that script **after** `09-final.sql` only in the
+dedicated normal target. It checks first autosave, trimmed and blank fields,
+stale tokens, all eight role combinations, ownership, contributors, draft
+privacy, failure rollback, submit snapshots, nothing-to-submit, the review loop
+(submit, request changes, edit, resubmit), withdrawal by edit, Copy into draft,
+self-approval as owner, submitter and contributor, atomic approval and live
+role/disable/session rechecks. Unlike scripts 01–09, script 10 deliberately
 commits fictional fixtures so denied procedures can roll back independently;
 it requires empty stores and leaves fixtures for inspection. It cannot be rerun
 in that populated target. There are no real credentials or deliverable addresses.
 
-For the concurrency check, open two connections to that same disposable target.
-Run prepared `11-profile-capture.sql` in **both** before either runs
-`12-profile-save.sql`. Run the saves concurrently: exactly one must succeed and
-the other must report SQL 53309. Run `13-profile-check.sql` in both connections;
-each must show exactly one appended snapshot and the same new head. Temp tables
-keep each connection's original expected token. For concurrent approval, run
-`14-approval-prepare.sql` once (it saves and submits a revision), then
-`15-approval-capture.sql` in both connections, then `16-approval-approve.sql` in
-both at once: exactly one must succeed and the other must report SQL 53309.
-`17-approval-check.sql` must then show one decision, one `profile_approved` event
-and the submitted revision public. Never use these probes on a live
-database. This work prepares verification; execution requires a selected,
-authorized disposable target. No database was selected by #25 itself.
+Concurrency probes use two connections to that same disposable target; temp
+tables keep each connection's captured values.
+
+- **Autosave:** run `11-profile-capture.sql` in **both**, then
+  `12-profile-autosave.sql` in both at once: exactly one succeeds and the other
+  reports SQL 53309. `13-profile-check.sql` confirms one write and no revision.
+- **Approval:** run `14-approval-prepare.sql` once (it autosaves and submits),
+  `15-approval-capture.sql` in both, then `16-approval-approve.sql` in both at
+  once: one succeeds, the other reports 53309. `17-approval-check.sql` must show
+  one decision, one `profile_approved` event and the submitted snapshot public.
+- **Edit versus approval:** run `18-race-prepare.sql` once, `19-race-capture.sql`
+  in both, then `20-race-edit.sql` in one and `21-race-approve.sql` in the other
+  at once. Exactly one wins; `22-race-check.sql` confirms either a decision or a
+  withdrawal, never both, and no open submission.
+
+Never use these probes on a live database.
 
 ## Verification completed November 17, 2026
 

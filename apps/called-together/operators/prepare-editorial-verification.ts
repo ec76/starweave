@@ -263,33 +263,35 @@ export async function prepareVerification(
         profiles,
       "utf8",
     );
+    // Concurrent autosave: both connections capture the same draft token, then
+    // both autosave; exactly one write may succeed (the other gets 53309).
     const capture = `
 IF OBJECT_ID('tempdb..#ProfileConcurrency') IS NOT NULL THROW 53430,'Use fresh verification connections.',1;
-SELECT p.Id AS ProfileId,p.LatestProfileRevisionId AS ExpectedRevisionId,
+SELECT p.Id AS ProfileId,d.RowVersion AS ExpectedRowVersion,
  (SELECT COUNT(*) FROM dbo.AuthorProfileRevisions r WHERE r.AuthorId=p.Id) AS BeforeCount,
  (SELECT TOP(1) s.id FROM dbo.AuthSessions s JOIN dbo.AuthUsers u ON u.id=s.userId
   WHERE s.expiresAt>SYSUTCDATETIME() AND u.disabled=0 AND EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=u.id AND Role='Writer')
   AND EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=u.id AND Role='Administrator')) AS SessionId
-INTO #ProfileConcurrency FROM dbo.Authors p
+INTO #ProfileConcurrency FROM dbo.Authors p JOIN dbo.AuthorProfileDrafts d ON d.AuthorId=p.Id
  WHERE EXISTS(SELECT 1 FROM dbo.Articles a WHERE a.PrimaryAuthorId=p.Id AND a.Slug='fictional-profile-verification');
 IF (SELECT COUNT(*) FROM #ProfileConcurrency)<>1 OR EXISTS(SELECT 1 FROM #ProfileConcurrency WHERE SessionId IS NULL)
  THROW 53430,'Run the profile fixture first in the dedicated disposable target.',1;
-SELECT ExpectedRevisionId,BeforeCount FROM #ProfileConcurrency;
-PRINT 'Capture this same token in the other connection before either save.';
+SELECT ExpectedRowVersion,BeforeCount FROM #ProfileConcurrency;
+PRINT 'Capture this same token in the other connection before either autosave.';
 `;
     const save = `
 IF OBJECT_ID('tempdb..#ProfileConcurrency') IS NULL THROW 53430,'Capture first in this connection.',1;
-DECLARE @session nvarchar(36),@profile uniqueidentifier,@expected uniqueidentifier;
-SELECT @session=SessionId,@profile=ProfileId,@expected=ExpectedRevisionId FROM #ProfileConcurrency;
-EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='save',@ProfileId=@profile,@ExpectedRevisionId=@expected,@DisplayName=N'Concurrent replacement';
+DECLARE @session nvarchar(36),@profile uniqueidentifier,@expected binary(8);
+SELECT @session=SessionId,@profile=ProfileId,@expected=ExpectedRowVersion FROM #ProfileConcurrency;
+EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='autosave',@ProfileId=@profile,@ExpectedRowVersion=@expected,@DisplayName=N'Concurrent replacement';
 `;
     const check = `
 IF OBJECT_ID('tempdb..#ProfileConcurrency') IS NULL THROW 53430,'Use the original capture connection.',1;
-IF EXISTS(SELECT 1 FROM #ProfileConcurrency c JOIN dbo.Authors p ON p.Id=c.ProfileId
- WHERE p.LatestProfileRevisionId=c.ExpectedRevisionId OR (SELECT COUNT(*) FROM dbo.AuthorProfileRevisions r WHERE r.AuthorId=p.Id)<>c.BeforeCount+1)
- THROW 53431,'Expected exactly one concurrent save.',1;
-SELECT p.LatestProfileRevisionId FROM dbo.Authors p JOIN #ProfileConcurrency c ON p.Id=c.ProfileId;
-PRINT 'Exactly one new snapshot retained; compare new head with the other connection.';
+IF EXISTS(SELECT 1 FROM #ProfileConcurrency c JOIN dbo.AuthorProfileDrafts d ON d.AuthorId=c.ProfileId
+ WHERE d.RowVersion=c.ExpectedRowVersion OR d.DisplayName<>N'Concurrent replacement'
+  OR (SELECT COUNT(*) FROM dbo.AuthorProfileRevisions r WHERE r.AuthorId=c.ProfileId)<>c.BeforeCount)
+ THROW 53431,'Expected one autosave to win and no revision to be created.',1;
+PRINT 'One autosave applied; the other connection must show error 53309.';
 `;
     // Concurrent approval: one connection opens a submission, both capture it,
     // both approve at once; exactly one decision and one publication may result.
@@ -308,16 +310,19 @@ PRINT 'Exactly one new snapshot retained; compare new head with the other connec
         ` AND NOT EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=u.id AND Role='${role}')`,
     )
     .join("")})`;
+    // Autosave a change with the current token, then submit with the new one.
+    const submitDraft = (name: string) => `DECLARE @token binary(8);
+SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
+EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='autosave',@ProfileId=@profile,@ExpectedRowVersion=@token,@DisplayName=N'${name}';
+SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
+EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='submit',@ProfileId=@profile,@ExpectedRowVersion=@token;`;
     const approvalPrepare = `
 DECLARE @session nvarchar(36)=${sessionWith(["Writer", "Administrator"], ["Approver"])},
- @profile uniqueidentifier=${fixtureProfile},@head uniqueidentifier;
+ @profile uniqueidentifier=${fixtureProfile};
 IF @session IS NULL OR @profile IS NULL THROW 53430,'Run the profile fixture first in the dedicated disposable target.',1;
 IF EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@profile AND OpenProfileSubmissionId IS NOT NULL)
  THROW 53430,'A submission is already open; use a fresh disposable database.',1;
-SELECT @head=LatestProfileRevisionId FROM dbo.Authors WHERE Id=@profile;
-EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='save',@ProfileId=@profile,@ExpectedRevisionId=@head,@DisplayName=N'Concurrent approval candidate';
-SELECT @head=LatestProfileRevisionId FROM dbo.Authors WHERE Id=@profile;
-EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='submit',@ProfileId=@profile,@ExpectedRevisionId=@head;
+${submitDraft("Concurrent approval candidate")}
 PRINT 'Submission opened. Run 15-approval-capture.sql in both connections.';
 `;
     const approvalCapture = `
@@ -347,14 +352,64 @@ IF NOT EXISTS(SELECT 1 FROM #ApprovalConcurrency c JOIN dbo.Authors p ON p.Id=c.
  THROW 53431,'Expected exactly one concurrent approval, publishing the submitted revision.',1;
 PRINT 'Exactly one approval recorded and published.';
 `;
+    // Edit versus approval: the writer autosaves (withdrawing) while an
+    // Approver approves the same submission. Exactly one may win.
+    const racePrepare = `
+DECLARE @session nvarchar(36)=${sessionWith(["Writer", "Administrator"], ["Approver"])},
+ @profile uniqueidentifier=${fixtureProfile};
+IF @session IS NULL OR @profile IS NULL OR EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@profile AND OpenProfileSubmissionId IS NOT NULL)
+ THROW 53430,'Run 17-approval-check.sql first, once.',1;
+${submitDraft("Edit versus approval candidate")}
+PRINT 'Submission opened. Run 19-race-capture.sql in both connections.';
+`;
+    const raceCapture = `
+IF OBJECT_ID('tempdb..#EditApprovalRace') IS NOT NULL THROW 53430,'Use fresh verification connections.',1;
+SELECT p.Id AS ProfileId,p.OpenProfileSubmissionId AS SubmissionId,s.RevisionId,d.RowVersion,
+ ${sessionWith(["Writer", "Administrator"], ["Approver"])} AS WriterSessionId,
+ ${sessionWith(["Approver"], ["Writer", "Administrator"])} AS ApproverSessionId
+INTO #EditApprovalRace FROM dbo.Authors p JOIN dbo.AuthorProfileSubmissions s ON s.Id=p.OpenProfileSubmissionId
+ JOIN dbo.AuthorProfileDrafts d ON d.AuthorId=p.Id
+WHERE p.Id=${fixtureProfile};
+IF (SELECT COUNT(*) FROM #EditApprovalRace)<>1 OR EXISTS(SELECT 1 FROM #EditApprovalRace WHERE WriterSessionId IS NULL OR ApproverSessionId IS NULL)
+ THROW 53430,'Run 18-race-prepare.sql once first.',1;
+SELECT SubmissionId,RowVersion FROM #EditApprovalRace;
+PRINT 'Run 20-race-edit.sql in one connection and 21-race-approve.sql in the other, together.';
+`;
+    const raceEdit = `
+IF OBJECT_ID('tempdb..#EditApprovalRace') IS NULL THROW 53430,'Capture first in this connection.',1;
+DECLARE @session nvarchar(36),@profile uniqueidentifier,@token binary(8);
+SELECT @session=WriterSessionId,@profile=ProfileId,@token=RowVersion FROM #EditApprovalRace;
+EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='autosave',@ProfileId=@profile,@ExpectedRowVersion=@token,@DisplayName=N'Edited during review';
+`;
+    const raceApprove = `
+IF OBJECT_ID('tempdb..#EditApprovalRace') IS NULL THROW 53430,'Capture first in this connection.',1;
+DECLARE @session nvarchar(36),@profile uniqueidentifier,@submission uniqueidentifier,@revision uniqueidentifier;
+SELECT @session=ApproverSessionId,@profile=ProfileId,@submission=SubmissionId,@revision=RevisionId FROM #EditApprovalRace;
+EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='approve',@ProfileId=@profile,@SubmissionId=@submission,@ExpectedRevisionId=@revision;
+`;
+    const raceCheck = `
+IF OBJECT_ID('tempdb..#EditApprovalRace') IS NULL THROW 53430,'Use a capture connection.',1;
+DECLARE @decided int=(SELECT COUNT(*) FROM dbo.AuthorProfileReviewDecisions d JOIN #EditApprovalRace c ON d.SubmissionId=c.SubmissionId),
+ @withdrawn int=(SELECT COUNT(*) FROM dbo.AuthorProfileSubmissionWithdrawals w JOIN #EditApprovalRace c ON w.SubmissionId=c.SubmissionId);
+IF @decided+@withdrawn<>1 OR EXISTS(SELECT 1 FROM dbo.Authors p JOIN #EditApprovalRace c ON p.Id=c.ProfileId WHERE p.OpenProfileSubmissionId IS NOT NULL)
+ THROW 53431,'Expected exactly one of approval or withdrawal, and no open submission.',1;
+IF @decided=1 AND NOT EXISTS(SELECT 1 FROM dbo.Authors p JOIN #EditApprovalRace c ON p.Id=c.ProfileId WHERE p.ApprovedProfileRevisionId=c.RevisionId)
+ THROW 53431,'The approval did not publish the submitted snapshot.',1;
+PRINT CASE WHEN @decided=1 THEN 'Approval won; the edit was refused (53309).' ELSE 'The edit won and withdrew the submission; the approval was refused.' END;
+`;
     for (const [name, source] of Object.entries({
       "11-profile-capture.sql": capture,
-      "12-profile-save.sql": save,
+      "12-profile-autosave.sql": save,
       "13-profile-check.sql": check,
       "14-approval-prepare.sql": approvalPrepare,
       "15-approval-capture.sql": approvalCapture,
       "16-approval-approve.sql": approve,
       "17-approval-check.sql": approvalCheck,
+      "18-race-prepare.sql": racePrepare,
+      "19-race-capture.sql": raceCapture,
+      "20-race-edit.sql": raceEdit,
+      "21-race-approve.sql": raceApprove,
+      "22-race-check.sql": raceCheck,
     }))
       await writeFile(
         path.join(output, name),
