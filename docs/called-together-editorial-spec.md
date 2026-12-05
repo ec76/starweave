@@ -1,5 +1,15 @@
 # Called Together: invitation through approved publication
 
+> **Superseded in part by [app ADR 0002](../apps/called-together/docs/adr/0002-single-autosaved-draft.md) (2026-12-05).**
+> Profiles and articles have one autosaved draft with a status (Editing, Submitted
+> for review, Changes requested), and history keeps approved versions only. These
+> requirements below no longer apply: explicit Save and "no autosave" (stories 7,
+> 14, 15; the snapshot-per-Save constraint; autosave under out of scope), submitting
+> a specific saved revision (17, 21), and inspecting every saved revision (34). Review
+> still applies to exactly what was submitted, because any edit withdraws the
+> submission. Where this spec says "revision", read "draft" for unpublished work and
+> "approved version" for history.
+
 Spec and testing approach confirmed by the owner for publication to GitHub Issues with `ready-for-agent`.
 
 ## Problem Statement
@@ -60,7 +70,7 @@ Administrator, Writer, and Approver are independent permissions. Administrator a
 - Bind authenticated accounts to editorial actors and author ownership on the server. Do not trust client-supplied identities, ownership, roles, or approval permissions.
 - Preserve independent Administrator, Writer, and Approver roles. Writer grants ownership-scoped editing; Administrator plus Writer extends editing to all articles and profiles. Approver grants review, subject to the self-approval policy. Administrator alone grants no editorial write or approval ability.
 - Apply the self-approval restriction to both article authorship and the person's own changes; changing the submitting identity must not bypass it. The all-three-role Administrator exception is explicit and audited.
-- Retain a content snapshot for each successful explicit Save. There is no autosave. Saving, submitting, returning feedback, approving, and publishing are distinct recorded actions; submission and approval identify the exact saved revision.
+- _(Superseded by ADR 0002: one autosaved draft; approved versions only.)_ Retain a content snapshot for each successful explicit Save. There is no autosave. Saving, submitting, returning feedback, approving, and publishing are distinct recorded actions; submission and approval identify the exact saved revision.
 - Use the existing draft, submitted, changes-requested, and approved concepts. A saved replacement never silently inherits an earlier approval. Approved or submitted content cannot be overwritten in place to change what a review refers to.
 - Extend the existing article revision/review model and add corresponding profile revision/review support. Use additive migrations rather than rewriting applied migrations.
 - Separate pending revisions from public approved snapshots. Public author reads must not expose direct, unapproved profile updates. First article publication requires approved author information; subsequent profile changes leave existing approved attribution visible.
@@ -87,7 +97,7 @@ Owner-confirmed testing approach:
 
 ## Out of Scope
 
-- Autosave, real-time collaborative editing, and recording every keystroke.
+- Real-time collaborative editing and recording every keystroke. _(Autosave was listed here; ADR 0002 adopts it.)_
 - Scheduled publication or a separate post-approval publish step.
 - A mandatory independent approver for an Administrator holding all three roles; that is a possible future policy change.
 - A generic CMS for future monorepo apps, additional applications, or unrelated shared-package refactoring.

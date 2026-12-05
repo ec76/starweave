@@ -87,9 +87,11 @@ Updated: 2026-12-05 by Claude Code (demo feedback after E1a: #67–#71)
 1. Owner: on the demo, check the header at 320, 390, 768 and 1440px, 200% text
    and keyboard (#72 and #73 merged 2026-12-05). Confirm and correct the stored
    name (#67); the PowerShell runbook update waits for its cause.
-2. Owner and Codex: review app ADR 0002 and the glossary
-   (`claude/profile-draft-adr`). Then Claude plans E1b (#69) in plan mode:
-   migration, autosave API, editor. E2 waits for it.
+2. Owner: merge #74 (app ADR 0002, accepted; Codex review addressed: migrated
+   submissions carry over only if they target the latest revision, Submit flushes
+   autosave and checks the token, editor status and history dialog specified,
+   editorial spec marked superseded). Then Claude plans E1b (#69) in plan mode
+   and updates #26–#30 and tasks E2–E5. E2 waits for E1b.
 3. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
 
 ## Owner prerequisites

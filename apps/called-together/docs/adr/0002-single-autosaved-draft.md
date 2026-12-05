@@ -1,10 +1,12 @@
 # ADR 0002: One autosaved draft per author profile and article; approved versions as history
 
-Status: Proposed (2026-12-05)
+Status: Accepted (2026-12-05; owner decisions in #69)
 
-Supersedes the revision-per-save model from #26 (E1) and the `Revision` entry in
-`GLOSSARY.md`. Amends the context of [ADR 0001](0001-tiptap-json-article-body.md)
-(the body format itself is unchanged).
+Supersedes the revision-per-save model from #26 (E1), the explicit-save and
+no-autosave requirements of the
+[editorial spec](../../../../docs/called-together-editorial-spec.md), and the
+`Revision` entry in `GLOSSARY.md`. Amends the context of
+[ADR 0001](0001-tiptap-json-article-body.md) (the body format itself is unchanged).
 
 ## Context
 
@@ -34,9 +36,12 @@ The owner decided (#69):
   stale token, such as from another tab, is refused, and the editor asks the writer
   to reload before typing more. Autosaves are not kept as history and do not create
   activity events.
-- **Submit.** Submitting sets the status to `submitted` and records a
-  **Submission** holding the draft token at that moment. There is no Save button:
-  the only button submits for review.
+- **Submit.** There is no Save button: the only button submits for review. Submit
+  first waits for any pending autosave, then sends the token it last saw. In one
+  transaction the server checks that token, sets the status to `submitted`, and
+  records a **Submission** holding the draft's token _after_ that update (the
+  status change itself changes `rowversion`). A stale token is refused like a
+  stale autosave, so a submission always captures what the writer last saw.
 - **Withdrawal.** Any change to a `submitted` draft sets its status back to
   `editing` and records a **withdrawn** event on the open submission. That
   submission can no longer be decided.
@@ -48,8 +53,14 @@ The owner decided (#69):
   **Approved Version**, makes that version public (publication at approval, as
   before), and sets the draft back to `editing` with the same content.
 - **History.** The history shows Approved Versions only, newest first, in a dialog
-  rather than on the page. The writer can **Copy into draft**, which replaces the
-  draft's content with that version's content and sets the status to `editing`.
+  rather than on the page: a scrollable list where the writer selects a version and
+  views it read-only. From there, **Copy into draft** replaces the draft's content
+  with that version's content and sets the status to `editing` (a withdrawal if
+  the draft was submitted).
+- **Editor status.** The top of the editor always shows the Draft Status, with
+  the reviewer's feedback when changes were requested, and an autosave indicator:
+  "Saving…", "Saved just now" (then the time) or an error with a retry. The
+  status and indicator are announced politely to assistive technology.
 - **Activity.** Activity events record submitted, withdrawn, changes requested and
   approved, plus copy into draft, against the draft and, for approval, the Approved
   Version. Autosaves are not events.
@@ -65,12 +76,18 @@ Nothing already stored is rewritten or deleted.
   - The latest revision's content becomes the draft.
   - Approved revisions become the Approved Versions, keeping their ids, so existing
     activity events still resolve.
-  - An open submission becomes status `submitted`.
-  - A latest decision of changes requested becomes `changes_requested`.
+  - An open submission carries over as status `submitted` only if it targets the
+    latest revision. Today a writer can save a newer revision while an older one
+    awaits review. In that case the open submission is closed as **withdrawn**,
+    with an activity event, keeping its audit record. The draft starts as
+    `editing` and must be submitted again.
+  - `changes_requested` carries over only if that decision was on the latest
+    revision; otherwise the draft starts as `editing`.
   - Other past revisions stay stored for audit but are not shown.
 - **Articles:** `ArticleRevisions` rows that are or were published become Approved
-  Versions. A draft is created from the latest revision. ADR 0001's rule still
-  holds: Approved Versions are never rewritten in place.
+  Versions. A draft is created from the latest revision, with the same rule for
+  open submissions and changes requested. ADR 0001's rule still holds: Approved
+  Versions are never rewritten in place.
 
 ## Considered options
 
@@ -93,5 +110,6 @@ Nothing already stored is rewritten or deleted.
   activity log still shows when a draft was submitted, withdrawn or decided.
 - `GLOSSARY.md` replaces **Revision** with **Draft**, **Draft Status** and
   **Approved Version**, redefines **Submission**, and renames **Published
-  Revision** to **Published Version**.
-  Tasks E2–E5 and issues #27–#30 are updated to this model before E2 starts.
+  Revision** to **Published Version**. The editorial spec marks the requirements
+  this ADR supersedes. Issue #26 (the superseded profile workflow), issues #27–#30
+  and tasks E2–E5 are updated to this model before E2 starts.
