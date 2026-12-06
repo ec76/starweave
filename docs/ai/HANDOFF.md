@@ -54,6 +54,15 @@ Updated: 2026-12-06 by Codex (Called Together glossary audit and corrections)
 
 ## In progress
 
+- Codex reviewed [PR #80](https://github.com/ec76/starweave/pull/80#issuecomment-7463503552)
+  at `13d085b`. All 27 focused operator tests passed. The review calls for
+  scoping migration 0013 to the affected Administrator and their history,
+  preserving the actor timestamp, and verifying the signed-in demo header.
+  H11 remains open for Claude and the owner. Claude fixed all three: 0013 now
+  matches only the exact `^Eric^ Crews^` (binary) and corrects history rows only
+  for the actors that carried it, leaves `UpdatedAt` alone, and the rollout adds
+  the signed-in header check. Rerun on local Docker with targets and decoys.
+
 - Codex reviewed [PR #76](https://github.com/ec76/starweave/pull/76#issuecomment-7451089388)
   at `e00fd7c`. All 33 focused tests passed. The review flags submit validation
   drift, rejected capitalization-only edits, premature withdrawal feedback,
