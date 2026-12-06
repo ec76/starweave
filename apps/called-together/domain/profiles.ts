@@ -100,7 +100,14 @@ export function profileSubmitProblem(content: ProfileContent): string | null {
       : null;
   try {
     const parsed = new URL(url);
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password)
+    // The literal prefix matches the database rule (`LIKE 'https://%'`); the
+    // URL parser alone would also accept forms such as "https:example.org".
+    if (
+      !/^https:\/\//i.test(url) ||
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password
+    )
       throw new Error();
   } catch {
     return "Use an HTTPS photo URL.";

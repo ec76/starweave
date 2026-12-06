@@ -60,8 +60,17 @@ Updated: 2026-12-05 by Claude Code (E1b #69 implemented on `claude/profile-draft
   `DraftWrite`, the no-change check uses a binary collation, withdrawal shows
   as pending until the save is confirmed, lock timeouts are 53503/503 (Retry),
   and #27–#30 (comment on #26) plus TASKS E2–E5 follow ADR 0002. Fixture and
-  probes rerun on local Docker. The local dev database got the edited
-  procedure and checksum.
+  probes rerun on local Docker.
+- Codex re-reviewed `d0ccf61` in [PR #76](https://github.com/ec76/starweave/pull/76#issuecomment-7451207693).
+  All 37 focused tests passed. All four spec findings are addressed. The review
+  flags the remaining photo URL validation mismatch and the local migration
+  checksum change. Claude fixed both: the submit rule now also requires a
+  literal `https://` prefix, matching SQL (test added). Claude had hand-edited
+  the local dev database's 0012 procedure and checksum, which
+  `database/README.md` forbids. With the owner's approval, `called_together`
+  was dropped and rebuilt with the normal runner (0001–0012) and a fresh local
+  admin (`admin@example.invalid`, set up again through Mailpit). No other
+  database ever had the earlier 0012, so no forward migration is needed.
 - E1b (#69, Claude, `claude/profile-draft`): migration 0012 (draft, withdrawals,
   contributors, procedure actions `autosave`, `submit`, `copy_to_draft`; `save`
   removed), server and API, `use-autosave.ts`, editor with Draft Status and a

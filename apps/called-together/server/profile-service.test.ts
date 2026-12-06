@@ -209,6 +209,8 @@ it("submits the draft the writer last saw, by its token", async () => {
 it.each([
   ["https://user:secret@example.org/me.jpg", "Use an HTTPS photo URL."],
   ["https://exa mple.org/me.jpg", "Use an HTTPS photo URL."],
+  // The URL parser resolves this to HTTPS, but SQL requires "https://".
+  ["https:example.org/me.jpg", "Use an HTTPS photo URL."],
 ])(
   "applies the editor's submit rules to the stored draft (%s)",
   async (photoUrl, message) => {
