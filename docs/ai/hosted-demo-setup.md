@@ -182,7 +182,9 @@ Migration 0012 (author profile drafts, #69) replaces
 `dbo.AuthorProfileOperation` in place, so its `EXECUTE` grant carries over and no
 new grant is needed. Profile editing works only when the deployed app and the
 database agree: apply 0012 right after the Render deploy that contains it.
-Between the two, profile pages show an error but change nothing.
+Between the two, profile pages show an error but change nothing. Confirm the
+second status command reports 0 pending; the runner changes nothing without
+`--apply` or when the firewall refuses the connection (`ELOGIN`).
 
 ### Apply and verify runtime permissions
 
