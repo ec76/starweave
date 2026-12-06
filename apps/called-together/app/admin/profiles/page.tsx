@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Alert, Link, Stack } from "@mui/material";
 import { currentAdminSession } from "../../../server/admin/access";
+import { logProfileFailure } from "../../../server/profiles/log";
 import { profiles } from "../../../server/profiles/repository";
 import { profileService } from "../../../server/profiles/service";
 import { AdminPageHeader, AdminShell } from "../admin-shell";
@@ -35,7 +36,8 @@ export default async function ProfilesPage({
         <ProfileWorkspace key={params.profile ?? "mine"} profile={profile} />
       </Stack>
     );
-  } catch {
+  } catch (error) {
+    logProfileFailure("Profile page", error);
     // A heading even here: on phones the header shows no page title (#75).
     content = (
       <>

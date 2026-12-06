@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { reviewIndependence } from "../../../domain/accounts";
 import { currentAdminSession } from "../../../server/admin/access";
+import { logProfileFailure } from "../../../server/profiles/log";
 import { profiles } from "../../../server/profiles/repository";
 import { profileService } from "../../../server/profiles/service";
 import { AdminShell } from "../admin-shell";
@@ -58,7 +59,8 @@ export default async function ReviewsPage({
           />
         );
       }
-    } catch {
+    } catch (error) {
+      logProfileFailure("Profile review page", error);
       content = (
         <ReviewNotice title="Profile review unavailable" severity="error">
           This profile could not be loaded. Reload, or return to the review
