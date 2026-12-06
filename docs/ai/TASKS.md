@@ -140,11 +140,11 @@ in `AGENTS.md` before opening a PR.
       typography). Test only the own-account and disable variants; update
       `admin-views.stories.tsx`. Verify: `npm test`, `npm run build-storybook`.
 
-- [ ] **H11 `[claude]` #67 Caret characters in the demo admin name.** PR #73
-      (`claude/bootstrap-caret-guard`): the bootstrap CLI prints argument errors,
-      refuses `^` and DEL. Not reproduced: `npm.cmd` from PowerShell passed
-      `"Eric Crews"` intact. Owner: say how the account was created and correct
-      the stored name.
+- [ ] **H11 `[claude]` #67 Caret characters in the demo admin name.** Guard
+      merged (#73); stored name corrected on the demo by 0013 (#80, owner
+      confirmed 2026-12-06). Left: the PowerShell form in
+      `docs/ai/hosted-demo-setup.md` and `docs/development-guide.md`, once the
+      cmd.exe cause is reproduced.
 - [x] **H12 `[claude]` #68 Admin header on small screens.** Done on
       `claude/admin-header-and-name`: one breadcrumb at every width (Called
       Together / Dashboard / page); below `md` an Account menu holds the name and
