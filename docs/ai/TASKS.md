@@ -184,7 +184,7 @@ Work in this order; one issue per branch.
       reworded accordingly. Follow the design standards; update the editor test and
       stories. Depends on #64 (shared CSRF token, so save and submit never hit a stale
       token). Do before E3, which reuses this pattern for articles.
-- [ ] **E1b `[claude]` #69 One autosaved draft per profile; approved-only history.**
+- [x] **E1b `[claude]` #69 One autosaved draft per profile; approved-only history.**
       Owner decisions 2026-12-05 are in #69 and also apply to articles (E2–E5).
       First app ADR 0002 (accepted; #74, with the glossary), superseding
       revision-per-save; then migration,
