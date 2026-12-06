@@ -63,7 +63,9 @@ Updated: 2026-12-05 by Claude Code (E1b #69 implemented on `claude/profile-draft
   four review states, then 0012. Every profile got a draft. Withdrawal,
   changes-requested and contributor carry-over matched ADR 0002, and the
   converted rows worked with the new procedure. Lock scripts 07/08 not rerun
-  (unchanged). Next: try the editor against local SQL, then open the PR.
+  (unchanged). The owner tried the editor against local SQL (https dev server,
+  bootstrapped local admin): autosave, submit, request changes, approve,
+  approved versions with Copy into draft, and the two-tab conflict all work.
 - Owner demo feedback 2026-12-05 after E1a (#66, merged): issues #67 (caret
   name), #68 (header), #69 (single autosaved draft, owner decisions; applies to
   articles too), #70 (nav markers), #71 (author picker; Add author creates a guest byline, no account).
