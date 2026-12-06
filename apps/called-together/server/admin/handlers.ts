@@ -81,7 +81,7 @@ export async function csrfForm(
     }).formData();
     if (
       [...new Set(form.keys())].some((key) =>
-        key === "roles"
+        key === "roles" || key === "expectedRoles"
           ? form.getAll(key).length > 3
           : form.getAll(key).length !== 1,
       )
@@ -221,16 +221,19 @@ export const resetCodePost = credentialHandler("reset-code");
 export const resetFinishPost = credentialHandler("reset-finish");
 export async function managePost(request: Request) {
   return withAuthDiagnostics(async () => {
+    let editingRoles = false;
     try {
       const config = adminConfig(),
         form = await csrfForm(request, config);
       if (!form) return adminJson({ error: "Invalid account request." }, 403);
+      editingRoles = form.get("action") === "set_roles";
       const session = requireRoles(await requestAdminSession(request), [
         "Administrator",
       ]);
       await authStage("query", "account_management", () =>
         accountService(accounts).manage(session, form),
       );
+      if (editingRoles) return adminJson({ updated: true });
       let outcome = "updated=1";
       if (form.get("action") === "create") {
         outcome = "accountResult=invitation_pending";
@@ -255,6 +258,30 @@ export async function managePost(request: Request) {
         error && typeof error === "object" && "status" in error
           ? error.status
           : 400;
+      if (editingRoles) {
+        const number =
+          error && typeof error === "object" && "number" in error
+            ? error.number
+            : null;
+        if (number === 53210) {
+          return adminJson(
+            {
+              error:
+                "The assigned roles changed. Refresh the page and try again.",
+            },
+            409,
+          );
+        }
+        return adminJson(
+          {
+            error:
+              number === 53205
+                ? "At least one Administrator must remain active."
+                : "Roles could not be saved. Refresh the page and try again.",
+          },
+          typeof status === "number" ? status : 400,
+        );
+      }
       return adminJson(
         {
           error:

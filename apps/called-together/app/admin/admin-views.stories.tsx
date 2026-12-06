@@ -1,4 +1,4 @@
-﻿import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ThemeProvider } from "../theme-provider";
 import {
   AdminLanding,
@@ -64,13 +64,23 @@ export const LegacyAccountManagement: Story = {
   render: () => (
     <AccountManagement
       csrfToken=""
+      signedInUserId={session.userId}
       accounts={[
         {
           id: session.userId,
-          name: "Example invitee (fictional)",
-          email: "invitee@example.invalid",
+          name: "Example administrator (fictional)",
+          email: session.email,
           disabled: false,
-          roles: ["Writer", "Approver"],
+          activatedAt: "2026-12-06T12:00:00.000Z",
+          roles: ["Administrator"],
+        },
+        {
+          id: "00000000-0000-4000-8000-000000000003",
+          name: "Example writer (fictional)",
+          email: "writer@example.invalid",
+          disabled: true,
+          activatedAt: "2026-12-06T12:00:00.000Z",
+          roles: ["Writer"],
         },
       ]}
     />

@@ -78,6 +78,7 @@ export default async function AccountsPage({
           >
             <AccountControls
               accounts={result.accounts}
+              signedInUserId={session.userId}
               listDescription="Only this search page is shown. Existing account controls remain available here while dedicated detail and creation pages are developed."
             />
           </AccountsView>

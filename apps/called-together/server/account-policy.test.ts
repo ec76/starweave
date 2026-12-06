@@ -49,6 +49,27 @@ describe("account and audit policy", () => {
       accountService(repository).manage(session(["Writer"]), form),
     ).rejects.toThrow();
   });
+  it("passes an empty role selection and the previous roles to one authorized operation", async () => {
+    const manage = vi.fn(async () => {});
+    const repository = { manage } as unknown as AccountRepository;
+    const form = new FormData();
+    form.set("action", "set_roles");
+    form.set("targetId", id);
+    form.append("expectedRoles", "Administrator");
+    await accountService(repository).manage(session(["Administrator"]), form);
+    expect(manage).toHaveBeenCalledExactlyOnceWith(id, {
+      action: "set_roles",
+      targetId: id,
+      roles: [],
+      expectedRoles: ["Administrator"],
+    });
+
+    form.append("roles", "Unknown");
+    await expect(
+      accountService(repository).manage(session(["Administrator"]), form),
+    ).rejects.toThrow("Invalid role.");
+    expect(manage).toHaveBeenCalledTimes(1);
+  });
   it("Administrator alone grants neither editorial permission nor self-approval", () => {
     expect(() => requireEditorialRole(session(["Administrator"]))).toThrow();
     expect(() =>

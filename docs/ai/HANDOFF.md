@@ -48,7 +48,9 @@ Updated: 2026-12-06 by Claude Code (#71 design agreed; spec #83 and tickets #84â
    then #85 and #86 in fresh sessions. #70 (nav markers) and E2 after.
 2. Owner: on the demo, check the header at 320, 390, 768 and 1440px, 200% text
    and keyboard (#72, #73, #75). Optionally migrate local `called_together`.
-3. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
+3. Codex: H10 (account-action sign-in warnings and role editor) is ready for
+   PR review on `codex/h10-account-sign-in-warnings`. Apply migration 0014
+   before using the role editor.
 
 ## Owner checklists
 
