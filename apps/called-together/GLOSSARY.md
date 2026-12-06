@@ -59,15 +59,15 @@ are not kept as history.
 _Avoid_: Save (as a writer action)
 
 **Approved Version**:
-An unchangeable copy of a draft made at the moment it is approved. Approved
-versions are the only history shown.
-_Avoid_: Revision, snapshot
+The unchangeable copy of the draft taken when it was submitted, once an Approver
+approves it. Approved versions are the only history shown.
+_Avoid_: Revision
 
 ## Workflow
 
 **Submission**:
-A writer's request for review of the draft as it stands. Editing the draft
-withdraws it.
+A writer's request for review of an unchangeable copy of the draft taken at
+submit. Editing the draft withdraws it.
 _Avoid_: Request, proposal
 
 **Review Decision**:
@@ -93,9 +93,9 @@ _Avoid_: Live version, current version
 **Activity Event**:
 An unchangeable record of who did what to which draft or approved version, and
 when. Autosaves are not activity events.
+_Avoid_: Audit log entry, history row
 
 **Draft Contributor**:
 An account whose autosave or Copy into draft changed a draft since its last
 approval. Contributors count as authors for the self-approval rule.
 _Avoid_: Editor (as a role), co-author
-_Avoid_: Audit log entry, history row

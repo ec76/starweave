@@ -25,6 +25,8 @@ export const activityTypes = [
   "profile_submitted",
   "profile_changes_requested",
   "profile_approved",
+  "profile_withdrawn",
+  "profile_copied_to_draft",
 ] as const;
 export type ActivityType = (typeof activityTypes)[number];
 export type SecurityEvent =

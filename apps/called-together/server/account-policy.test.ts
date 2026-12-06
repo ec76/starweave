@@ -53,7 +53,7 @@ describe("account and audit policy", () => {
     expect(() => requireEditorialRole(session(["Administrator"]))).toThrow();
     expect(() =>
       requireIndependentApprover(session(["Administrator"]), {
-        createdByActorId: "other",
+        authorActorIds: ["other"],
         ownerActorId: "other",
       }),
     ).toThrow("Access required");
@@ -63,9 +63,11 @@ describe("account and audit policy", () => {
   });
   const other = "22222222-2222-4222-8222-222222222222";
   it.each([
-    ["creator", { createdByActorId: id.toUpperCase(), ownerActorId: other }],
-    ["owner", { createdByActorId: other, ownerActorId: id }],
-    ["legacy owner", { createdByActorId: null, ownerActorId: id }],
+    ["creator", { authorActorIds: [id.toUpperCase()], ownerActorId: other }],
+    ["owner", { authorActorIds: [other], ownerActorId: id }],
+    ["legacy owner", { authorActorIds: [null], ownerActorId: id }],
+    // A contributor to the submitted draft, not its submitter (app ADR 0002).
+    ["draft contributor", { authorActorIds: [other, id], ownerActorId: other }],
   ])(
     "only Administrator+Writer+Approver may self-approve as %s, and it is flagged",
     (_label, subject) => {
@@ -87,20 +89,20 @@ describe("account and audit policy", () => {
   );
   it("lets any Approver review someone else's revision without flagging it", () => {
     const result = requireIndependentApprover(session(["Approver"]), {
-      createdByActorId: other,
+      authorActorIds: [other],
       ownerActorId: other,
     });
     expect(result).toMatchObject({ selfApproval: false });
     expect(result.session.userId).toBe(id);
     expect(() =>
       requireIndependentApprover(session(["Writer"]), {
-        createdByActorId: other,
+        authorActorIds: [other],
         ownerActorId: other,
       }),
     ).toThrow("Access required");
   });
   it("gives pages the same self-approval result the service enforces", () => {
-    const own = { createdByActorId: other, ownerActorId: id };
+    const own = { authorActorIds: [other], ownerActorId: id };
     expect(reviewIndependence(session(["Writer", "Approver"]), own)).toEqual({
       selfApproval: true,
       allowed: false,
@@ -110,7 +112,7 @@ describe("account and audit policy", () => {
     ).toEqual({ selfApproval: true, allowed: true });
     expect(
       reviewIndependence(session(["Administrator", "Writer"]), {
-        createdByActorId: other,
+        authorActorIds: [other],
         ownerActorId: other,
       }),
     ).toEqual({ selfApproval: false, allowed: false });

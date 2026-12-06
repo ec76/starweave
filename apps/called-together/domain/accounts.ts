@@ -33,11 +33,15 @@ export function requireEditorialRole(
   return requireRoles(session, allowed);
 }
 export interface ReviewSubject {
-  createdByActorId: string | null;
   ownerActorId: string | null;
+  /**
+   * Everyone who authored what is under review: the submitter and every
+   * contributor to the submitted draft (app ADR 0002).
+   */
+  authorActorIds: readonly (string | null)[];
 }
 /**
- * Deciding on a revision one created, or on content one owns, is self-approval:
+ * Deciding on work one authored, or on content one owns, is self-approval:
  * only an Administrator who also holds Writer and Approver may do it, and it is
  * always recorded. Pages use this result to explain the rule; services enforce it
  * with `requireIndependentApprover`, and the database repeats it atomically.
@@ -47,7 +51,7 @@ export function reviewIndependence(
   subject: ReviewSubject,
 ) {
   const actor = session.actorId.toLowerCase();
-  const selfApproval = [subject.createdByActorId, subject.ownerActorId].some(
+  const selfApproval = [subject.ownerActorId, ...subject.authorActorIds].some(
     (id) => id?.toLowerCase() === actor,
   );
   const allowed =

@@ -1,8 +1,8 @@
 "use client";
 import { Alert, Chip, Paper, Stack, Typography } from "@mui/material";
 import type {
+  ProfileContent,
   ProfileHistory,
-  ProfileRevision,
   ProfileSubmission,
 } from "../../../domain/profiles";
 import { ActivityTime } from "../activity-time";
@@ -21,23 +21,7 @@ export const touchLinkSx = {
   minHeight: 44,
 } as const;
 
-export function submissionFor(
-  profile: ProfileHistory,
-  revisionId: string,
-): ProfileSubmission | undefined {
-  return profile.submissions.find((value) => value.revisionId === revisionId);
-}
-
-/** The most recent review decision, used to show a writer their feedback. */
-export function latestDecision(profile: ProfileHistory | null) {
-  return profile?.submissions.find((value) => value.decision)?.decision ?? null;
-}
-
-export function ProfileContentView({
-  revision,
-}: {
-  revision: ProfileRevision;
-}) {
+export function ProfileContentView({ revision }: { revision: ProfileContent }) {
   return (
     <>
       <Typography>Public display name: {revision.displayName}</Typography>
@@ -51,17 +35,21 @@ export function ProfileContentView({
   );
 }
 
-/** One saved revision with who saved it and every review step it went through. */
-export function RevisionCard({
+/**
+ * One submission for review: the snapshot as submitted, who submitted it, and
+ * its outcome (decision, withdrawal by an edit, or still awaiting review).
+ */
+export function SubmissionCard({
   profile,
-  revision,
+  submission,
 }: {
   profile: ProfileHistory;
-  revision: ProfileRevision;
+  submission: ProfileSubmission;
 }) {
-  const submission = submissionFor(profile, revision.id);
-  const decision = submission?.decision;
-  const pending = submission && submission.id === profile.openSubmissionId;
+  const snapshot = profile.submittedRevisions.find(
+    (value) => value.id === submission.revisionId,
+  );
+  const decision = submission.decision;
   return (
     <Paper variant="outlined" sx={panelSx}>
       <Stack spacing={2}>
@@ -70,32 +58,21 @@ export function RevisionCard({
           sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}
         >
           <Typography component="h3" variant="h3">
-            Revision {revision.number}
+            Submitted <ActivityTime instant={submission.submittedAt} />
           </Typography>
-          {revision.id === profile.approvedRevisionId && (
+          {submission.revisionId === profile.approvedRevisionId && (
             <Chip color="success" label="Public" />
           )}
-          {pending && <Chip color="info" label="Awaiting review" />}
+          {submission.id === profile.openSubmissionId && (
+            <Chip color="info" label="Awaiting review" />
+          )}
+          {submission.withdrawnAt && <Chip label="Withdrawn by an edit" />}
           {decision?.outcome === "changes_requested" && (
             <Chip color="warning" label="Changes requested" />
           )}
           {decision?.outcome === "approved" && <Chip label="Approved" />}
         </Stack>
-        <Typography>
-          Saved by {revision.savedBy} ·{" "}
-          <ActivityTime instant={revision.savedAt} />
-        </Typography>
-        <Typography variant="body2">
-          {revision.actorId
-            ? `Actor: ${revision.actorId}`
-            : "Retained legacy profile; original saver unknown"}
-        </Typography>
-        {submission && (
-          <Typography>
-            Submitted by {submission.submittedBy} ·{" "}
-            <ActivityTime instant={submission.submittedAt} />
-          </Typography>
-        )}
+        <Typography>Submitted by {submission.submittedBy}</Typography>
         {decision && (
           <Alert
             severity={decision.outcome === "approved" ? "success" : "warning"}
@@ -115,7 +92,7 @@ export function RevisionCard({
             )}
           </Alert>
         )}
-        <ProfileContentView revision={revision} />
+        {snapshot && <ProfileContentView revision={snapshot} />}
       </Stack>
     </Paper>
   );

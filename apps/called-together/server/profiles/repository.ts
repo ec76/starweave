@@ -3,6 +3,8 @@ import sql from "mssql";
 import { database } from "../database";
 import {
   ProfileError,
+  type ApprovedVersion,
+  type DraftStatus,
   type PendingProfile,
   type ProfileReviewQueue,
   reviewedPageSize,
@@ -11,11 +13,14 @@ import {
   type ProfileRevision,
   type ProfileReviewOutcome,
 } from "../../domain/profiles";
-import type { ProfileRepository } from "./service";
+import type { RowVersion } from "../../domain/editorial";
+import type { DraftSave, DraftSubmit, ProfileRepository } from "./service";
 
 interface OperationInput {
   id?: string | null;
   expected?: string | null;
+  rowVersion?: RowVersion | null;
+  revisionId?: string | null;
   content?: ProfileContent;
   submissionId?: string;
   feedback?: string | null;
@@ -35,11 +40,17 @@ async function operation(
       .input("ExpectedRevisionId", sql.UniqueIdentifier, input.expected ?? null)
       .input("SubmissionId", sql.UniqueIdentifier, input.submissionId ?? null)
       .input("Feedback", sql.NVarChar(sql.MAX), input.feedback || null)
-      .input("Page", sql.Int, input.page ?? null);
+      .input("Page", sql.Int, input.page ?? null)
+      .input(
+        "ExpectedRowVersion",
+        sql.VarBinary(8),
+        input.rowVersion ? Buffer.from(input.rowVersion.slice(2), "hex") : null,
+      )
+      .input("RevisionId", sql.UniqueIdentifier, input.revisionId ?? null);
     const content = input.content;
     if (content)
       request
-        .input("DisplayName", sql.NVarChar(200), content.displayName)
+        .input("DisplayName", sql.NVarChar(200), content.displayName || null)
         .input("Biography", sql.NVarChar(sql.MAX), content.biography || null)
         .input("PhotoUrl", sql.NVarChar(2048), content.photoUrl || null)
         .input("PhotoAlt", sql.NVarChar(500), content.photoAlt || null)
@@ -56,13 +67,37 @@ async function operation(
           409,
         );
       if (error.number === 53300)
-        throw new ProfileError("Check the profile fields.", 400);
+        throw new ProfileError(
+          error.message || "Check the profile fields.",
+          400,
+        );
+      // Lock contention is temporary: the writer can retry the same edit.
+      if (error.number === 53503)
+        throw new ProfileError("Profiles are busy. Try again.", 503);
     }
     throw error;
   }
 }
 const text = (value: unknown) => (value == null ? null : String(value));
 const iso = (value: Date) => value.toISOString();
+const hex = (value: unknown): RowVersion =>
+  `0x${Buffer.from(value as Uint8Array).toString("hex")}`;
+const revision = (row: Record<string, unknown>): ProfileRevision => ({
+  id: String(row.id),
+  number: Number(row.number),
+  displayName: String(row.displayName),
+  biography: String(row.biography),
+  photoUrl: String(row.photoUrl),
+  photoAlt: String(row.photoAlt),
+  affiliation: String(row.affiliation),
+  savedBy: String(row.savedBy),
+  savedAt: iso(row.savedAt as Date),
+  actorId: text(row.actorId),
+});
+const draftSave = (row: Record<string, unknown>): DraftSave => ({
+  profileId: String(row.id),
+  rowVersion: hex(row.rowVersion),
+});
 
 async function readHistory(
   sessionId: string,
@@ -75,19 +110,30 @@ async function readHistory(
   if (!header?.id) return null;
   return {
     id: String(header.id),
-    latestRevisionId: text(header.latestRevisionId),
     approvedRevisionId: text(header.approvedRevisionId),
     openSubmissionId: text(header.openSubmissionId),
     ownerActorId: text(header.ownerActorId),
-    revisions: (sets[1] ?? []).map((value) => {
-      const row = value as unknown as Omit<ProfileRevision, "savedAt"> & {
-        savedAt: Date;
-      };
-      return { ...row, savedAt: iso(row.savedAt) };
-    }),
+    draft: header.status
+      ? {
+          status: header.status as DraftStatus,
+          rowVersion: hex(header.rowVersion),
+          updatedAt: iso(header.updatedAt as Date),
+          displayName: String(header.displayName),
+          biography: String(header.biography),
+          photoUrl: String(header.photoUrl),
+          photoAlt: String(header.photoAlt),
+          affiliation: String(header.affiliation),
+        }
+      : null,
+    approvedVersions: (sets[1] ?? []).map((row): ApprovedVersion => ({
+      ...revision(row),
+      approvedBy: String(row.approvedBy),
+      approvedAt: iso(row.approvedAt as Date),
+    })),
     submissions: (sets[2] ?? []).map((row) => ({
       id: String(row.id),
       revisionId: String(row.revisionId),
+      submittedByActorId: String(row.submittedByActorId),
       submittedBy: String(row.submittedBy),
       submittedAt: iso(row.submittedAt as Date),
       decision: row.decision
@@ -99,24 +145,38 @@ async function readHistory(
             selfReview: Boolean(row.selfReview),
           }
         : null,
+      withdrawnAt: row.withdrawnAt ? iso(row.withdrawnAt as Date) : null,
     })),
+    contributorActorIds: (sets[3] ?? []).map((row) => String(row.actorId)),
+    submittedRevisions: (sets[4] ?? []).map(revision),
   };
 }
 export const profiles: ProfileRepository = {
-  async save(sessionId, id, expected, content) {
-    return String(
-      (await operation(sessionId, "save", { id, expected, content }))
-        .recordset[0].id,
+  async autosave(sessionId, id, rowVersion, content) {
+    return draftSave(
+      (await operation(sessionId, "autosave", { id, rowVersion, content }))
+        .recordset[0],
+    );
+  },
+  async copyToDraft(sessionId, id, revisionId, rowVersion) {
+    return draftSave(
+      (
+        await operation(sessionId, "copy_to_draft", {
+          id,
+          revisionId,
+          rowVersion,
+        })
+      ).recordset[0],
     );
   },
   async list(sessionId) {
     return (await operation(sessionId, "list")).recordset;
   },
   read: (sessionId, id) => readHistory(sessionId, "read", id),
-  async submit(sessionId, id, expected) {
-    return String(
-      (await operation(sessionId, "submit", { id, expected })).recordset[0].id,
-    );
+  async submit(sessionId, id, rowVersion): Promise<DraftSubmit> {
+    const row = (await operation(sessionId, "submit", { id, rowVersion }))
+      .recordset[0];
+    return { submissionId: String(row.id), rowVersion: hex(row.rowVersion) };
   },
   async reviewQueue(sessionId, page): Promise<ProfileReviewQueue> {
     const result = await operation(sessionId, "review_list", { page });

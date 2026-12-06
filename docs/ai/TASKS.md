@@ -195,11 +195,16 @@ Work in this order; one issue per branch.
 - [ ] **E1d `[claude]` #71 Administrator author picker and Add author.** Owner
       decision 2026-12-05: Add author creates a guest byline with no account
       (implications in #71). Blocked by E1b.
-- [ ] **E2 `[claude]` #27 Write, save and privately preview articles.** Tiptap
-      editor, server-side body validation and the shared renderer (app ADR 0001).
-- [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the #26
-      pattern; Claude reviews (SQL).
+- [ ] **E2 `[claude]` #27 Write, autosave and privately preview articles.** One
+      autosaved draft per article (app ADR 0002, as profiles in E1b): Tiptap
+      editor, Draft Status, row-version token, server-side body validation and
+      the shared renderer (app ADR 0001). Reuse `use-autosave.ts`.
+- [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the
+      E1b profile pattern: submit by token snapshots the draft, an edit
+      withdraws an open submission, Changes requested status. Claude reviews (SQL).
 - [ ] **E4 `[claude]` #29 Approve and immediately publish articles.** Atomic
-      approval and publication, full body on `/articles/[slug]`, sharing metadata.
+      approval of the submitted snapshot and publication, full body on
+      `/articles/[slug]`, sharing metadata. Self-approval counts submitter and
+      draft contributors.
 - [ ] **E5 `[codex]` #30 Revise published articles without changing live content.**
-      Claude reviews (SQL).
+      Approved-versions history with Copy into draft. Claude reviews (SQL).

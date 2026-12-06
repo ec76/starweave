@@ -37,20 +37,30 @@ export const AwaitingDecision: Story = {
     canDecide: true,
     profile: {
       id: "11111111-1111-4111-8111-111111111111",
-      latestRevisionId: "revision-2",
       approvedRevisionId: "revision-1",
       openSubmissionId: "submission-2",
       ownerActorId: actor,
-      revisions,
+      draft: null,
+      approvedVersions: [
+        {
+          ...revisions[1]!,
+          approvedBy: "Marcus Lee",
+          approvedAt: "2026-11-13T14:30:00.000Z",
+        },
+      ],
       submissions: [
         {
           id: "submission-2",
           revisionId: "revision-2",
+          submittedByActorId: actor,
           submittedBy: "Elena Rivera",
           submittedAt: "2026-11-13T15:00:00.000Z",
           decision: null,
+          withdrawnAt: null,
         },
       ],
+      contributorActorIds: [actor],
+      submittedRevisions: [revisions[0]!],
     },
   },
 };
