@@ -29,8 +29,6 @@ Updated: 2026-12-06 by Claude Code (E1b and the caret name fix live on the demo)
   its actor and that actor's profile history (immutability triggers disabled
   only around those updates). Owner confirmed the header and history. #67 stays
   open for the PowerShell runbook item; the cause is not reproduced.
-- The glossary (#78) describes the self-approval rule, activity events and the
-  planned Guest Author from #71.
 - Local dev: Docker SQL (`called_together`, rebuilt 2026-12-06 with the runner).
   HTTPS dev server on port 3001 via `process.loadEnvFile('.env.local.off')`;
   local admin `admin@example.invalid` via Mailpit (http://127.0.0.1:8025).
@@ -42,10 +40,10 @@ Updated: 2026-12-06 by Claude Code (E1b and the caret name fix live on the demo)
 
 ## In progress
 
-| Task                             | Owner        | Branch | Notes                                                 |
-| -------------------------------- | ------------ | ------ | ----------------------------------------------------- |
-| #67 runbook (H11)                | Claude/owner | —      | Docs wait for a reproduced cause                      |
-| #71 author picker, guest bylines | Claude       | —      | Not started; begin with `/mattpocock-skills:grilling` |
+| Task                             | Owner        | Branch | Notes                                                    |
+| -------------------------------- | ------------ | ------ | -------------------------------------------------------- |
+| #67 runbook (H11)                | Claude/owner | —      | Docs wait for a reproduced cause                         |
+| #71 author picker, guest bylines | Claude       | —      | Glossary has the Guest Author (#78); start with grilling |
 
 ## Next
 
