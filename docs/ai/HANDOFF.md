@@ -71,6 +71,10 @@ Updated: 2026-12-05 by Claude Code (E1b #69 implemented on `claude/profile-draft
   was dropped and rebuilt with the normal runner (0001–0012) and a fresh local
   admin (`admin@example.invalid`, set up again through Mailpit). No other
   database ever had the earlier 0012, so no forward migration is needed.
+- Codex re-reviewed `b88cc4f` in [PR #76](https://github.com/ec76/starweave/pull/76#issuecomment-7462911038).
+  All 38 focused tests passed. No open Standards or Spec findings for the
+  documented rollout. The database rebuild and migration status were reported
+  by Claude.
 - E1b (#69, Claude, `claude/profile-draft`): migration 0012 (draft, withdrawals,
   contributors, procedure actions `autosave`, `submit`, `copy_to_draft`; `save`
   removed), server and API, `use-autosave.ts`, editor with Draft Status and a
@@ -127,9 +131,9 @@ Updated: 2026-12-05 by Claude Code (E1b #69 implemented on `claude/profile-draft
 2. Owner: merge #75 (phone header without the page title). Codex reviewed it
    at `4d608eb` (10 shell tests passed); its one finding, a heading for the
    Author profiles error state, is fixed. #74 (app ADR 0002) merged 2026-12-05.
-3. Claude: verify 0012 on local Docker SQL, then open the E1b PR (Codex reviews
-   SQL). After merge the owner deploys and applies 0012 on the demo
-   (`hosted-demo-setup.md`). Update #26–#30 and tasks E2–E5 to ADR 0002.
+3. Owner: merge #76 (E1b; Codex has no open findings, CI green). Then deploy,
+   apply 0012 on the demo right after the Render deploy (`hosted-demo-setup.md`)
+   and repeat the editor walk-through there. Claude then ticks E1b in TASKS.
 4. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
 
 ## Owner prerequisites
