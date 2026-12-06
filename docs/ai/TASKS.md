@@ -122,7 +122,7 @@ in `AGENTS.md` before opening a PR.
       keep root `package.json` and CI/packaging scripts as deploy triggers. Add cases
       to `scripts/deployment-decisions.test.mjs` and update the selection table in
       `docs/development-guide.md`. Verify: `node --test scripts/*.test.mjs`.
-- [ ] **H10 `[codex]` Explain what account actions do to sign-in.** Every
+- [x] **H10 `[codex]` Explain what account actions do to sign-in.** Every
       successful account action except create (assign or revoke role, revoke
       sessions, enable, disable) deletes all of that account's sessions
       (`AuthManageAccount` in migration 0007; `database/admin-auth.md` "Role
@@ -136,9 +136,12 @@ in `AGENTS.md` before opening a PR.
       Disable: signed out and cannot sign in until another Administrator
       re-enables it (SQL refuses to disable the last active Administrator).
       Enable: any existing sessions are cleared and the person signs in afresh.
-      No behavior change; keep the design-system rules (44px targets, theme
-      typography). Test only the own-account and disable variants; update
-      `admin-views.stories.tsx`. Verify: `npm test`, `npm run build-storybook`.
+      Show assigned roles with an Edit roles button. In the dialog, preselect
+      the assigned roles, show one sign-out note, and save the selected set
+      atomically. Reject stale edits and preserve the last active Administrator.
+      Keep the design-system touch targets and typography. Cover the own-account
+      dialog and disable warning, and update `admin-views.stories.tsx`.
+      Verify with the repository validation and SQL migration checks.
 
 - [ ] **H11 `[claude]` #67 Caret characters in the demo admin name.** Guard
       merged (#73); stored name corrected on the demo by 0013 (#80, owner

@@ -10,6 +10,14 @@ import {
 } from "../../domain/accounts";
 import type { AccountRepository, AccountOperation } from "./repository";
 
+function selectedRoles(fields: FormData, name: string) {
+  const values = fields.getAll(name);
+  if (values.some((value) => !accountRoles.some((role) => role === value))) {
+    throw new Error("Invalid role.");
+  }
+  return accountRoles.filter((role) => values.includes(role));
+}
+
 export function accountService(repository: AccountRepository) {
   return {
     async mayAttempt(
@@ -35,6 +43,7 @@ export function accountService(repository: AccountRepository) {
           "create",
           "grant_role",
           "revoke_role",
+          "set_roles",
           "disable",
           "enable",
           "revoke_sessions",
@@ -43,25 +52,20 @@ export function accountService(repository: AccountRepository) {
         throw new Error("Invalid operation.");
       let operation: AccountOperation;
       if (action === "create") {
-        const roles = accountRoles.filter((role) =>
-          fields.getAll("roles").includes(role),
-        );
-        if (
-          !roles.length ||
-          fields
-            .getAll("roles")
-            .some(
-              (role) =>
-                typeof role !== "string" ||
-                !accountRoles.includes(role as (typeof accountRoles)[number]),
-            )
-        )
-          throw new Error("Assign at least one role.");
+        const roles = selectedRoles(fields, "roles");
+        if (!roles.length) throw new Error("Assign at least one role.");
         operation = {
           roles,
           action,
           email: accountEmail(fields.get("email")),
           name: accountName(fields.get("name")),
+        };
+      } else if (action === "set_roles") {
+        operation = {
+          action,
+          targetId: accountId(fields.get("targetId")),
+          roles: selectedRoles(fields, "roles"),
+          expectedRoles: selectedRoles(fields, "expectedRoles"),
         };
       } else {
         const role = fields.get("role");

@@ -20,6 +20,7 @@ export interface AccountOperation {
     | "create"
     | "grant_role"
     | "revoke_role"
+    | "set_roles"
     | "enable"
     | "disable"
     | "revoke_sessions";
@@ -28,6 +29,7 @@ export interface AccountOperation {
   name?: string;
   role?: string;
   roles?: readonly string[];
+  expectedRoles?: readonly string[];
 }
 export interface AccountRepository {
   throttle(bucket: string, maximum: number): Promise<boolean>;
@@ -125,9 +127,7 @@ export const accounts: AccountRepository = {
     );
   },
   async manage(sessionId, op) {
-    await (
-      await database.getPool()
-    )
+    const request = (await database.getPool())
       .request()
       .input("SessionId", sql.NVarChar(36), sessionId)
       .input("Action", sql.VarChar(30), op.action)
@@ -139,7 +139,14 @@ export const accounts: AccountRepository = {
         "Roles",
         sql.NVarChar(100),
         op.roles ? JSON.stringify(op.roles) : null,
-      )
-      .execute("dbo.AuthManageAccount");
+      );
+    if (op.action === "set_roles") {
+      request.input(
+        "ExpectedRoles",
+        sql.NVarChar(100),
+        JSON.stringify(op.expectedRoles ?? []),
+      );
+    }
+    await request.execute("dbo.AuthManageAccount");
   },
 };

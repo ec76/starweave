@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   cleanup,
   render,
@@ -14,7 +14,10 @@ import { DashboardView } from "./dashboard-view";
 import { AccountsView } from "./accounts/accounts-view";
 import { AccountManagement, AdminLanding } from "./admin-views";
 import type { AdminSession } from "../../domain/admin-auth";
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 it("uses semantic slash breadcrumbs for page context without a corrupted separator", () => {
   render(
     <ThemeProvider>
@@ -146,6 +149,13 @@ it("keeps result status consistent and binds native security forms to their own 
   expect(within(row).getByText("Status: Disabled")).toBeTruthy();
   expect(within(row).queryByText("Status: Active")).toBeNull();
   expect(
+    within(row).getByRole("button", {
+      name: "Disable account",
+      description:
+        "This person will be signed out on every device and cannot sign in until another Administrator re-enables the account.",
+    }),
+  ).toBeTruthy();
+  expect(
     within(row).getByRole("heading", { name: "Example ^ Name" }),
   ).toBeTruthy();
   const target = row.querySelector(
@@ -153,9 +163,77 @@ it("keeps result status consistent and binds native security forms to their own 
   ) as HTMLInputElement;
   expect(target.value).toBe(accounts[0]!.id);
   expect(target.form!.getAttribute("action")).toBe("/api/admin/accounts");
-  for (const button of within(row).getAllByRole("button"))
+  for (const button of within(row).getAllByRole("button", {
+    name: /Revoke sessions|Enable account|Disable account/,
+  }))
     expect((button as HTMLButtonElement).disabled).toBe(true);
 });
+it("edits the signed-in account's roles together and keeps the warning in the dialog", async () => {
+  const user = userEvent.setup();
+  const save = vi.fn(async (_url: string, _request: RequestInit) =>
+    Response.json({ error: "The assigned roles changed." }, { status: 409 }),
+  );
+  vi.stubGlobal("fetch", save);
+  const account = {
+    id: "11111111-1111-4111-8111-111111111111",
+    name: "Ada Admin",
+    email: "ada@example.invalid",
+    disabled: false,
+    roles: ["Administrator" as const],
+  };
+  render(
+    <ThemeProvider>
+      <AccountManagement
+        accounts={[account]}
+        csrfToken="test-token"
+        signedInUserId={account.id}
+      />
+    </ThemeProvider>,
+  );
+  expect(
+    screen.getByRole("textbox", { name: "Assigned roles" }),
+  ).toHaveProperty("value", "Administrator");
+  await user.click(screen.getByRole("button", { name: "Edit roles" }));
+  const dialog = within(
+    screen.getByRole("dialog", {
+      name: "Edit roles for Ada Admin",
+      description: /Saving changes will sign you out on every device/,
+    }),
+  );
+  const apply = dialog.getByRole("button", {
+    name: "Save roles",
+  }) as HTMLButtonElement;
+  expect(apply.disabled).toBe(true);
+  const admin = dialog.getByRole("checkbox", {
+    name: "Administrator",
+  }) as HTMLInputElement;
+  expect(admin.checked).toBe(true);
+  await user.click(admin);
+  await user.click(dialog.getByRole("checkbox", { name: "Writer" }));
+  await user.click(dialog.getByRole("checkbox", { name: "Approver" }));
+  await user.click(apply);
+  expect(await dialog.findByRole("alert")).toHaveProperty(
+    "textContent",
+    "The assigned roles changed.",
+  );
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(save.mock.calls[0]?.[0]).toBe("/api/admin/accounts");
+  const form = save.mock.calls[0]?.[1].body as FormData;
+  expect(form.get("action")).toBe("set_roles");
+  expect(form.get("targetId")).toBe(account.id);
+  expect(form.getAll("expectedRoles")).toEqual(["Administrator"]);
+  expect(form.getAll("roles")).toEqual(["Writer", "Approver"]);
+  await user.click(dialog.getByRole("button", { name: "Cancel" }));
+  await user.click(await screen.findByRole("button", { name: "Edit roles" }));
+  expect(
+    (
+      within(screen.getByRole("dialog")).getByRole("checkbox", {
+        name: "Administrator",
+      }) as HTMLInputElement
+    ).checked,
+  ).toBe(true);
+});
+
 it.each([
   [["Approver"], true],
   [["Writer"], false],

@@ -14,6 +14,7 @@ import {
 import type { AdminSession } from "../../domain/admin-auth";
 import type { AccountSummary } from "../../domain/accounts";
 import { tokens } from "../design-tokens";
+import { AccountRoleEditor } from "./account-role-editor";
 export function AdminUnavailable() {
   return (
     <Container sx={{ py: tokens.layout.section }}>
@@ -180,13 +181,70 @@ export function AdminAccessDenied({
     </Container>
   );
 }
+const accountActions = [
+  {
+    value: "revoke_sessions",
+    label: "Revoke sessions",
+    own: "You will be signed out on every device and can sign in again right away.",
+    other:
+      "This person will be signed out on every device. If their account is active, they can sign in again right away.",
+  },
+  {
+    value: "enable",
+    label: "Enable account",
+    own: "Any existing sessions will be cleared. You will need to sign in again.",
+    other:
+      "Any existing sessions will be cleared. This person will need to sign in again after completing any pending setup.",
+  },
+  {
+    value: "disable",
+    label: "Disable account",
+    own: "You will be signed out on every device and cannot sign in until another Administrator re-enables your account.",
+    other:
+      "This person will be signed out on every device and cannot sign in until another Administrator re-enables the account.",
+  },
+];
+
+function AccountActionButtons({
+  accountId,
+  ownAccount,
+  disabled,
+}: {
+  accountId: AccountSummary["id"];
+  ownAccount: boolean;
+  disabled: boolean;
+}) {
+  return accountActions.map(({ value, label, own, other }) => {
+    const helpId = `account-${accountId}-${value}-help`;
+    return (
+      <Stack key={helpId}>
+        <Button
+          type="submit"
+          name="action"
+          value={value}
+          disabled={disabled}
+          aria-describedby={helpId}
+          sx={{ alignSelf: "flex-start" }}
+        >
+          {label}
+        </Button>
+        <Typography id={helpId} variant="body2" color="text.secondary">
+          {ownAccount ? own : other}
+        </Typography>
+      </Stack>
+    );
+  });
+}
+
 export function AccountManagement({
   accounts,
   csrfToken,
+  signedInUserId,
   listDescription = "Up to 100 most recently created accounts are shown.",
 }: {
   accounts: readonly AccountSummary[];
   csrfToken: string;
+  signedInUserId?: AdminSession["userId"];
   listDescription?: string;
 }) {
   return (
@@ -212,9 +270,8 @@ export function AccountManagement({
         </Typography>
         <Typography>
           Create an account with at least one role. A notification links to
-          setup; the user requests a code and sets their own password. Role
-          changes revoke existing sessions. Pending accounts do not count as
-          active administrators.
+          setup; the user requests a code and sets their own password. Pending
+          accounts do not count as active administrators.
         </Typography>
         <Stack
           component="form"
@@ -286,9 +343,11 @@ export function AccountManagement({
                   ? "Active"
                   : "Pending setup"}
             </Typography>
-            <Typography>
-              Roles: {account.roles.join(", ") || "No roles"}
-            </Typography>
+            <AccountRoleEditor
+              account={account}
+              csrfToken={csrfToken}
+              ownAccount={account.id === signedInUserId}
+            />
             <Stack
               component="form"
               action="/api/admin/accounts"
@@ -297,63 +356,11 @@ export function AccountManagement({
             >
               <input type="hidden" name="csrfToken" value={csrfToken} />
               <input type="hidden" name="targetId" value={account.id} />
-              <TextField
-                select
-                name="role"
-                label="Role"
-                defaultValue="Writer"
-                slotProps={{ select: { native: true } }}
-              >
-                <option value="Writer">Writer</option>
-                <option value="Approver">Approver</option>
-                <option value="Administrator">Administrator</option>
-              </TextField>
-              <Stack
-                direction="row"
-                useFlexGap
-                sx={{ flexWrap: "wrap", gap: 2 }}
-              >
-                <Button
-                  type="submit"
-                  name="action"
-                  value="grant_role"
-                  disabled={!csrfToken}
-                >
-                  Assign role
-                </Button>
-                <Button
-                  type="submit"
-                  name="action"
-                  value="revoke_role"
-                  disabled={!csrfToken}
-                >
-                  Revoke role
-                </Button>
-                <Button
-                  type="submit"
-                  name="action"
-                  value="revoke_sessions"
-                  disabled={!csrfToken}
-                >
-                  Revoke sessions
-                </Button>
-                <Button
-                  type="submit"
-                  name="action"
-                  value="enable"
-                  disabled={!csrfToken}
-                >
-                  Enable account
-                </Button>
-                <Button
-                  type="submit"
-                  name="action"
-                  value="disable"
-                  disabled={!csrfToken}
-                >
-                  Disable account
-                </Button>
-              </Stack>
+              <AccountActionButtons
+                accountId={account.id}
+                ownAccount={account.id === signedInUserId}
+                disabled={!csrfToken}
+              />
             </Stack>
           </Stack>
         ))}

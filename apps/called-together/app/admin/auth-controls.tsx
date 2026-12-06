@@ -41,9 +41,11 @@ export function AuthControls({
 }
 export function AccountControls({
   accounts,
+  signedInUserId,
   listDescription,
 }: {
   accounts: readonly AccountSummary[];
+  signedInUserId?: string;
   listDescription?: string;
 }) {
   const csrf = useCsrf();
@@ -57,6 +59,7 @@ export function AccountControls({
       )}
       <AccountManagement
         accounts={accounts}
+        signedInUserId={signedInUserId}
         csrfToken={csrf.csrfToken}
         listDescription={listDescription}
       />

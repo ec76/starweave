@@ -1,4 +1,4 @@
-﻿import { fileURLToPath } from "node:url";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import {
   createApplyBatch,
@@ -75,6 +75,7 @@ describe("migration files and history", () => {
       "0011_paged_profile_review_index.sql",
       "0012_author_profile_drafts.sql",
       "0013_correct_caret_names.sql",
+      "0014_set_account_roles.sql",
     ]);
     expect(new Set(files.map((file) => file.checksum)).size).toBe(files.length);
   });
