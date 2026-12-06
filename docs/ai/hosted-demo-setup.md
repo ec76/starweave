@@ -178,6 +178,12 @@ npm.cmd run db:migrate:called-together -- --env-file=.env.demo --apply
 npm.cmd run db:status:called-together -- --env-file=.env.demo
 ```
 
+Migration 0012 (author profile drafts, #69) replaces
+`dbo.AuthorProfileOperation` in place, so its `EXECUTE` grant carries over and no
+new grant is needed. Profile editing works only when the deployed app and the
+database agree: apply 0012 right after the Render deploy that contains it.
+Between the two, profile pages show an error but change nothing.
+
 ### Apply and verify runtime permissions
 
 In SSMS, connect directly to `sqldb-called-together-demo` using SQL Server

@@ -107,20 +107,24 @@ it("approves even when the page's sign-out control also needs a token", async ()
   };
   const profile: ProfileHistory = {
     id: "profile",
-    latestRevisionId: "rev-1",
     approvedRevisionId: null,
     openSubmissionId: "sub-1",
     ownerActorId: "writer",
-    revisions: [revision],
+    draft: null,
+    approvedVersions: [],
     submissions: [
       {
         id: "sub-1",
         revisionId: "rev-1",
+        submittedByActorId: "writer",
         submittedBy: "Writer",
         submittedAt: "2026-12-01T11:00:00.000Z",
         decision: null,
+        withdrawnAt: null,
       },
     ],
+    contributorActorIds: [],
+    submittedRevisions: [revision],
   };
   const user = userEvent.setup();
   renderWithProviders(
@@ -137,7 +141,7 @@ it("approves even when the page's sign-out control also needs a token", async ()
   const before = server.issued();
   await user.click(approve);
   expect((await screen.findByRole("status")).textContent).toContain(
-    "approved and published",
+    "Approved and published",
   );
   // The click fetched a new token and posted exactly that one.
   expect(server.issued()).toBe(before + 1);

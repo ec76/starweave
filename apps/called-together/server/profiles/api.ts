@@ -8,14 +8,15 @@ import { profiles } from "./repository";
 import { profileService } from "./service";
 
 const failure: Record<string, string> = {
-  save: "Profile could not be saved. Keep your edits and try again.",
+  autosave: "Profile could not be saved. Your edits are kept; try again.",
+  copy_to_draft: "That version could not be copied. Try again.",
   submit: "Profile could not be submitted. Try again.",
   approve: "Review could not be recorded. Try again.",
   request_changes: "Review could not be recorded. Try again.",
 };
-/** One POST per profile action; `action` defaults to save for older clients. */
+/** One POST per profile action (app ADR 0002). */
 export async function profilePost(request: Request) {
-  let action = "save";
+  let action = "autosave";
   try {
     // Profile fields permit Unicode prose; retain a bounded body while allowing
     // the documented field lengths at their maximum UTF-8 representation.
@@ -25,19 +26,34 @@ export async function profilePost(request: Request) {
         { error: "Invalid profile request. Reload and try again." },
         403,
       );
-    const requested = form.get("action") ?? "save";
+    const requested = form.get("action");
+    // Pages from before autosave sent "save" (or no action): ask for a reload.
+    if (requested === null || requested === "save")
+      return adminJson({ error: "Reload the page to keep editing." }, 400);
     if (typeof requested !== "string" || !(requested in failure))
       return adminJson({ error: "Invalid profile action." }, 400);
     action = requested;
     const session = await requestAdminSession(request);
     const service = profileService(profiles);
-    if (action === "save") {
-      const revisionId = await service.save(session, form);
-      return adminJson({ saved: true, revisionId });
+    if (action === "autosave") {
+      const draft = await service.autosave(session, form);
+      return adminJson({
+        saved: true,
+        profileId: draft.profileId,
+        rowVersion: draft.rowVersion,
+      });
+    }
+    if (action === "copy_to_draft") {
+      const draft = await service.copyToDraft(session, form);
+      return adminJson({ copied: true, rowVersion: draft.rowVersion });
     }
     if (action === "submit") {
-      const submissionId = await service.submit(session, form);
-      return adminJson({ submitted: true, submissionId });
+      const draft = await service.submit(session, form);
+      return adminJson({
+        submitted: true,
+        submissionId: draft.submissionId,
+        rowVersion: draft.rowVersion,
+      });
     }
     await service.review(session, form);
     return adminJson({ reviewed: action });

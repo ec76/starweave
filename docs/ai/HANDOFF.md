@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-05 by Claude Code (demo feedback after E1a: #67–#71)
+Updated: 2026-12-05 by Claude Code (E1b #69 implemented on `claude/profile-draft`)
 
 ## Current state
 
@@ -50,6 +50,43 @@ Updated: 2026-12-05 by Claude Code (demo feedback after E1a: #67–#71)
 
 ## In progress
 
+- Codex reviewed [PR #76](https://github.com/ec76/starweave/pull/76#issuecomment-7451089388)
+  at `e00fd7c`. All 33 focused tests passed. The review flags submit validation
+  drift, rejected capitalization-only edits, premature withdrawal feedback,
+  lock timeouts that force reload, and the outstanding #26–#30 and E2–E5 updates.
+  Claude addressed all eight findings on the branch: submit validates the
+  token-bound draft with the editor's rules, a stale submit gets the reload
+  state, Draft Status is announced, `DraftSave`/`DraftSubmit` replace
+  `DraftWrite`, the no-change check uses a binary collation, withdrawal shows
+  as pending until the save is confirmed, lock timeouts are 53503/503 (Retry),
+  and #27–#30 (comment on #26) plus TASKS E2–E5 follow ADR 0002. Fixture and
+  probes rerun on local Docker.
+- Codex re-reviewed `d0ccf61` in [PR #76](https://github.com/ec76/starweave/pull/76#issuecomment-7451207693).
+  All 37 focused tests passed. All four spec findings are addressed. The review
+  flags the remaining photo URL validation mismatch and the local migration
+  checksum change. Claude fixed both: the submit rule now also requires a
+  literal `https://` prefix, matching SQL (test added). Claude had hand-edited
+  the local dev database's 0012 procedure and checksum, which
+  `database/README.md` forbids. With the owner's approval, `called_together`
+  was dropped and rebuilt with the normal runner (0001–0012) and a fresh local
+  admin (`admin@example.invalid`, set up again through Mailpit). No other
+  database ever had the earlier 0012, so no forward migration is needed.
+- E1b (#69, Claude, `claude/profile-draft`): migration 0012 (draft, withdrawals,
+  contributors, procedure actions `autosave`, `submit`, `copy_to_draft`; `save`
+  removed), server and API, `use-autosave.ts`, editor with Draft Status and a
+  single Submit button, approved-versions dialog with Copy into draft, review
+  wording, activity types. App ADR 0002 amended: submit snapshots the draft
+  instead of storing a token. Unit tests, lint, types and builds pass. SQL
+  verified 2026-12-05 on local Docker (`ct_draft_migration_test`): migrations
+  0001–0012, scripts 02–06, 09, `10-profiles.sql` and probes 11–22 pass. Both
+  outcomes of the edit-versus-approval race were observed. A third database
+  (`ct_legacy_migration_test`) had main's 0001–0011 plus the E1 fixture and
+  four review states, then 0012. Every profile got a draft. Withdrawal,
+  changes-requested and contributor carry-over matched ADR 0002, and the
+  converted rows worked with the new procedure. Lock scripts 07/08 not rerun
+  (unchanged). The owner tried the editor against local SQL (https dev server,
+  bootstrapped local admin): autosave, submit, request changes, approve,
+  approved versions with Copy into draft, and the two-tab conflict all work.
 - Owner demo feedback 2026-12-05 after E1a (#66, merged): issues #67 (caret
   name), #68 (header), #69 (single autosaved draft, owner decisions; applies to
   articles too), #70 (nav markers), #71 (author picker; Add author creates a guest byline, no account).
@@ -90,8 +127,9 @@ Updated: 2026-12-05 by Claude Code (demo feedback after E1a: #67–#71)
 2. Owner: merge #75 (phone header without the page title). Codex reviewed it
    at `4d608eb` (10 shell tests passed); its one finding, a heading for the
    Author profiles error state, is fixed. #74 (app ADR 0002) merged 2026-12-05.
-3. Claude: plan E1b (#69) in plan mode, and update #26–#30 and tasks E2–E5 to
-   ADR 0002. E2 waits for E1b.
+3. Claude: verify 0012 on local Docker SQL, then open the E1b PR (Codex reviews
+   SQL). After merge the owner deploys and applies 0012 on the demo
+   (`hosted-demo-setup.md`). Update #26–#30 and tasks E2–E5 to ADR 0002.
 4. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
 
 ## Owner prerequisites

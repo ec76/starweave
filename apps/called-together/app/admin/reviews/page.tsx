@@ -43,11 +43,11 @@ export default async function ReviewsPage({
           (value) => value.id === profile.openSubmissionId,
         );
         const { selfApproval, allowed } = reviewIndependence(session, {
-          createdByActorId:
-            profile.revisions.find(
-              (value) => value.id === submission?.revisionId,
-            )?.actorId ?? null,
           ownerActorId: profile.ownerActorId,
+          authorActorIds: [
+            submission?.submittedByActorId ?? null,
+            ...profile.contributorActorIds,
+          ],
         });
         content = (
           <ProfileReview

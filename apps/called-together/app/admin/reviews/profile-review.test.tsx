@@ -21,25 +21,31 @@ const revision = (id: string, number: number, displayName: string) => ({
   actorId: "writer-actor",
   savedAt: "2026-12-01T10:00:00.000Z",
 });
+const approved = (id: string, number: number, displayName: string) => ({
+  ...revision(id, number, displayName),
+  approvedBy: "Approver One",
+  approvedAt: "2026-11-30T10:00:00.000Z",
+});
 const profile: ProfileHistory = {
   id: "profile",
-  latestRevisionId: "rev-2",
   approvedRevisionId: "rev-1",
   openSubmissionId: "sub-2",
   ownerActorId: "writer-actor",
-  revisions: [
-    revision("rev-2", 2, "Submitted name"),
-    revision("rev-1", 1, "Public name"),
-  ],
+  draft: null,
+  approvedVersions: [approved("rev-1", 1, "Public name")],
   submissions: [
     {
       id: "sub-2",
       revisionId: "rev-2",
+      submittedByActorId: "writer-actor",
       submittedBy: "Writer",
       submittedAt: "2026-12-01T11:00:00.000Z",
       decision: null,
+      withdrawnAt: null,
     },
   ],
+  contributorActorIds: [],
+  submittedRevisions: [revision("rev-2", 2, "Submitted name")],
 };
 const stubFetch = (post: () => Response) => {
   const fetcher = vi.fn(async (_url: string, options?: RequestInit) =>
@@ -65,12 +71,13 @@ it("shows the submitted snapshot beside the public profile and approves that exa
   expect(
     screen.getAllByText("Public display name: Submitted name").length,
   ).toBeGreaterThan(0);
-  expect(screen.getByText("Currently public: revision 1")).toBeTruthy();
+  expect(screen.getByText("Currently public")).toBeTruthy();
+  expect(screen.getByText("Public display name: Public name")).toBeTruthy();
   const approve = screen.getByRole("button", { name: "Approve and publish" });
   await vi.waitFor(() => expect(approve.hasAttribute("disabled")).toBe(false));
   await user.click(approve);
   expect((await screen.findByRole("status")).textContent).toContain(
-    "Revision 2 approved and published.",
+    "Approved and published.",
   );
   expect(posted(fetcher)).toMatchObject({
     action: "approve",
@@ -168,7 +175,7 @@ it("lists pending and reviewed profiles with links to their history", () => {
     screen.getByRole("link", { name: "Reviewed name" }).getAttribute("href"),
   ).toBe("/admin/reviews?profile=reviewed");
   expect(
-    screen.getByText(/revision 1 changes requested by Approver One/),
+    screen.getByText(/Latest decision: changes requested by Approver One/),
   ).toBeTruthy();
   expect(
     screen.queryByRole("navigation", { name: "Reviewed profile pages" }),
@@ -184,6 +191,7 @@ it("keeps a completed review inspectable without a decision form", () => {
         ...profile,
         openSubmissionId: null,
         approvedRevisionId: "rev-2",
+        approvedVersions: [approved("rev-2", 2, "Submitted name")],
         submissions: [
           {
             ...profile.submissions[0]!,
@@ -205,7 +213,7 @@ it("keeps a completed review inspectable without a decision form", () => {
     "Review history: Submitted name",
   );
   expect(screen.getByText("Looks right.")).toBeTruthy();
-  expect(screen.getByText("Biography: Biography 1")).toBeTruthy();
+  expect(screen.getByText("Biography: Biography 2")).toBeTruthy();
   expect(
     screen.queryByRole("button", { name: "Approve and publish" }),
   ).toBeNull();
