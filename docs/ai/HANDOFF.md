@@ -1,9 +1,13 @@
 # Handoff
 
-Updated: 2026-12-05 by Claude Code (E1b #69 implemented on `claude/profile-draft`)
+Updated: 2026-12-06 by Codex (Called Together glossary audit and corrections)
 
 ## Current state
 
+- The Called Together glossary audit and corrections are complete on
+  `codex/called-together-glossary`. The glossary describes the self-approval
+  rule, activity events, and the planned Guest Author from #71. #71 still
+  tracks implementation of the author picker and guest bylines.
 - Repository lives at `C:\dev\starweave`. OneDrive is uninstalled (H3); its old
   folder holds nothing missing here and can be deleted.
 - Shared AI context: `AGENTS.md` (source of truth), `CLAUDE.md`, `docs/ai/`
