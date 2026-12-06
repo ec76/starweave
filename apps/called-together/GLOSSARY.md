@@ -36,11 +36,15 @@ owning **Account** or is a **Guest Author**.
 _Avoid_: User
 
 **Guest Author**:
-An **Author** with no owning **Account**, managed by **Administrators**.
-Guest authors are planned in [#71](https://github.com/ec76/starweave/issues/71).
+An **Author** with no owning **Account**, added and managed by **Administrators**
+who are also **Writers**.
+Guest authors are planned in [#71](https://github.com/ec76/starweave/issues/71);
+see [ADR 0003](docs/adr/0003-guest-authors-and-unique-author-names.md).
 
 **Author Profile**:
 The public information about an **Author** (name, biography, photo, affiliation).
+An **Author**'s name, in its **Draft** or **Published Version**, is used by no other
+**Author**; names that differ only in letter case or spacing count as the same.
 _Avoid_: Bio, user profile
 
 **Article**:
