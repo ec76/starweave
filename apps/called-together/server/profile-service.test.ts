@@ -20,7 +20,7 @@ const fake = (
   autosave: vi.fn(),
   copyToDraft: vi.fn(),
   read: vi.fn(),
-  list: vi.fn(),
+  search: vi.fn(),
   submit: vi.fn(),
   reviewQueue: vi.fn(),
   readForReview: vi.fn(),
@@ -354,4 +354,43 @@ it("validates the reviewed-profile page before querying", async () => {
       "Invalid review page",
     );
   expect(reviewQueue).toHaveBeenCalledOnce();
+});
+
+it.each(
+  [[], ["Writer"], ["Administrator"], ["Writer", "Approver"]].map((roles) => ({
+    roles: roles as AdminSession["roles"],
+  })),
+)(
+  "refuses author search without both Administrator and Writer: $roles",
+  ({ roles }) => {
+    const repository = fake();
+    expect(() =>
+      profileService(repository).search({ ...session, roles }, "", "1"),
+    ).toThrow("Access required");
+    expect(repository.search).not.toHaveBeenCalled();
+  },
+);
+
+it("searches authors for an Administrator+Writer with trimmed text and a validated page", async () => {
+  const page = { authors: [], hasMore: false };
+  const search = vi.fn(async () => page);
+  const service = profileService(fake({ search }));
+  const admin = { ...session, roles: ["Administrator", "Writer"] } as const;
+  expect(
+    await service.search({ ...admin, roles: [...admin.roles] }, "  doe ", "2"),
+  ).toBe(page);
+  expect(search).toHaveBeenCalledWith("session", "doe", 2);
+  for (const [q, p] of [
+    ["x".repeat(201), "1"],
+    ["bell", "1"],
+    [["a", "b"], "1"],
+    ["", "0"],
+    ["", "10001"],
+    ["", "1.5"],
+    ["", ["1"]],
+  ] as const)
+    expect(() =>
+      service.search({ ...admin, roles: [...admin.roles] }, q, p),
+    ).toThrow("Invalid author search");
+  expect(search).toHaveBeenCalledOnce();
 });

@@ -3,7 +3,9 @@ import sql from "mssql";
 import { database } from "../database";
 import {
   ProfileError,
+  authorSearchPageSize,
   type ApprovedVersion,
+  type AuthorSearchPage,
   type DraftStatus,
   type PendingProfile,
   type ProfileReviewQueue,
@@ -25,6 +27,7 @@ interface OperationInput {
   submissionId?: string;
   feedback?: string | null;
   page?: number;
+  query?: string;
 }
 async function operation(
   sessionId: string,
@@ -46,7 +49,8 @@ async function operation(
         sql.VarBinary(8),
         input.rowVersion ? Buffer.from(input.rowVersion.slice(2), "hex") : null,
       )
-      .input("RevisionId", sql.UniqueIdentifier, input.revisionId ?? null);
+      .input("RevisionId", sql.UniqueIdentifier, input.revisionId ?? null)
+      .input("Query", sql.NVarChar(200), input.query ?? null);
     const content = input.content;
     if (content)
       request
@@ -169,8 +173,19 @@ export const profiles: ProfileRepository = {
       ).recordset[0],
     );
   },
-  async list(sessionId) {
-    return (await operation(sessionId, "list")).recordset;
+  async search(sessionId, query, page): Promise<AuthorSearchPage> {
+    const rows = (await operation(sessionId, "search", { query, page }))
+      .recordset as Record<string, unknown>[];
+    return {
+      authors: rows.slice(0, authorSearchPageSize).map((row) => ({
+        id: String(row.id),
+        displayName: String(row.displayName),
+        guest: Boolean(row.guest),
+        own: Boolean(row.own),
+        affiliation: text(row.affiliation) ?? "",
+      })),
+      hasMore: page < 10000 && rows.length > authorSearchPageSize,
+    };
   },
   read: (sessionId, id) => readHistory(sessionId, "read", id),
   async submit(sessionId, id, rowVersion): Promise<DraftSubmit> {

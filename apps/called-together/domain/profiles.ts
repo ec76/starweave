@@ -126,9 +126,33 @@ export function publicVersion(history: ProfileHistory | null) {
     ) ?? null
   );
 }
-export interface ProfileSummary {
+/** An Author as the picker shows it (#84). */
+export interface AuthorOption {
   id: string;
   displayName: string;
+  /** An Author with no owning Account (app ADR 0003). */
+  guest: boolean;
+  /** The caller's own profile. */
+  own: boolean;
+  affiliation: string;
+}
+export const authorSearchPageSize = 20;
+export interface AuthorSearchPage {
+  authors: AuthorOption[];
+  hasMore: boolean;
+}
+/** The picker's option for an open profile, from its history. */
+export function authorOption(
+  history: ProfileHistory,
+  actorId: string,
+): AuthorOption {
+  return {
+    id: history.id,
+    displayName: history.draft?.displayName ?? "",
+    guest: history.ownerActorId === null,
+    own: history.ownerActorId?.toLowerCase() === actorId.toLowerCase(),
+    affiliation: history.draft?.affiliation ?? "",
+  };
 }
 export interface PendingProfile {
   id: string;
