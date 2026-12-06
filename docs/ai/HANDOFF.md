@@ -66,6 +66,14 @@ Updated: 2026-12-06 (E1b live on the demo and Called Together glossary correctio
 
 ## In progress
 
+- Codex reviewed [PR #80](https://github.com/ec76/starweave/pull/80#issuecomment-7463503552)
+  at `13d085b`. All 27 focused operator tests passed. The review calls for
+  scoping migration 0013 to the affected Administrator and their history,
+  preserving the actor timestamp, and verifying the signed-in demo header.
+  H11 remains open for Claude and the owner. Claude fixed all three: 0013 now
+  matches only the exact `^Eric^ Crews^` (binary) and corrects history rows only
+  for the actors that carried it, leaves `UpdatedAt` alone, and the rollout adds
+  the signed-in header check. Rerun on local Docker with targets and decoys.
 - Owner demo feedback 2026-12-05 after E1a (#66, merged): issues #67 (caret
   name), #68 (header), #69 (single autosaved draft, owner decisions; applies to
   articles too), #70 (nav markers), #71 (author picker; Add author creates a guest byline, no account).

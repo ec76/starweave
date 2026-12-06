@@ -169,3 +169,26 @@ confirmed five revisions and the same new head. Final inspection confirmed
 unchanged migration history including timestamps, no rollback probe residue,
 zero open transactions and an empty bootstrap database. Fictional fixtures were
 retained. No migrations were newly applied, and no databases were reset or dropped.
+
+## Caret name correction (#67, migration 0013)
+
+A one-time data correction. The demo Administrator's display name was stored
+with cmd.exe escape carets; bootstrap now refuses carets. 0013 changes only the
+exact value `^Eric^ Crews^` (binary comparison) to `Eric Crews`: on
+`AuthUsers.name` and `EditorialActors.DisplayName`, then on the history name
+copies (`AuthorProfileRevisions.SavedByName`,
+`AuthorProfileSubmissions.SubmittedByName`,
+`AuthorProfileReviewDecisions.ReviewerName`) only where the recorded actor ID is
+one of those corrected actors. Other names, including other names with carets,
+are untouched. The history tables' immutability triggers are disabled only around
+those updates, inside the migration transaction, and re-enabled before it
+commits. No other column changes, and the migration is a no-op where the value
+does not occur.
+
+Verified on local Docker with targets and decoys: the target accounts, actors and
+their saved versions, submissions and decisions were corrected; accounts named
+`^` and another actor's history rows with the same text were unchanged; all
+immutability triggers were enabled afterwards and a history update still failed
+with 53320. The runner applied 0001–0013 to a fresh database with 0 pending.
+Rollout: apply on the demo, confirm `db:status` reports 0 pending, then sign in
+and check the header and review history show `Eric Crews`.
