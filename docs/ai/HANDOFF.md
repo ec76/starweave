@@ -1,134 +1,62 @@
 # Handoff
 
-Updated: 2026-12-06 (E1b live on the demo and Called Together glossary corrections merged)
+Updated: 2026-12-06 by Claude Code (E1b and the caret name fix live on the demo)
 
 ## Current state
 
-- The Called Together glossary audit and corrections merged in #78.
-  The glossary describes the self-approval
-  rule, activity events, and the planned Guest Author from #71. #71 still
-  tracks implementation of the author picker and guest bylines.
-- Repository lives at `C:\dev\starweave`. OneDrive is uninstalled (H3); its old
-  folder holds nothing missing here and can be deleted.
-- Shared AI context: `AGENTS.md` (source of truth), `CLAUDE.md`, `docs/ai/`
-  (Codex briefs in `docs/ai/briefs/`), `docs/adr/` (0001 leave Azure, 0002 retire
-  Azure hosting, 0003 hosted demo), `.claude/` settings, commands and formatter hook.
-- `apps/web` deploys to Cloudflare: https://starweave-web.eric-crews.workers.dev.
-- Called Together demo is live on Render: https://called-together-demo.onrender.com
-  (ADR 0003), backed by an Azure SQL free-offer database (Central US) in a new
-  pay-as-you-go subscription with a $1 budget alert. A green `main` run that
-  selects Called Together calls the Render deploy hook (#46).
-- Demo owner-verified 2026-12-04: migrations 0001–0008, `ct_runtime` permissions,
-  health and articles APIs, bootstrap via Resend, sign-in, `/admin`, sign-out.
-- SQL firewall admits only Render's ranges; CI only sees the deploy hook accepted.
-- The old Azure subscription is disabled and is deleted on 2027-01-01 (ADR 0002).
-- `.claude/**`, `CLAUDE.md` and the local developer scripts
-  (`scripts/local-database.mjs`, `scripts/local-runtime-permissions.mjs` and tests)
-  no longer deploy (H6 #52, H9 #58). Render deployed `84bed47` (#58); cost $0.
-- Brief workflow (#57): `/codex-brief` prints the brief only; Codex saves it to
-  `docs/ai/briefs/<id>.md` in its own PR. `/handoff` starts a fresh branch when
-  the current one is merged. Codex and Claude shared one checkout this session:
-  give Codex its own worktree (`git worktree add ../starweave-codex main`).
-- Local runtime-permission check (A6, #54): `npm run db:runtime-permissions:called-together`
-  (passed 2026-12-04). Local scripts need `apps/called-together/.env.local` (or `.off`).
-- Merged 2026-12-03/04: #44 A7, #45 npm range, #46 A8, #48 H7, #49–#50 briefs and
-  A10, #51 H4, #52 H6, #53 handoff, #54 A6, #55 handoff, #56 H9 brief, #57 brief
-  workflow, #58 H9. Owner 2026-12-04: merged branches deleted (H5), Vercel
-  removed (H8). H2/H3: no TODO/FIXME/HACK in source here or in the OneDrive copy.
-- #23 reviewed 2026-12-04: decisions on the issues, `GLOSSARY-MAP.md`, app ADR 0001.
-  Matt Pocock's skills are plugins in Claude Code and Codex; stashes dropped.
-- E1 (#26) merged as #63 on 2026-12-05: migrations 0009–0011 (profile
-  submissions, review decisions, profile activity events, paged reviewed-profile
-  index), review actions in `dbo.AuthorProfileOperation`, `/admin/reviews` for
-  Approvers, self-approval rule (`reviewIndependence` /
-  `requireIndependentApprover`). SQL fixture and concurrency probes passed on a
-  disposable database; disposable databases dropped.
-- Demo updated 2026-12-05 (owner): 0009–0011 applied, `ct_runtime` granted
-  EXECUTE on `dbo.AuthorProfileOperation`, temporary firewall rule removed.
-  Owner submitted and approved a profile on the demo.
-- Account actions (role changes, revoke sessions, enable, disable) sign the
-  account out by design; H10 adds the missing warning.
-- Auto mode refuses some database writes (`db:migrate --apply`, `sa` with the
-  root `.env`); the owner runs those with `!` when asked. Use Bash syntax with
-  `!`; the owner's terminal is PowerShell.
-- E1b (#69) merged 2026-12-06 as #76: migration 0012 (one autosaved draft per
-  profile, withdrawals, contributors; procedure actions `autosave`, `submit`,
-  `copy_to_draft`, `save` removed), Draft Status editor with a single Submit,
-  approved-versions dialog with Copy into draft. App ADR 0002 amended (submit
-  snapshots the draft). SQL fixture, probes 11–22 and legacy conversion passed on
-  local Docker; Codex reviewed three rounds, no open findings. #77 logs why the
-  profile and review pages fail (error type, SQL number, short message).
-- Demo 2026-12-06 (owner): 0012 applied, owner walk-through passed (autosave,
-  submit, request changes, approve, Copy into draft). The first "applied" did not
-  reach the demo; the deployed code then failed with SQL 8145 (no
-  `@ExpectedRowVersion`), found through #77's log. Always confirm
-  `db:status -- --env-file=.env.demo` reports 0 pending before testing.
+- Repo at `C:\dev\starweave`. Shared AI context: `AGENTS.md` (source of truth),
+  `CLAUDE.md`, `docs/ai/` (briefs in `docs/ai/briefs/`), `docs/adr/`, `.claude/`.
+  Codex and Claude share one checkout: give Codex its own worktree
+  (`git worktree add ../starweave-codex main`).
+- `apps/web` deploys to Cloudflare (https://starweave-web.eric-crews.workers.dev).
+  Called Together demo runs on Render (https://called-together-demo.onrender.com,
+  ADR 0003) with the Azure SQL free offer; a green `main` run calls the Render
+  deploy hook. SQL firewall admits only Render; the owner adds a temporary rule
+  for migrations. Old Azure subscription is deleted on 2027-01-01 (ADR 0002).
+- Demo database: migrations 0001–0013 applied (owner, 2026-12-06), `ct_runtime`
+  has EXECUTE on `dbo.AuthorProfileOperation`. Always confirm
+  `db:status -- --env-file=.env.demo` reports 0 pending before testing: the
+  runner changes nothing without `--apply` or when the firewall refuses (`ELOGIN`).
+- Merged 2026-12-05/06: E1 review (#63), CSRF token (#64), E1a (#66), header
+  (#72, #75), bootstrap caret guard (#73), app ADR 0002 (#74), E1b one autosaved
+  draft per profile (#76), page error logging (#77), glossary audit (#78), handoff
+  (#79), 0013 caret name correction (#80).
+- E1b on the demo: owner walk-through passed (autosave, submit, request changes,
+  approve, Copy into draft). #77 logs why profile and review pages fail (error
+  type, SQL number, short message) to Render's logs; that found SQL 8145 when
+  0012 had not reached the demo.
+- #67: 0013 changed only the exact `^Eric^ Crews^` to `Eric Crews` on the account,
+  its actor and that actor's profile history (immutability triggers disabled
+  only around those updates). Owner confirmed the header and history. #67 stays
+  open for the PowerShell runbook item; the cause is not reproduced.
+- The glossary (#78) describes the self-approval rule, activity events and the
+  planned Guest Author from #71.
+- Local dev: Docker SQL (`called_together`, rebuilt 2026-12-06 with the runner).
+  HTTPS dev server on port 3001 via `process.loadEnvFile('.env.local.off')`;
+  local admin `admin@example.invalid` via Mailpit (http://127.0.0.1:8025).
+  Local `called_together` still has 0013 pending (no-op). Disposable
+  `ct_*_migration_test` and `ct_a6_verification` databases can be dropped.
+- Auto mode refuses some database writes; the owner runs them with `!` (Bash
+  syntax) or in PowerShell with `npm.cmd`. Account actions sign the account out
+  by design; H10 adds the warning.
 
 ## In progress
 
-- Codex reviewed [PR #80](https://github.com/ec76/starweave/pull/80#issuecomment-7463503552)
-  at `13d085b`. All 27 focused operator tests passed. The review calls for
-  scoping migration 0013 to the affected Administrator and their history,
-  preserving the actor timestamp, and verifying the signed-in demo header.
-  H11 remains open for Claude and the owner. Claude fixed all three: 0013 now
-  matches only the exact `^Eric^ Crews^` (binary) and corrects history rows only
-  for the actors that carried it, leaves `UpdatedAt` alone, and the rollout adds
-  the signed-in header check. Rerun on local Docker with targets and decoys.
-- Owner demo feedback 2026-12-05 after E1a (#66, merged): issues #67 (caret
-  name), #68 (header), #69 (single autosaved draft, owner decisions; applies to
-  articles too), #70 (nav markers), #71 (author picker; Add author creates a guest byline, no account).
-  #72 (`claude/admin-header-and-name`) fixes #68 after Codex review: one
-  breadcrumb at every width, an Account menu below `md`. #73
-  (`claude/bootstrap-caret-guard`) guards #67, split out of #72.
-- #64 merged 2026-12-05: one shared CSRF token per admin page. Fixes the
-  intermittent "Invalid profile request" on save, submit and approve (two token
-  fetches raced and replaced the cookie). Renewal timed from the request, a
-  separate expiry timer, request timeout and retry.
-- E1a (Claude, `claude/profile-save-feedback`): new client wrapper
-  `app/admin/profiles/profile-workspace.tsx` calls `router.refresh()` after save
-  or submit and shows a focused `ProfileNotice` that survives the editor's
-  remount. The reload and continue links are replaced by "Discard unsaved edits".
-  Unit tests and Storybook pass; not yet tried against a real Next server (local
-  SQL or the demo). E3 reuses this pattern for articles.
-- Codex reviewed E1a in [PR #66](https://github.com/ec76/starweave/pull/66#issuecomment-7442231261).
-  All nine focused editor tests passed. The review found cases where a refreshed
-  confirmation can name the wrong revision, stay pending, or disappear before focus.
-  Claude fixed all three: the API now returns the saved `revisionId` and the
-  `submissionId`; the notice names that revision, confirms a submission once
-  it is in the history (even if already decided), and is cleared by edits only
-  after it has been shown. Callbacks are required; tests share fixtures (13 pass).
-  Still open: the design-system viewport, 200% text and keyboard checks.
-- Codex re-reviewed `8008ec3` in [PR #66](https://github.com/ec76/starweave/pull/66#issuecomment-7442335208).
-  All 13 focused editor tests passed. The individual fixes hold in those tests.
-  The follow-up flags overlapping saves and submit confirmations, draft loss when
-  a submit refresh brings in a newer revision, and stale copy after a fast decision.
-  Claude fixed these by locking edits, Save and Submit from a successful write
-  until its refreshed data confirms it. The submit confirmation now only records
-  the submission. Buttons use the theme's 2.75rem minimum.
+| Task                             | Owner        | Branch | Notes                                                 |
+| -------------------------------- | ------------ | ------ | ----------------------------------------------------- |
+| #67 runbook (H11)                | Claude/owner | —      | Docs wait for a reproduced cause                      |
+| #71 author picker, guest bylines | Claude       | —      | Not started; begin with `/mattpocock-skills:grilling` |
 
 ## Next
 
-1. Owner: on the demo, check the header at 320, 390, 768 and 1440px, 200% text
-   and keyboard (#72 and #73 merged 2026-12-05). Confirm and correct the stored
-   name (#67); the PowerShell runbook update waits for its cause.
-2. Owner: merge #75 (phone header without the page title). Codex reviewed it
-   at `4d608eb` (10 shell tests passed); its one finding, a heading for the
-   Author profiles error state, is fixed. #74 (app ADR 0002) merged 2026-12-05.
-3. Claude: #70 (nav markers) or #71 (author picker), then E2 (articles on ADR 0002).
-4. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
-
-## Owner prerequisites
-
-| Prerequisite                                                                               | Needed by | Status                   |
-| ------------------------------------------------------------------------------------------ | --------- | ------------------------ |
-| Docker Desktop installed                                                                   | A3        | Done                     |
-| GitHub secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit) and `CLOUDFLARE_ACCOUNT_ID`  | A5        | Done                     |
-| Decision: replace or retire hosted Called Together                                         | A9, A10   | Done: retired (ADR 0002) |
-| Azure pay-as-you-go subscription, SQL free offer, Render service, `RENDER_DEPLOY_HOOK_URL` | A7a, A8   | Done (ADR 0003)          |
-
-Update the status here when a prerequisite is met; never record secret values.
+1. Claude: #71 (author picker; Add author creates a guest byline, no account) or
+   #70 (nav markers), then E2 (articles on app ADR 0002).
+2. Owner: on the demo, check the header at 320, 390, 768 and 1440px, 200% text
+   and keyboard (#72, #73, #75). Optionally migrate local `called_together`.
+3. Codex: H10 (account-action sign-in warnings); `/codex-brief H10` for a prompt.
 
 ## Owner checklists
 
-- Azure cleanup (A10, gate met 2026-12-03): [`azure-cleanup-checklist.md`](azure-cleanup-checklist.md).
+- Azure cleanup (A10): [`azure-cleanup-checklist.md`](azure-cleanup-checklist.md).
 - Hosted demo operations: [`hosted-demo-setup.md`](hosted-demo-setup.md).
+- Prerequisites (Docker, Cloudflare secrets, Render and Azure SQL): all done.
