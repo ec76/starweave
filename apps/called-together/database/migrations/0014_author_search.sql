@@ -35,18 +35,22 @@ BEGIN
   IF @Action IN (''read'',''autosave'',''search'',''submit'',''copy_to_draft'') AND @writer=0 THROW 53303,''Writer access required.'',1;
   IF @Action IN (''review_list'',''review_read'',''request_changes'',''approve'') AND @approver=0 THROW 53303,''Approver access required.'',1;
   -- Search: every Author, so an Administrator+Writer can pick any profile. The
-  -- name is the current Draft name (the Published name unless a rename is pending).
+  -- name is the current Draft name (the Published name unless a rename is
+  -- pending), or the Published name if the Draft name is blank. The
+  -- Authors.DisplayName copy is stale after creation and never read.
   IF @Action=''search''
   BEGIN
    IF @admin=0 THROW 53303,''Administrator access required.'',1;
    IF @Page IS NULL SET @Page=1;
    IF @Page<1 OR @Page>10000 THROW 53300,''Invalid search page.'',1;
    SET @Query=LTRIM(RTRIM(ISNULL(@Query,N'''')));
-   SELECT p.Id AS id,COALESCE(d.DisplayName,p.DisplayName) AS displayName,
+   SELECT p.Id AS id,n.Name AS displayName,
     CASE WHEN p.ActorId IS NULL THEN 1 ELSE 0 END AS guest,CASE WHEN p.ActorId=@actor THEN 1 ELSE 0 END AS own,
     d.Affiliation AS affiliation
     FROM dbo.Authors p LEFT JOIN dbo.AuthorProfileDrafts d ON d.AuthorId=p.Id
-    WHERE @Query=N'''' OR CHARINDEX(@Query,COALESCE(d.DisplayName,p.DisplayName) COLLATE Latin1_General_100_CI_AS)>0
+    LEFT JOIN dbo.AuthorProfileRevisions a ON a.AuthorId=p.Id AND a.Id=p.ApprovedProfileRevisionId
+    CROSS APPLY (SELECT COALESCE(d.DisplayName,a.DisplayName,N'''') AS Name) n
+    WHERE @Query=N'''' OR CHARINDEX(@Query,n.Name COLLATE Latin1_General_100_CI_AS)>0
     ORDER BY displayName,p.Id OFFSET ((@Page-1)*20) ROWS FETCH NEXT 21 ROWS ONLY;
    COMMIT; RETURN;
   END;

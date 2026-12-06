@@ -382,7 +382,7 @@ it("searches authors for an Administrator+Writer with trimmed text and a validat
   expect(search).toHaveBeenCalledWith("session", "doe", 2);
   for (const [q, p] of [
     ["x".repeat(201), "1"],
-    ["bell", "1"],
+    ["bell\u0007", "1"],
     [["a", "b"], "1"],
     ["", "0"],
     ["", "10001"],

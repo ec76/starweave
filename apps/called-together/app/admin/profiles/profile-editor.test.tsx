@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@repo/ui/test/render-with-providers";
 import { ProfileWorkspace } from "./profile-workspace";
@@ -294,7 +294,9 @@ const searchPage = {
   hasMore: false,
 };
 /** Answers author searches; records each search's query string. */
-const stubSearch = () => {
+const stubSearch = (
+  answer: (params: URLSearchParams) => unknown = () => searchPage,
+) => {
   const searches: URLSearchParams[] = [];
   vi.stubGlobal(
     "fetch",
@@ -303,7 +305,7 @@ const stubSearch = () => {
       if (parsed.pathname !== "/api/admin/profiles")
         return Response.json({ csrfToken: "a".repeat(43) });
       searches.push(parsed.searchParams);
-      return Response.json(searchPage);
+      return Response.json(answer(parsed.searchParams));
     }),
   );
   return searches;
@@ -369,4 +371,42 @@ it("shows a Writer alone their heading and editor with no picker", () => {
     screen.getByRole("heading", { level: 1, name: "Author profile: Pen name" }),
   ).toBeTruthy();
   expect(screen.queryByRole("combobox")).toBeNull();
+});
+
+it("loads the next page at the end of the list, keeping the first page", async () => {
+  const searches = stubSearch((params) =>
+    params.get("page") === "1"
+      ? { authors: searchPage.authors.slice(0, 1), hasMore: true }
+      : { authors: searchPage.authors.slice(1), hasMore: false },
+  );
+  const user = userEvent.setup();
+  renderWithProviders(
+    <ProfileWorkspace profile={history()} actorId="actor" canPickAuthor />,
+  );
+  await user.click(picker());
+  const listbox = await screen.findByRole("listbox");
+  await within(listbox).findByRole("option", { name: /Guest Zeta/ });
+  fireEvent.scroll(listbox);
+  await within(listbox).findByRole("option", { name: /Pen name \(me\)/ });
+  expect(
+    within(listbox).getByRole("option", { name: /Guest Zeta/ }),
+  ).toBeTruthy();
+  expect(searches.map((params) => params.get("page"))).toEqual(["1", "2"]);
+});
+
+it("starts a fresh search from no text each time the picker opens", async () => {
+  const searches = stubSearch();
+  const user = userEvent.setup();
+  renderWithProviders(
+    <ProfileWorkspace profile={history()} actorId="actor" canPickAuthor />,
+  );
+  await user.click(picker());
+  await user.keyboard("zeta");
+  await vi.waitFor(() => expect(searches.at(-1)?.get("q")).toBe("zeta"));
+  await user.keyboard("{Escape}");
+  await user.click(document.body);
+  // Closed, the box names the open profile again.
+  expect((picker() as HTMLInputElement).value).toBe("Pen name (me)");
+  await user.click(picker());
+  await vi.waitFor(() => expect(searches.at(-1)?.get("q")).toBe(""));
 });

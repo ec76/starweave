@@ -27,8 +27,10 @@ export const fetchAuthors: AuthorSearch = async (query, page) => {
 };
 
 /** "(me)" is a label for the caller's own profile, not part of the name. */
-export const authorLabel = (option: AuthorOption) =>
-  option.own ? `${option.displayName} (me)` : option.displayName;
+export const authorLabel = (option: AuthorOption) => {
+  const name = option.displayName || "Unnamed author";
+  return option.own ? `${name} (me)` : name;
+};
 
 const debounceMs = 250;
 
@@ -36,6 +38,10 @@ const debounceMs = 250;
  * Finds any Author by name for an Administrator who is also a Writer (#84).
  * Matching runs on the server a page at a time: typing searches after a short
  * pause, and scrolling to the end of the list loads the next page.
+ *
+ * The open profile is shown as the box's text, not as MUI's selected value:
+ * with a selected value, MUI scrolls the list to it (or to the top) whenever a
+ * page is appended. Opened, the box starts empty for a fresh search.
  */
 export function AuthorPicker({
   value,
@@ -47,37 +53,41 @@ export function AuthorPicker({
   search?: AuthorSearch;
 }) {
   const [open, setOpen] = useState(false);
-  // What the user typed; the selected name shown in the box is not a query.
-  const [query, setQuery] = useState("");
+  // What the user typed since opening.
+  const [typed, setTyped] = useState("");
+  const query = typed.trim();
   const [options, setOptions] = useState<AuthorOption[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   // Only the latest request may update the list.
-  const latest = useRef(0);
+  const latestRequest = useRef(0);
 
-  const load = async (text: string, number: number) => {
-    const request = ++latest.current;
+  const load = async (text: string, pageNumber: number) => {
+    const request = ++latestRequest.current;
     setLoading(true);
     setFailed(false);
     try {
-      const result = await search(text, number);
-      if (request !== latest.current) return;
+      const result = await search(text, pageNumber);
+      if (request !== latestRequest.current) return;
       setOptions((current) =>
-        number === 1 ? result.authors : [...current, ...result.authors],
+        pageNumber === 1 ? result.authors : [...current, ...result.authors],
       );
-      setPage(number);
+      setPage(pageNumber);
       setHasMore(result.hasMore);
     } catch {
-      if (request === latest.current) setFailed(true);
+      if (request === latestRequest.current) setFailed(true);
     } finally {
-      if (request === latest.current) setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     if (!open) return;
+    // A reply to the previous text must not land during the pause.
+    latestRequest.current++;
+    setLoading(true);
     const timer = setTimeout(() => void load(query, 1), debounceMs);
     return () => clearTimeout(timer);
     // load is recreated each render; the search reruns only for open and query.
@@ -101,17 +111,24 @@ export function AuthorPicker({
       onOpen={() => setOpen(true)}
       onClose={() => {
         setOpen(false);
-        setQuery("");
+        setTyped("");
+        setOptions([]);
+        setHasMore(false);
+        latestRequest.current++;
+        setLoading(false);
       }}
-      value={value}
+      value={null}
+      inputValue={open ? typed : value ? authorLabel(value) : ""}
       options={options}
       loading={loading}
       // The server already filtered: show its results as they are.
       filterOptions={(all) => all}
       getOptionLabel={authorLabel}
-      isOptionEqualToValue={(option, selected) => option.id === selected.id}
+      isOptionEqualToValue={(option, other) => option.id === other.id}
       onInputChange={(_event, text, reason) => {
-        if (reason === "input") setQuery(text.trim());
+        // Clearing empties the search; MUI's own resets are ignored.
+        if (reason === "input") setTyped(text);
+        else if (reason === "clear") setTyped("");
       }}
       onChange={(_event, option) => {
         if (option && option.id !== value?.id) onChoose(option);
@@ -144,6 +161,7 @@ export function AuthorPicker({
         <TextField
           {...params}
           label="Find an author"
+          placeholder={value ? authorLabel(value) : undefined}
           slotProps={{
             ...params.slotProps,
             input: {

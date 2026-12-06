@@ -350,6 +350,10 @@ END TRY BEGIN CATCH IF ERROR_NUMBER()<>53320 THROW; END CATCH;
 DECLARE @guest uniqueidentifier=NEWID(),@n int=1,@paging uniqueidentifier,@adminSession nvarchar(36),@adminId nvarchar(36);
 INSERT dbo.Authors(Id,Slug,DisplayName,ActorId) VALUES(@guest,LOWER(CONVERT(varchar(36),@guest)),N'Stale guest copy',NULL);
 INSERT dbo.AuthorProfileDrafts(AuthorId,DisplayName,Affiliation,Status) VALUES(@guest,N'Guest Zeta',N'Fictional college','editing');
+-- A Draft whose name was blanked: the stale copy still must not be searched.
+DECLARE @unnamed uniqueidentifier=NEWID();
+INSERT dbo.Authors(Id,Slug,DisplayName,ActorId) VALUES(@unnamed,LOWER(CONVERT(varchar(36),@unnamed)),N'Stale unnamed copy',NULL);
+INSERT dbo.AuthorProfileDrafts(AuthorId,Status) VALUES(@unnamed,'editing');
 WHILE @n<=25
 BEGIN
  SET @paging=NEWID();
@@ -374,7 +378,7 @@ IF (SELECT COUNT(*) FROM @found)<>1
  OR NOT EXISTS(SELECT 1 FROM @found WHERE id=@guest AND displayName=N'Guest Zeta' AND guest=1 AND own=0 AND affiliation=N'Fictional college')
  THROW 53466,'Search did not return the Guest Author with its flags and affiliation.',1;
 DELETE @found;
-INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=N'stale guest';
+INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=N'stale';
 IF EXISTS(SELECT 1 FROM @found) THROW 53467,'Search matched the stale Authors name copy.',1;
 INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=N'Private new';
 IF (SELECT COUNT(*) FROM @found WHERE own=1)<>1 OR (SELECT COUNT(*) FROM @found WHERE guest=1)<>0
@@ -383,7 +387,9 @@ IF (SELECT COUNT(*) FROM @found WHERE own=1)<>1 OR (SELECT COUNT(*) FROM @found 
 DELETE @found;
 -- No text: the first page of every Author in name order.
 INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=NULL;
-IF (SELECT COUNT(*) FROM @found)<>21 OR (SELECT MIN(displayName) FROM @found)<>N'Approved pen name'
+-- A blank name sorts first; the next is the first named Author.
+IF (SELECT COUNT(*) FROM @found)<>21 OR NOT EXISTS(SELECT 1 FROM @found WHERE id=@unnamed AND displayName=N'')
+ OR (SELECT MIN(displayName) FROM @found WHERE displayName<>N'')<>N'Approved pen name'
  THROW 53469,'An empty search did not return the first page of all Authors.',1;
 DELETE @found;
 BEGIN TRY
