@@ -192,9 +192,10 @@ Work in this order; one issue per branch.
       Do before E2.
 - [ ] **E1c `[claude]` #70 Navigation attention markers.** Review count for
       Approvers first; "Changes requested" marker after E1b.
-- [ ] **E1d `[claude]` #71 Administrator author picker and Add author.** Owner
-      decision 2026-12-05: Add author creates a guest byline with no account
-      (implications in #71). Blocked by E1b.
+- [ ] **E1d `[claude]` #71 Administrator author picker and Add author.** Design
+      agreed 2026-12-06 (app ADR 0003, #82); spec #83, built as tickets in order:
+      #84 picker with server search, #85 unique Author names, #86 Add author creates
+      a Guest Author. All change the profile procedure, so one at a time; SQL review.
 - [ ] **E2 `[claude]` #27 Write, autosave and privately preview articles.** One
       autosaved draft per article (app ADR 0002, as profiles in E1b): Tiptap
       editor, Draft Status, row-version token, server-side body validation and
