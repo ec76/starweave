@@ -286,8 +286,8 @@ BEGIN
   ELSE
   BEGIN
    -- read and review_read: 1) header with the draft, 2) approved versions (newest
-   -- first), 3) submissions with decisions and withdrawals, 4) the open
-   -- submission's contributors.
+   -- first), 3) submissions with decisions and withdrawals, 4) contributors
+   -- of the open submission.
    SELECT p.Id AS id,p.ApprovedProfileRevisionId AS approvedRevisionId,p.OpenProfileSubmissionId AS openSubmissionId,p.ActorId AS ownerActorId,
     d.Status AS status,d.RowVersion AS rowVersion,d.UpdatedAt AS updatedAt,
     COALESCE(d.DisplayName,N'''') AS displayName,COALESCE(d.Biography,N'''') AS biography,COALESCE(d.PhotoUrl,N'''') AS photoUrl,

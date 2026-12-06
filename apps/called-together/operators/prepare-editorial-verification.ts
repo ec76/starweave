@@ -311,9 +311,13 @@ PRINT 'One autosave applied; the other connection must show error 53309.';
     )
     .join("")})`;
     // Autosave a change with the current token, then submit with the new one.
-    const submitDraft = (name: string) => `DECLARE @token binary(8);
+    // A unique name keeps the draft different from the public profile, so the
+    // race probes can be repeated in the same disposable target.
+    const submitDraft = (
+      name: string,
+    ) => `DECLARE @token binary(8),@name nvarchar(120)=N'${name} '+LEFT(CONVERT(nvarchar(36),NEWID()),8);
 SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
-EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='autosave',@ProfileId=@profile,@ExpectedRowVersion=@token,@DisplayName=N'${name}';
+EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='autosave',@ProfileId=@profile,@ExpectedRowVersion=@token,@DisplayName=@name;
 SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
 EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='submit',@ProfileId=@profile,@ExpectedRowVersion=@token;`;
     const approvalPrepare = `

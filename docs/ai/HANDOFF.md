@@ -55,10 +55,15 @@ Updated: 2026-12-05 by Claude Code (E1b #69 implemented on `claude/profile-draft
   removed), server and API, `use-autosave.ts`, editor with Draft Status and a
   single Submit button, approved-versions dialog with Copy into draft, review
   wording, activity types. App ADR 0002 amended: submit snapshots the draft
-  instead of storing a token. Unit tests, lint, types and builds pass. **The SQL
-  has not run yet**: Docker Desktop was not running. Next: start it, migrate a
-  disposable local database, run `10-profiles.sql` and probes 11–22
-  (`database/profile-revisions.md`), then try the editor against local SQL.
+  instead of storing a token. Unit tests, lint, types and builds pass. SQL
+  verified 2026-12-05 on local Docker (`ct_draft_migration_test`): migrations
+  0001–0012, scripts 02–06, 09, `10-profiles.sql` and probes 11–22 pass. Both
+  outcomes of the edit-versus-approval race were observed. A third database
+  (`ct_legacy_migration_test`) had main's 0001–0011 plus the E1 fixture and
+  four review states, then 0012. Every profile got a draft. Withdrawal,
+  changes-requested and contributor carry-over matched ADR 0002, and the
+  converted rows worked with the new procedure. Lock scripts 07/08 not rerun
+  (unchanged). Next: try the editor against local SQL, then open the PR.
 - Owner demo feedback 2026-12-05 after E1a (#66, merged): issues #67 (caret
   name), #68 (header), #69 (single autosaved draft, owner decisions; applies to
   articles too), #70 (nav markers), #71 (author picker; Add author creates a guest byline, no account).

@@ -134,7 +134,9 @@ tables keep each connection's captured values.
 - **Edit versus approval:** run `18-race-prepare.sql` once, `19-race-capture.sql`
   in both, then `20-race-edit.sql` in one and `21-race-approve.sql` in the other
   at once. Exactly one wins; `22-race-check.sql` confirms either a decision or a
-  withdrawal, never both, and no open submission.
+  withdrawal, never both, and no open submission. Steps 18–22 can be repeated
+  with fresh connections (each prepare saves a unique name), so both outcomes
+  can be observed.
 
 Never use these probes on a live database.
 
