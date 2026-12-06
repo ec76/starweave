@@ -24,9 +24,14 @@ export interface ProfileReviewDecision {
   outcome: ProfileReviewOutcome;
   feedback: string | null;
 }
-/** The draft's id and new concurrency token after a write. */
-export interface DraftWrite {
-  id: string;
+/** After autosave or Copy into draft: the profile and the draft's new token. */
+export interface DraftSave {
+  profileId: string;
+  rowVersion: RowVersion;
+}
+/** After submit: the new submission and the draft's new token. */
+export interface DraftSubmit {
+  submissionId: string;
   rowVersion: RowVersion;
 }
 // The repository rechecks live identity, roles, ownership and self-approval in the
@@ -38,13 +43,13 @@ export interface ProfileRepository {
     profileId: string | null,
     expectedRowVersion: RowVersion | null,
     content: ProfileContent,
-  ): Promise<DraftWrite>;
+  ): Promise<DraftSave>;
   copyToDraft(
     sessionId: string,
     profileId: string,
     revisionId: string,
     expectedRowVersion: RowVersion,
-  ): Promise<DraftWrite>;
+  ): Promise<DraftSave>;
   read(
     sessionId: string,
     profileId: string | null,
@@ -54,7 +59,7 @@ export interface ProfileRepository {
     sessionId: string,
     profileId: string,
     expectedRowVersion: RowVersion,
-  ): Promise<DraftWrite>;
+  ): Promise<DraftSubmit>;
   reviewQueue(sessionId: string, page: number): Promise<ProfileReviewQueue>;
   readForReview(
     sessionId: string,
@@ -129,14 +134,24 @@ export function profileService(repository: ProfileRepository) {
         token(form.get("expectedRowVersion")),
       );
     },
-    /** Submits exactly the draft the writer last saw (by its token). */
-    submit(session: AdminSession | null, form: FormData) {
+    /**
+     * Submits exactly the draft the writer last saw (by its token). The stored
+     * draft gets the editor's full rules here; SQL submits only if the token
+     * still matches, so the validated content is the content snapshotted.
+     */
+    async submit(session: AdminSession | null, form: FormData) {
       const current = requireRoles(session, ["Writer"]);
-      return repository.submit(
-        current.id,
-        reference(form.get("profileId")),
-        token(form.get("expectedRowVersion")),
-      );
+      const id = reference(form.get("profileId")),
+        expected = token(form.get("expectedRowVersion"));
+      const draft = (await repository.read(current.id, id))?.draft;
+      if (!draft || draft.rowVersion.toLowerCase() !== expected)
+        throw new ProfileError(
+          "Profile changed. Reload before submitting.",
+          409,
+        );
+      const problem = profileSubmitProblem(draft);
+      if (problem) throw new ProfileError(problem, 400);
+      return repository.submit(current.id, id, expected);
     },
     /** Submissions awaiting review and one page of every reviewed profile. */
     reviewQueue(session: AdminSession | null, page: unknown = "1") {

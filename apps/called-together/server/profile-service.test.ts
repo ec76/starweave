@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { profileService } from "./profiles/service";
-import type { DraftWrite, ProfileRepository } from "./profiles/service";
+import type { DraftSave, ProfileRepository } from "./profiles/service";
 import type { AdminSession } from "../domain/admin-auth";
 import type { ProfileHistory } from "../domain/profiles";
 
@@ -28,8 +28,8 @@ const fake = (
   ...overrides,
 });
 const token = "0x00000000000007d1" as const;
-const write: DraftWrite = {
-  id: "11111111-1111-4111-8111-111111111111",
+const write: DraftSave = {
+  profileId: "11111111-1111-4111-8111-111111111111",
   rowVersion: token,
 };
 it("autosaves draft content using the authenticated session, ignoring supplied ownership", async () => {
@@ -81,7 +81,10 @@ it.each(
       () => service.copyToDraft(current, new FormData()),
       () => service.read(current),
     ])
-      expect(call).toThrow("Access required");
+      // submit is async (it reads the draft first), so accept a rejection too.
+      await expect(Promise.resolve().then<unknown>(call)).rejects.toThrow(
+        "Access required",
+      );
     expect(repository.autosave).not.toHaveBeenCalled();
     expect(repository.read).not.toHaveBeenCalled();
   },
@@ -168,19 +171,63 @@ const reviewForm = (action: string, feedback = "") => {
   return form;
 };
 
-it("submits the draft the writer last saw, by its token", async () => {
-  const submit = vi.fn(async () => write);
+const withDraft = (photoUrl: string, rowVersion: string = token) => ({
+  ...history("actor", "actor"),
+  draft: {
+    displayName: "Pen name",
+    biography: "",
+    affiliation: "",
+    photoUrl,
+    photoAlt: photoUrl ? "Portrait" : "",
+    status: "editing" as const,
+    rowVersion: rowVersion as typeof token,
+    updatedAt: "2026-12-01T10:00:00.000Z",
+  },
+});
+const submitForm = () => {
   const form = new FormData();
   form.set("profileId", ids.profile);
   form.set("expectedRowVersion", token);
-  expect(await profileService(fake({ submit })).submit(session, form)).toBe(
-    write,
-  );
+  return form;
+};
+
+it("submits the draft the writer last saw, by its token", async () => {
+  const result = { submissionId: ids.submission, rowVersion: token };
+  const submit = vi.fn(async () => result);
+  const read = vi.fn(async () => withDraft("https://example.org/me.jpg"));
+  expect(
+    await profileService(fake({ read, submit })).submit(session, submitForm()),
+  ).toBe(result);
   expect(submit).toHaveBeenCalledWith("session", ids.profile, token);
+  const form = submitForm();
   form.delete("expectedRowVersion");
-  expect(() => profileService(fake({ submit })).submit(session, form)).toThrow(
-    "Reload the page",
-  );
+  await expect(
+    profileService(fake({ read, submit })).submit(session, form),
+  ).rejects.toThrow("Reload the page");
+});
+
+it.each([
+  ["https://user:secret@example.org/me.jpg", "Use an HTTPS photo URL."],
+  ["https://exa mple.org/me.jpg", "Use an HTTPS photo URL."],
+])(
+  "applies the editor's submit rules to the stored draft (%s)",
+  async (photoUrl, message) => {
+    const submit = vi.fn();
+    const read = vi.fn(async () => withDraft(photoUrl));
+    await expect(
+      profileService(fake({ read, submit })).submit(session, submitForm()),
+    ).rejects.toMatchObject({ message, status: 400 });
+    expect(submit).not.toHaveBeenCalled();
+  },
+);
+
+it("refuses to submit when the draft changed since the writer saw it", async () => {
+  const submit = vi.fn();
+  const read = vi.fn(async () => withDraft("", "0x00000000000007d2"));
+  await expect(
+    profileService(fake({ read, submit })).submit(session, submitForm()),
+  ).rejects.toMatchObject({ status: 409 });
+  expect(submit).not.toHaveBeenCalled();
 });
 
 it("copies an approved version into the draft by reference and token", async () => {

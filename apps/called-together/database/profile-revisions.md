@@ -83,7 +83,8 @@ Sections above describe 0008–0011; where they differ, this section wins.
   with 53309 and changes nothing. Autosaves create no revision and no event. Blank
   fields are stored as NULL. `save` now fails with 53300 so old pages reload.
 - Submit (`submit`) checks the token, validates the content, refuses a draft that
-  matches the public version, and appends an immutable snapshot to
+  matches the public version (53300; compared with a binary collation, so a
+  capitalization fix counts as a change), and appends an immutable snapshot to
   `AuthorProfileRevisions` (`Source='save'`). The submission points at that
   snapshot, so reviewers decide exactly what was submitted, and approval
   publishes it. An approved snapshot is an **Approved Version**.
@@ -91,6 +92,12 @@ Sections above describe 0008–0011; where they differ, this section wins.
   transaction: `AuthorProfileSubmissionWithdrawals` (immutable) records who and
   why, a `profile_withdrawn` event names the withdrawn snapshot, and the
   submission can no longer be decided (53309).
+- The server applies the editor's full submit rules (HTTPS photo URL without
+  credentials, alt text) to the stored draft whose token it submits, so SQL
+  snapshots exactly the content that was validated.
+- When the shared account lock is not granted within 5 seconds the procedure
+  fails with 53503 (HTTP 503). That is temporary, so the editor offers Retry
+  rather than Reload.
 - `AuthorProfileDraftContributors` lists every account that changed the draft
   since the last approval; submit copies it to `AuthorProfileSubmissionContributors`
   (immutable). Self-approval now means owner, submitter or contributor. Approval

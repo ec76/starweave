@@ -50,6 +50,18 @@ Updated: 2026-12-05 by Claude Code (E1b #69 implemented on `claude/profile-draft
 
 ## In progress
 
+- Codex reviewed [PR #76](https://github.com/ec76/starweave/pull/76#issuecomment-7451089388)
+  at `e00fd7c`. All 33 focused tests passed. The review flags submit validation
+  drift, rejected capitalization-only edits, premature withdrawal feedback,
+  lock timeouts that force reload, and the outstanding #26–#30 and E2–E5 updates.
+  Claude addressed all eight findings on the branch: submit validates the
+  token-bound draft with the editor's rules, a stale submit gets the reload
+  state, Draft Status is announced, `DraftSave`/`DraftSubmit` replace
+  `DraftWrite`, the no-change check uses a binary collation, withdrawal shows
+  as pending until the save is confirmed, lock timeouts are 53503/503 (Retry),
+  and #27–#30 (comment on #26) plus TASKS E2–E5 follow ADR 0002. Fixture and
+  probes rerun on local Docker. The local dev database got the edited
+  procedure and checksum.
 - E1b (#69, Claude, `claude/profile-draft`): migration 0012 (draft, withdrawals,
   contributors, procedure actions `autosave`, `submit`, `copy_to_draft`; `save`
   removed), server and API, `use-autosave.ts`, editor with Draft Status and a

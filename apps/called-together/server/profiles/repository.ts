@@ -14,7 +14,7 @@ import {
   type ProfileReviewOutcome,
 } from "../../domain/profiles";
 import type { RowVersion } from "../../domain/editorial";
-import type { DraftWrite, ProfileRepository } from "./service";
+import type { DraftSave, DraftSubmit, ProfileRepository } from "./service";
 
 interface OperationInput {
   id?: string | null;
@@ -67,7 +67,13 @@ async function operation(
           409,
         );
       if (error.number === 53300)
-        throw new ProfileError("Check the profile fields.", 400);
+        throw new ProfileError(
+          error.message || "Check the profile fields.",
+          400,
+        );
+      // Lock contention is temporary: the writer can retry the same edit.
+      if (error.number === 53503)
+        throw new ProfileError("Profiles are busy. Try again.", 503);
     }
     throw error;
   }
@@ -88,8 +94,8 @@ const revision = (row: Record<string, unknown>): ProfileRevision => ({
   savedAt: iso(row.savedAt as Date),
   actorId: text(row.actorId),
 });
-const draftWrite = (row: Record<string, unknown>): DraftWrite => ({
-  id: String(row.id),
+const draftSave = (row: Record<string, unknown>): DraftSave => ({
+  profileId: String(row.id),
   rowVersion: hex(row.rowVersion),
 });
 
@@ -147,13 +153,13 @@ async function readHistory(
 }
 export const profiles: ProfileRepository = {
   async autosave(sessionId, id, rowVersion, content) {
-    return draftWrite(
+    return draftSave(
       (await operation(sessionId, "autosave", { id, rowVersion, content }))
         .recordset[0],
     );
   },
   async copyToDraft(sessionId, id, revisionId, rowVersion) {
-    return draftWrite(
+    return draftSave(
       (
         await operation(sessionId, "copy_to_draft", {
           id,
@@ -167,10 +173,10 @@ export const profiles: ProfileRepository = {
     return (await operation(sessionId, "list")).recordset;
   },
   read: (sessionId, id) => readHistory(sessionId, "read", id),
-  async submit(sessionId, id, rowVersion) {
-    return draftWrite(
-      (await operation(sessionId, "submit", { id, rowVersion })).recordset[0],
-    );
+  async submit(sessionId, id, rowVersion): Promise<DraftSubmit> {
+    const row = (await operation(sessionId, "submit", { id, rowVersion }))
+      .recordset[0];
+    return { submissionId: String(row.id), rowVersion: hex(row.rowVersion) };
   },
   async reviewQueue(sessionId, page): Promise<ProfileReviewQueue> {
     const result = await operation(sessionId, "review_list", { page });

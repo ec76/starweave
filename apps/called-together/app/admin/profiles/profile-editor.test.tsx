@@ -103,8 +103,10 @@ it("autosaves the draft with its token, with no Save button, and chains the next
   expect(posts[1]!.get("expectedRowVersion")).toBe(token(2));
 });
 
-it("withdraws a submitted draft on the first edit and says so", async () => {
-  stubServer(() => saved(2));
+it("reports a submitted draft as withdrawn only after the edit is saved", async () => {
+  let release!: () => void;
+  const answered = new Promise<void>((resolve) => (release = resolve));
+  stubServer(() => answered.then(() => saved(2)) as unknown as Response);
   const user = userEvent.setup();
   renderWithProviders(
     <ProfileWorkspace profile={history({ status: "submitted" })} />,
@@ -113,8 +115,34 @@ it("withdraws a submitted draft on the first edit and says so", async () => {
   expect(submitButton().hasAttribute("disabled")).toBe(true);
   await vi.waitFor(() => expect(field("Biography").disabled).toBe(false));
   await user.type(field("Biography"), "!");
-  expect(screen.getByText("Editing")).toBeTruthy();
+  await user.tab(); // The save is sent but not yet confirmed.
+  expect(screen.getByText("Submitted for review")).toBeTruthy();
+  expect(screen.getByText(/will withdraw the submission/)).toBeTruthy();
+  release();
+  expect(await screen.findByText("Editing")).toBeTruthy();
   expect(screen.getByText(/Your edit withdrew the submission/)).toBeTruthy();
+  // Screen readers hear the Draft Status change in the live region.
+  expect(screen.getByRole("status").textContent).toContain(
+    "Draft status: Editing",
+  );
+});
+
+it("asks for a reload when the server refuses a stale submit", async () => {
+  stubServer((form) =>
+    form.get("action") === "submit"
+      ? Response.json(
+          { error: "Profile changed. Reload before submitting." },
+          { status: 409 },
+        )
+      : saved(2),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ProfileWorkspace profile={history()} />);
+  await vi.waitFor(() => expect(field("Biography").disabled).toBe(false));
+  await user.click(submitButton());
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("button", { name: "Reload" })).toBeTruthy();
+  expect(field("Biography").disabled).toBe(true);
 });
 
 it("stops on a stale token, keeps the typed text and asks for a reload", async () => {

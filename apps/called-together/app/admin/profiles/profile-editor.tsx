@@ -2,6 +2,7 @@
 import { useState } from "react";
 import {
   Alert,
+  Box,
   Button,
   Chip,
   Paper,
@@ -34,6 +35,15 @@ const statusLabel: Record<DraftStatus, string> = {
   submitted: "Submitted for review",
   changes_requested: "Changes requested",
 };
+// Read by screen readers only; the chip shows the same status visually.
+const visuallyHiddenSx = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
 const statusColor = {
   editing: "default",
   submitted: "info",
@@ -112,6 +122,8 @@ export function ProfileEditor({
   );
   const [status, setStatus] = useState<DraftStatus>(draft?.status ?? "editing");
   const [withdrawn, setWithdrawn] = useState(false);
+  // An edit to a submitted draft withdraws it only once the save is confirmed.
+  const [withdrawPending, setWithdrawPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -121,6 +133,12 @@ export function ProfileEditor({
   const autosave = useAutosave({
     profileId: profile?.id ?? null,
     rowVersion: draft?.rowVersion ?? null,
+    // The server withdrew any open submission and reset feedback with this save.
+    onSaved: () => {
+      if (status === "submitted") setWithdrawn(true);
+      setWithdrawPending(false);
+      setStatus("editing");
+    },
   });
   const conflict = autosave.state === "conflict";
   const ready = !csrf.pending && !csrf.error && !conflict;
@@ -138,8 +156,7 @@ export function ProfileEditor({
     setContent(next);
     setNotice("");
     setError("");
-    if (status === "submitted") setWithdrawn(true);
-    setStatus("editing");
+    if (status === "submitted") setWithdrawPending(true);
     autosave.schedule(next);
   };
 
@@ -166,7 +183,9 @@ export function ProfileEditor({
     );
     setBusy(false);
     if ("error" in result) {
-      setError(result.error);
+      // A stale draft is handled like a stale autosave: reload to continue.
+      if (result.status === 409) autosave.stop(result.error);
+      else setError(result.error);
       return;
     }
     autosave.adopt({
@@ -205,7 +224,10 @@ export function ProfileEditor({
     );
     setBusy(false);
     if ("error" in result) {
-      setCopyError(result.error);
+      if (result.status === 409) {
+        setHistoryOpen(false);
+        autosave.stop(result.error);
+      } else setCopyError(result.error);
       return;
     }
     autosave.adopt({
@@ -245,7 +267,16 @@ export function ProfileEditor({
           </Stack>
           {/* Status changes and autosave progress are announced politely. */}
           <Stack role="status" spacing={1}>
+            <Box component="span" sx={visuallyHiddenSx}>
+              Draft status: {statusLabel[status]}
+            </Box>
             {notice && <Typography>{notice}</Typography>}
+            {withdrawPending && (
+              <Typography>
+                Your edit will withdraw the submission from review once it is
+                saved.
+              </Typography>
+            )}
             {withdrawn && status === "editing" && (
               <Typography>
                 Your edit withdrew the submission from review. Submit again when
@@ -259,7 +290,7 @@ export function ProfileEditor({
               onRetry={() => void autosave.retry()}
             />
           </Stack>
-          {status === "submitted" && !notice && (
+          {status === "submitted" && !notice && !withdrawPending && (
             <Typography>
               An Approver will review it. Editing withdraws it from review.
             </Typography>

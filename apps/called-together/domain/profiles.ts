@@ -155,7 +155,7 @@ export interface ProfileReviewQueue {
 export class ProfileError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 403 | 404 | 409,
+    readonly status: 400 | 403 | 404 | 409 | 503,
   ) {
     super(message);
   }

@@ -15,7 +15,13 @@ export const autosaveDelay = 1000;
 export function useAutosave(initial: {
   profileId: string | null;
   rowVersion: RowVersion | null;
+  /** Called after the server confirms each save. */
+  onSaved?: () => void;
 }) {
+  const onSaved = useRef(initial.onSaved);
+  useEffect(() => {
+    onSaved.current = initial.onSaved;
+  });
   const id = useRef(initial.profileId);
   const token = useRef(initial.rowVersion);
   const pending = useRef<ProfileContent | null>(null);
@@ -57,6 +63,7 @@ export function useAutosave(initial: {
         token.current = result.body.rowVersion as RowVersion;
         setError("");
         setSavedAt(new Date().toISOString());
+        onSaved.current?.();
         if (!pending.current) setState("saved");
       }
     })().finally(() => {
@@ -106,6 +113,14 @@ export function useAutosave(initial: {
     [],
   );
 
+  /** Another write (submit, copy) found the draft stale: stop and ask for a reload. */
+  const stop = useCallback((message: string) => {
+    stopped.current = true;
+    if (timer.current) clearTimeout(timer.current);
+    setError(message);
+    setState("conflict");
+  }, []);
+
   return {
     state,
     error,
@@ -114,6 +129,7 @@ export function useAutosave(initial: {
     flush,
     retry: run,
     adopt,
+    stop,
     /** The profile id and token after the latest successful write. */
     current: () => ({ profileId: id.current, rowVersion: token.current }),
   };

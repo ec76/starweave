@@ -39,7 +39,7 @@ export async function profilePost(request: Request) {
       const draft = await service.autosave(session, form);
       return adminJson({
         saved: true,
-        profileId: draft.id,
+        profileId: draft.profileId,
         rowVersion: draft.rowVersion,
       });
     }
@@ -51,7 +51,7 @@ export async function profilePost(request: Request) {
       const draft = await service.submit(session, form);
       return adminJson({
         submitted: true,
-        submissionId: draft.id,
+        submissionId: draft.submissionId,
         rowVersion: draft.rowVersion,
       });
     }

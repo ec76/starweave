@@ -116,7 +116,7 @@ BEGIN
    @status varchar(20),@rowVersion binary(8),@withdrawReason varchar(20);
   -- Same lock as account role changes, disablement and session revocation.
   EXEC @lock=sys.sp_getapplock @Resource=N''CalledTogether:accounts:administration'',@LockMode=''Exclusive'',@LockOwner=''Transaction'',@LockTimeout=5000;
-  IF @lock<0 THROW 53309,''Profiles are busy. Try again.'',1;
+  IF @lock<0 THROW 53503,''Profiles are busy. Try again.'',1;
   SELECT @actor=u.actorId,@user=u.id,@name=u.name FROM dbo.AuthSessions s JOIN dbo.AuthUsers u ON u.id=s.userId
    WHERE s.id=@SessionId AND s.expiresAt>SYSUTCDATETIME() AND u.disabled=0 AND u.activatedAt IS NOT NULL AND u.emailVerified=1
     AND EXISTS(SELECT 1 FROM dbo.AuthInvitations i WHERE i.UserId=u.id AND i.AcceptedAt IS NOT NULL);
@@ -233,10 +233,14 @@ BEGIN
    IF @DisplayName IS NULL OR LEN(LTRIM(RTRIM(@DisplayName)))=0 OR LEN(@Biography)>4000
     OR (@PhotoUrl IS NULL AND @PhotoAlt IS NOT NULL) OR (@PhotoUrl IS NOT NULL AND (@PhotoUrl NOT LIKE N''https://%'' OR @PhotoAlt IS NULL))
     THROW 53300,''Invalid profile content.'',1;
-   IF EXISTS(SELECT 1 FROM dbo.AuthorProfileRevisions WHERE Id=@approved AND DisplayName=@DisplayName
-    AND ISNULL(Biography,N'''')=ISNULL(@Biography,N'''') AND ISNULL(PhotoUrl,N'''')=ISNULL(@PhotoUrl,N'''')
-    AND ISNULL(PhotoAlt,N'''')=ISNULL(@PhotoAlt,N'''') AND ISNULL(Affiliation,N'''')=ISNULL(@Affiliation,N''''))
-    THROW 53309,''Nothing to submit: the draft matches the public profile.'',1;
+   -- Binary comparison, as in the editor: a capitalization fix is a change.
+   IF EXISTS(SELECT 1 FROM dbo.AuthorProfileRevisions WHERE Id=@approved
+    AND DisplayName COLLATE Latin1_General_100_BIN2=@DisplayName COLLATE Latin1_General_100_BIN2
+    AND ISNULL(Biography,N'''') COLLATE Latin1_General_100_BIN2=ISNULL(@Biography,N'''') COLLATE Latin1_General_100_BIN2
+    AND ISNULL(PhotoUrl,N'''') COLLATE Latin1_General_100_BIN2=ISNULL(@PhotoUrl,N'''') COLLATE Latin1_General_100_BIN2
+    AND ISNULL(PhotoAlt,N'''') COLLATE Latin1_General_100_BIN2=ISNULL(@PhotoAlt,N'''') COLLATE Latin1_General_100_BIN2
+    AND ISNULL(Affiliation,N'''') COLLATE Latin1_General_100_BIN2=ISNULL(@Affiliation,N'''') COLLATE Latin1_General_100_BIN2)
+    THROW 53300,''Nothing to submit: the draft matches the public profile.'',1;
    -- The reviewer sees an immutable snapshot of the draft as submitted.
    SELECT @number=ISNULL(MAX(RevisionNumber),0)+1 FROM dbo.AuthorProfileRevisions WHERE AuthorId=@ProfileId;
    INSERT dbo.AuthorProfileRevisions(Id,AuthorId,RevisionNumber,DisplayName,Biography,PhotoUrl,PhotoAlt,Affiliation,SavedByActorId,SavedByName,Source)

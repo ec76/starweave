@@ -64,7 +64,17 @@ SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
 BEGIN TRY
  EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='submit',@ProfileId=@profile,@ExpectedRowVersion=@token;
  THROW 53405,'Unchanged draft submitted.',1;
-END TRY BEGIN CATCH IF ERROR_NUMBER()<>53309 THROW; END CATCH;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53300 THROW; END CATCH;
+-- A capitalization-only correction is a change (binary comparison, as in the
+-- editor). Rolled back so the counts below are unaffected.
+BEGIN TRANSACTION;
+EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='autosave',@ProfileId=@profile,@ExpectedRowVersion=@token,@DisplayName=N'Approved Pen Name',@Biography=N'Approved biography';
+SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
+EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='submit',@ProfileId=@profile,@ExpectedRowVersion=@token;
+IF NOT EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@profile AND OpenProfileSubmissionId IS NOT NULL)
+ THROW 53463,'A capitalization-only correction could not be submitted.',1;
+ROLLBACK;
+SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
 DECLARE @article uniqueidentifier=NEWID(),@articleRevision uniqueidentifier=NEWID();
 INSERT dbo.Articles(Id,PrimaryAuthorId,Language,Slug) VALUES(@article,@profile,'en','fictional-profile-verification');
 INSERT dbo.ArticleRevisions(Id,ArticleId,RevisionNumber,Title,Summary,BodyJson,CreatedByActorId,Status,SubmittedByActorId,SubmittedAt)
