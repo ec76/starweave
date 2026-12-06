@@ -169,3 +169,18 @@ confirmed five revisions and the same new head. Final inspection confirmed
 unchanged migration history including timestamps, no rollback probe residue,
 zero open transactions and an empty bootstrap database. Fictional fixtures were
 retained. No migrations were newly applied, and no databases were reset or dropped.
+
+## Caret name correction (#67, migration 0013)
+
+A one-time data correction. The demo Administrator's display name was stored
+with cmd.exe escape carets (`^Eric^ Crews^`); bootstrap now refuses carets.
+0013 removes carets from `AuthUsers.name`, `EditorialActors.DisplayName` and the
+name copies in `AuthorProfileRevisions.SavedByName`,
+`AuthorProfileSubmissions.SubmittedByName` and
+`AuthorProfileReviewDecisions.ReviewerName`. The history tables' immutability
+triggers are disabled only around those updates, inside the migration
+transaction, and re-enabled before it commits. No other column changes, and the
+migration is a no-op where no name contains a caret. Verified on local Docker:
+seeded caret names were corrected, all immutability triggers were enabled
+afterwards and a history update still failed with 53320; the runner applied
+0001–0013 to a fresh database with 0 pending.
