@@ -151,3 +151,43 @@ it("sends a name corrected while a refused save was in flight", async () => {
   expect(result.current.state).toBe("saved");
   expect(result.current.fieldErrors).toEqual({});
 });
+
+const nameTaken = async () =>
+  Response.json(
+    { error: "Another author already uses this name.", field: "displayName" },
+    { status: 400 },
+  );
+
+it("does not resend a refused name until the content changes", async () => {
+  const posts = stubServer([nameTaken, ok(1)]);
+  const { result } = renderHook(() =>
+    useAutosave({ profileId: "p", rowVersion: "0x0000000000000000" }),
+  );
+  act(() => result.current.schedule(content("a")));
+  await act(async () => {
+    expect(await result.current.flush()).toBe(false);
+    // Leaving more fields without typing sends nothing new.
+    expect(await result.current.flush()).toBe(false);
+    expect(await result.current.flush()).toBe(false);
+  });
+  expect(posts).toHaveLength(1);
+  expect(result.current.state).toBe("invalid");
+});
+
+it("drops the name error when a later save fails for another reason", async () => {
+  stubServer([
+    nameTaken,
+    async () => Response.json({ error: "Down" }, { status: 503 }),
+  ]);
+  const { result } = renderHook(() =>
+    useAutosave({ profileId: "p", rowVersion: "0x0000000000000000" }),
+  );
+  act(() => result.current.schedule(content("a")));
+  await act(() => result.current.flush());
+  act(() =>
+    result.current.schedule({ ...content("a"), displayName: "Free name" }),
+  );
+  await act(() => result.current.flush());
+  expect(result.current.state).toBe("error");
+  expect(result.current.fieldErrors).toEqual({});
+});

@@ -37,6 +37,9 @@ export function useAutosave(initial: {
   const running = useRef<Promise<void> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopped = useRef(false);
+  // The pending content was refused for a field (a taken name): it is not
+  // sent again until an edit changes it.
+  const refused = useRef(false);
   const [state, setState] = useState<AutosaveState>("idle");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ displayName?: string }>({});
@@ -64,13 +67,17 @@ export function useAutosave(initial: {
           const newer = pending.current !== null;
           pending.current ??= content;
           if (result.field) {
+            setError("");
             setFieldErrors({ [result.field]: result.error });
             setState("invalid");
             // An edit made during the refused request (perhaps the corrected
             // name) is sent now rather than waiting for another edit.
             if (newer) continue;
+            refused.current = true;
             return;
           }
+          // The field error belonged to earlier content.
+          setFieldErrors({});
           setError(result.error);
           if (result.status === 409) {
             stopped.current = true;
@@ -97,6 +104,7 @@ export function useAutosave(initial: {
     (content: ProfileContent) => {
       if (stopped.current) return;
       pending.current = content;
+      refused.current = false;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void run(), autosaveDelay);
     },
@@ -108,9 +116,21 @@ export function useAutosave(initial: {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (running.current) await running.current;
-    if (pending.current && !stopped.current) await run();
+    if (pending.current && !stopped.current && !refused.current) await run();
     return !pending.current && !stopped.current;
   }, [run]);
+
+  /**
+   * Drop refused content (a taken name) after another write, such as Copy into
+   * draft, replaced it. Does nothing unless the content was refused.
+   */
+  const discardRefused = useCallback(() => {
+    if (!refused.current) return;
+    pending.current = null;
+    refused.current = false;
+    setFieldErrors({});
+    setState("idle");
+  }, []);
 
   useEffect(() => {
     // Leaving with an edit not yet saved asks first; nothing is lost silently.
@@ -150,6 +170,9 @@ export function useAutosave(initial: {
     schedule,
     flush,
     retry: run,
+    /** Whether the pending edits were refused for a field (a taken name). */
+    refused: () => refused.current,
+    discardRefused,
     adopt,
     stop,
     /** The profile id and token after the latest successful write. */

@@ -521,6 +521,13 @@ IF EXISTS(SELECT NameKey,AuthorId FROM @kept EXCEPT SELECT NameKey,AuthorId FROM
  OR EXISTS(SELECT NameKey,AuthorId FROM dbo.AuthorNames EXCEPT SELECT NameKey,AuthorId FROM @kept)
  THROW 53484,'The name triggers and a rebuild disagree.',1;
 ROLLBACK;
+-- An Author can still be removed (as in a demo reset): its names go with it.
+BEGIN TRANSACTION;
+DELETE dbo.AuthorProfileDrafts WHERE AuthorId=@guest;
+DELETE dbo.Authors WHERE Id=@guest;
+IF EXISTS(SELECT 1 FROM dbo.AuthorNames WHERE AuthorId=@guest)
+ THROW 53489,'A removed Author kept its names.',1;
+ROLLBACK;
 -- The migration's duplicate guard: with a clash written past the trigger, the
 -- rebuild stops with 53311 naming both Authors and changes nothing.
 BEGIN TRANSACTION;

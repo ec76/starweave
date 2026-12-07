@@ -230,13 +230,17 @@ rolls back:
 Submit and approve re-check the name with the same error. The repository maps
 53310 to one field error on Name: "Another author already uses this name.",
 the same for every role. The editor shows it on the field, the autosave
-indicator shows "Not saved", and the next edit sends everything again.
+indicator shows "Not saved", and the next edit sends everything again; leaving
+a field without changing it does not resend the refused name. Copy into draft
+may replace refused edits. Names are deleted with their Author
+(`ON DELETE CASCADE`).
 `Authors.DisplayName` is set at creation and never read; it is not a name.
 
 `dbo.RebuildAuthorNames` fills the table. If names already clash it stops with
 SQL 53311 listing each clashing name with its Author ids, and the migration
 rolls back without renaming or deleting anything. The migration CLI prints that
-list; it hides every other SQL message.
+list (redacted, on one line, capped at 1,000 characters); it hides every other
+SQL message.
 
 Before applying 0016 to a database with data, run the read-only
 [`verification/duplicate-author-names.sql`](verification/duplicate-author-names.sql).

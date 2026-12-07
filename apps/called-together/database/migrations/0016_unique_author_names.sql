@@ -27,7 +27,8 @@ END';
 -- The key compares ignoring case and width but not accents.
 CREATE TABLE dbo.AuthorNames (
  NameKey nvarchar(200) COLLATE Latin1_General_100_CI_AS NOT NULL CONSTRAINT PK_AuthorNames PRIMARY KEY,
- AuthorId uniqueidentifier NOT NULL CONSTRAINT FK_AuthorNames_Author FOREIGN KEY REFERENCES dbo.Authors(Id),
+ -- Names go with their Author, so removing an Author (a demo reset) needs no extra step.
+ AuthorId uniqueidentifier NOT NULL CONSTRAINT FK_AuthorNames_Author FOREIGN KEY REFERENCES dbo.Authors(Id) ON DELETE CASCADE,
  INDEX IX_AuthorNames_Author (AuthorId)
 );
 

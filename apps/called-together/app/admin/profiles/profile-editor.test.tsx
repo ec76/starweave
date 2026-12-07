@@ -533,3 +533,37 @@ it("puts a submit refused for a taken name on the Name field", async () => {
   );
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("copies an approved version over a refused name, clearing the name error", async () => {
+  const posts = stubServer((form) =>
+    form.get("action") === "copy_to_draft"
+      ? Response.json({ copied: true, rowVersion: token(2) })
+      : nameTaken(),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ProfileWorkspace profile={history()} />);
+  await vi.waitFor(() => expect(field("Biography").disabled).toBe(false));
+  await user.clear(field("Public display name"));
+  await user.type(field("Public display name"), "Jane Doe");
+  await user.tab();
+  expect(await screen.findByText("Not saved")).toBeTruthy();
+  await user.click(
+    screen.getByRole("button", { name: "Approved versions (1)" }),
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Approved versions",
+  });
+  await user.click(within(dialog).getByText(/Approved by Approver One/));
+  await user.click(
+    within(dialog).getByRole("button", { name: "Copy into draft" }),
+  );
+  expect(await screen.findByText(/copied into your draft/)).toBeTruthy();
+  expect(posts.at(-1)!.get("expectedRowVersion")).toBe(token(1));
+  await vi.waitFor(() =>
+    expect(field("Public display name").value).toBe("Pen name"),
+  );
+  expect(field("Public display name").getAttribute("aria-invalid")).toBe(
+    "false",
+  );
+  expect(screen.queryByText("Not saved")).toBeNull();
+});

@@ -215,7 +215,9 @@ export function ProfileEditor({
   const copy = async (version: ApprovedVersion) => {
     setBusy(true);
     setCopyError("");
-    if (!(await autosave.flush())) {
+    // Edits refused for a taken name may be replaced by the copy; any other
+    // unsaved edits must save first.
+    if (!(await autosave.flush()) && !autosave.refused()) {
       setBusy(false);
       setCopyError("Your latest edits are not saved yet. Try again.");
       return;
@@ -242,6 +244,8 @@ export function ProfileEditor({
       } else setCopyError(result.error);
       return;
     }
+    autosave.discardRefused();
+    setSubmitNameError("");
     autosave.adopt({
       profileId,
       rowVersion: result.body.rowVersion as RowVersion,
