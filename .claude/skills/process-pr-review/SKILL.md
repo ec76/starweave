@@ -45,6 +45,8 @@ Codex shares this checkout. Stage the files you changed by name, and leave other
 
 ## 5. Answer the reviewer
 
+Write replies only after the push, and copy each SHA from `git log --oneline -n <count>` output in this step. A SHA typed from memory or written before the commit existed will be wrong. If a posted reply names the wrong commit, correct it in place with `gh api -X PATCH repos/ec76/starweave/issues/comments/<id> -F body=@<file>`.
+
 - **Inline thread:** reply in the thread with `gh api repos/ec76/starweave/pulls/<n>/comments/<id>/replies -f body=...`.
 - **Review or conversation comment:** post one `gh pr comment <n> --body-file <file>` that takes each finding in order: "fixed in `<sha>`" plus the test that proves it, or the decline reason.
 - If the fixes change the PR's rollout or risk, update its **Merge Danger** section with `gh pr edit <n> --body-file`.
