@@ -344,6 +344,79 @@ BEGIN TRY
  DELETE dbo.AuthorProfileSubmissionContributors;
  THROW 53458,'Submission contributors were deletable.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53320 THROW; END CATCH;
+-- #84 author picker: paged "contains" search over current Draft names, for
+-- Administrator+Writer only. Guest Authors have no owning Account. The stale
+-- Authors.DisplayName copy is not searched.
+DECLARE @guest uniqueidentifier=NEWID(),@n int=1,@paging uniqueidentifier,@adminSession nvarchar(36),@adminId nvarchar(36);
+INSERT dbo.Authors(Id,Slug,DisplayName,ActorId) VALUES(@guest,LOWER(CONVERT(varchar(36),@guest)),N'Stale guest copy',NULL);
+INSERT dbo.AuthorProfileDrafts(AuthorId,DisplayName,Affiliation,Status) VALUES(@guest,N'Guest Zeta',N'Fictional college','editing');
+-- A Draft whose name was blanked: the stale copy still must not be searched.
+DECLARE @unnamed uniqueidentifier=NEWID();
+INSERT dbo.Authors(Id,Slug,DisplayName,ActorId) VALUES(@unnamed,LOWER(CONVERT(varchar(36),@unnamed)),N'Stale unnamed copy',NULL);
+INSERT dbo.AuthorProfileDrafts(AuthorId,Status) VALUES(@unnamed,'editing');
+WHILE @n<=25
+BEGIN
+ SET @paging=NEWID();
+ INSERT dbo.Authors(Id,Slug,DisplayName,ActorId) VALUES(@paging,LOWER(CONVERT(varchar(36),@paging)),N'Paging author',NULL);
+ INSERT dbo.AuthorProfileDrafts(AuthorId,DisplayName,Status) VALUES(@paging,N'Paging author '+RIGHT(N'0'+CONVERT(nvarchar(2),@n),2),'editing');
+ SET @n+=1;
+END;
+SELECT @adminSession=sessionId,@adminId=id FROM @people WHERE mask=5;
+DECLARE @found TABLE(id uniqueidentifier,displayName nvarchar(200),guest bit,own bit,affiliation nvarchar(300),hasMore bit);
+-- Twenty per page, each row flagging whether another page exists; "contains", ignoring case.
+INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=N'AGING AUTHOR',@Page=1;
+IF (SELECT COUNT(*) FROM @found)<>20 OR (SELECT MIN(displayName) FROM @found)<>N'Paging author 01' OR (SELECT MAX(displayName) FROM @found)<>N'Paging author 20'
+ OR EXISTS(SELECT 1 FROM @found WHERE guest<>1 OR own<>0 OR hasMore<>1)
+ THROW 53464,'Search page 1 did not return 20 Guest matches in name order, flagged as having more.',1;
+DELETE @found;
+INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=N'aging author',@Page=2;
+IF (SELECT COUNT(*) FROM @found)<>5 OR (SELECT MIN(displayName) FROM @found)<>N'Paging author 21' OR (SELECT MAX(displayName) FROM @found)<>N'Paging author 25'
+ OR EXISTS(SELECT 1 FROM @found WHERE hasMore<>0)
+ THROW 53465,'Search page 2 did not continue where page 1 ended.',1;
+DELETE @found;
+INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=N'zeta';
+IF (SELECT COUNT(*) FROM @found)<>1
+ OR NOT EXISTS(SELECT 1 FROM @found WHERE id=@guest AND displayName=N'Guest Zeta' AND guest=1 AND own=0 AND affiliation=N'Fictional college')
+ THROW 53466,'Search did not return the Guest Author with its flags and affiliation.',1;
+DELETE @found;
+INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=N'stale';
+IF EXISTS(SELECT 1 FROM @found) THROW 53467,'Search matched the stale Authors name copy.',1;
+INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=N'Private new';
+IF (SELECT COUNT(*) FROM @found WHERE own=1)<>1 OR (SELECT COUNT(*) FROM @found WHERE guest=1)<>0
+ OR NOT EXISTS(SELECT 1 FROM @found f JOIN dbo.Authors p ON p.Id=f.id WHERE f.own=1 AND p.ActorId=CONVERT(uniqueidentifier,@adminId))
+ THROW 53468,'Search did not flag exactly the caller''s own profile.',1;
+DELETE @found;
+-- No text: the first page of every Author in name order.
+INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=NULL;
+-- A blank name sorts first; the next is the first named Author.
+IF (SELECT COUNT(*) FROM @found)<>20 OR EXISTS(SELECT 1 FROM @found WHERE hasMore<>1) OR NOT EXISTS(SELECT 1 FROM @found WHERE id=@unnamed AND displayName=N'')
+ OR (SELECT MIN(displayName) FROM @found WHERE displayName<>N'')<>N'Approved pen name'
+ THROW 53469,'An empty search did not return the first page of all Authors.',1;
+DELETE @found;
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Page=10001;
+ THROW 53470,'Out-of-range search page accepted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53300 THROW; END CATCH;
+-- Only Administrator+Writer may search.
+SET @mask=0;
+WHILE @mask<8
+BEGIN
+ SELECT @session=sessionId FROM @people WHERE mask=@mask;
+ IF (@mask & 5)<>5
+ BEGIN
+  BEGIN TRY
+   EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='search',@Query=N'zeta';
+   THROW 53471,'Search allowed without Administrator+Writer.',1;
+  END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+ END;
+ SET @mask+=1;
+END;
+-- The unpaged list action stays while pages from before 0015 are still served:
+-- a Writer alone lists only their own profile.
+DECLARE @listed TABLE(id uniqueidentifier,displayName nvarchar(200));
+INSERT @listed EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='list';
+IF (SELECT COUNT(*) FROM @listed)<>1 OR NOT EXISTS(SELECT 1 FROM @listed WHERE id=@profile)
+ THROW 53472,'The transitional list action changed.',1;
 -- Role/session changes must be rechecked, rather than trusting a prior page load.
 SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
 DELETE dbo.AuthRoleAssignments WHERE UserId=@owner AND Role='Writer';
@@ -368,4 +441,4 @@ BEGIN TRY
  EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='read',@ProfileId=@profile;
  THROW 53462,'Revoked session read the draft.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
-PRINT 'Draft autosave, stale tokens, submit snapshots, withdrawal by edit, copy into draft, ownership, full role matrix, review and self-approval rules (owner, submitter, contributor), atomic approval, live authorization and approved projection passed. Fictional fixtures retained in this disposable database.';
+PRINT 'Author search (paging, contains, Guest and own flags, roles), draft autosave, stale tokens, submit snapshots, withdrawal by edit, copy into draft, ownership, full role matrix, review and self-approval rules (owner, submitter, contributor), atomic approval, live authorization and approved projection passed. Fictional fixtures retained in this disposable database.';

@@ -14,6 +14,29 @@ const failure: Record<string, string> = {
   approve: "Review could not be recorded. Try again.",
   request_changes: "Review could not be recorded. Try again.",
 };
+/**
+ * The author picker's search (#84): `?q=` and `?page=`, as one JSON page of
+ * Authors plus whether another page exists.
+ */
+export async function profileSearch(request: Request) {
+  try {
+    const params = new URL(request.url).searchParams;
+    if ([...params.keys()].some((key) => params.getAll(key).length !== 1))
+      return adminJson({ error: "Invalid author search." }, 400);
+    const session = await requestAdminSession(request);
+    return adminJson(
+      await profileService(profiles).search(
+        session,
+        params.get("q") ?? "",
+        params.get("page") ?? "1",
+      ),
+    );
+  } catch (error) {
+    if (error instanceof AdminAccessError || error instanceof ProfileError)
+      return adminJson({ error: error.message }, error.status);
+    return adminJson({ error: "Author search unavailable. Try again." }, 503);
+  }
+}
 /** One POST per profile action (app ADR 0002). */
 export async function profilePost(request: Request) {
   let action = "autosave";

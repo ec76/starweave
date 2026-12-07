@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Alert, Link, Stack } from "@mui/material";
+import { Alert, Link } from "@mui/material";
 import { currentAdminSession } from "../../../server/admin/access";
 import { logProfileFailure } from "../../../server/profiles/log";
 import { profiles } from "../../../server/profiles/repository";
@@ -21,20 +21,18 @@ export default async function ProfilesPage({
     if (Array.isArray(params.profile)) throw new Error();
     const service = profileService(profiles);
     const profile = await service.read(session, params.profile ?? null);
-    const choices = await service.list(session);
     content = (
-      <Stack spacing={3}>
-        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 2 }}>
-          <Link href="/admin/profiles">My profile</Link>
-          {choices.map((choice) => (
-            <Link key={choice.id} href={`/admin/profiles?profile=${choice.id}`}>
-              {choice.displayName}
-            </Link>
-          ))}
-        </Stack>
-        {/* Keyed by the URL, not the profile id: a first save creates the id. */}
-        <ProfileWorkspace key={params.profile ?? "mine"} profile={profile} />
-      </Stack>
+      // Keyed by the URL, not the profile id: a first save creates the id.
+      <ProfileWorkspace
+        key={params.profile ?? "mine"}
+        profile={profile}
+        actorId={session.actorId}
+        // Search is refused in SQL too; this only hides the picker (#84).
+        canPickAuthor={
+          session.roles.includes("Administrator") &&
+          session.roles.includes("Writer")
+        }
+      />
     );
   } catch (error) {
     logProfileFailure("Profile page", error);
