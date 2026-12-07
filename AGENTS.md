@@ -61,6 +61,10 @@ The previous Azure hosting was retired ([ADR 0002](docs/adr/0002-retire-azure-ho
 
 ## Agent skills
 
+Use Matt Pocock's skills (`mattpocock-skills`) whenever one fits the task, such as
+`implement`, `tdd`, `pr`, `code-review` and `domain-modeling`; repo skills
+(`handoff`, `next-task`, `codex-brief`, `process-pr-review`) keep their workflows.
+
 ### Issue tracker
 
 Track issues and specs in GitHub Issues for `ec76/starweave`.
