@@ -7,6 +7,10 @@ Work through every unanswered review finding on one PR: verify it, fix or declin
 
 The PR is the one named, else the current branch's (`gh pr view --json number`). Run the commands from the repository root.
 
+**Authorization.** When the owner asks you to process a review, they are asking for fixes to that PR: commits and pushes to its head branch, and replies on it. Anything beyond that needs a request of its own: merging, other branches, applying migrations to a shared database. If the owner only pasted or mentioned a review, without asking for it to be processed, do steps 1–2 and ask before step 3.
+
+**Branch.** Before editing, check that the checkout is on the PR's head branch: `gh pr view <n> --json headRefName,state` must match `git branch --show-current`, and the PR must be open. If they differ, switch with `git switch <headRefName>` (pull first). If uncommitted edits block the switch, stop and ask; never stash or discard them, because Codex shares the checkout.
+
 ## 1. Collect the open findings
 
 Reviews arrive in three places, and a pasted summary is only partial. Read all three:
