@@ -1,5 +1,5 @@
--- #84, spec #83: a paged author search for the profiles page's picker. Replaces
--- the unpaged list action with search: a case-insensitive "contains" match on
+-- #84, spec #83: a paged author search for the profiles page's picker. Adds
+-- search beside the unpaged list action: a case-insensitive "contains" match on
 -- each Author's current Draft name, 20 per page (21 rows: the last only shows
 -- another page exists), in name order. Only an Administrator who is also a
 -- Writer may search; a Writer alone works only on their own profile.
@@ -30,10 +30,20 @@ BEGIN
   IF EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=@user AND Role=''Administrator'') SET @admin=1;
   -- save was the revision-per-save action; pages from before 0012 must reload.
   IF @Action=''save'' THROW 53300,''Reload the page to keep editing.'',1;
-  IF @Action IS NULL OR @Action NOT IN (''read'',''autosave'',''search'',''submit'',''copy_to_draft'',''review_list'',''review_read'',''request_changes'',''approve'')
+  IF @Action IS NULL OR @Action NOT IN (''read'',''autosave'',''list'',''search'',''submit'',''copy_to_draft'',''review_list'',''review_read'',''request_changes'',''approve'')
    THROW 53300,''Invalid profile operation.'',1;
-  IF @Action IN (''read'',''autosave'',''search'',''submit'',''copy_to_draft'') AND @writer=0 THROW 53303,''Writer access required.'',1;
+  IF @Action IN (''read'',''autosave'',''list'',''search'',''submit'',''copy_to_draft'') AND @writer=0 THROW 53303,''Writer access required.'',1;
   IF @Action IN (''review_list'',''review_read'',''request_changes'',''approve'') AND @approver=0 THROW 53303,''Approver access required.'',1;
+  -- list is unchanged from 0012 and unused by the app from 0015 on. It stays
+  -- so pages from before 0015 keep working while the app and this migration
+  -- roll out separately; a later migration removes it.
+  IF @Action=''list''
+  BEGIN
+   SELECT p.Id AS id,COALESCE(d.DisplayName,p.DisplayName) AS displayName FROM dbo.Authors p
+    LEFT JOIN dbo.AuthorProfileDrafts d ON d.AuthorId=p.Id
+    WHERE p.ActorId=@actor OR @admin=1 ORDER BY displayName,p.Id;
+   COMMIT; RETURN;
+  END;
   -- Search: every Author, so an Administrator+Writer can pick any profile. The
   -- name is the current Draft name (the Published name unless a rename is
   -- pending), or the Published name if the Draft name is blank. The

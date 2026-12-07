@@ -141,6 +141,15 @@ export interface AuthorSearchPage {
   authors: AuthorOption[];
   hasMore: boolean;
 }
+/**
+ * An Author's name as search finds it: the Draft name, or the Published name
+ * when the Draft name is blank.
+ */
+export function authorName(history: ProfileHistory) {
+  return (
+    history.draft?.displayName || publicVersion(history)?.displayName || ""
+  );
+}
 /** The picker's option for an open profile, from its history. */
 export function authorOption(
   history: ProfileHistory,
@@ -148,7 +157,7 @@ export function authorOption(
 ): AuthorOption {
   return {
     id: history.id,
-    displayName: history.draft?.displayName ?? "",
+    displayName: authorName(history),
     guest: history.ownerActorId === null,
     own: history.ownerActorId?.toLowerCase() === actorId.toLowerCase(),
     affiliation: history.draft?.affiliation ?? "",

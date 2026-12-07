@@ -11,12 +11,17 @@ import type {
 } from "../../../domain/profiles";
 const refresh = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
+const url = vi.hoisted(() => ({ search: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh, push }),
+  useSearchParams: () => new URLSearchParams(url.search),
+}));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   refresh.mockReset();
   push.mockReset();
+  url.search = "";
 });
 
 const profileId = "11111111-1111-4111-8111-111111111111";
@@ -409,4 +414,65 @@ it("starts a fresh search from no text each time the picker opens", async () => 
   expect((picker() as HTMLInputElement).value).toBe("Pen name (me)");
   await user.click(picker());
   await vi.waitFor(() => expect(searches.at(-1)?.get("q")).toBe(""));
+});
+
+it("hides the previous text's matches while a new search runs, and shows its failure", async () => {
+  let fail = false;
+  stubSearch((params) => {
+    if (params.get("q") === "zeta" && fail) throw new Error("offline");
+    return searchPage;
+  });
+  const user = userEvent.setup();
+  renderWithProviders(
+    <ProfileWorkspace profile={history()} actorId="actor" canPickAuthor />,
+  );
+  await user.click(picker());
+  await screen.findByRole("option", { name: /Guest Zeta/ });
+  fail = true;
+  await user.keyboard("zeta");
+  expect(screen.queryByRole("option")).toBeNull();
+  expect(
+    await screen.findByText("Search unavailable. Try again."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("option")).toBeNull();
+});
+
+it("writes ?profile when choosing your own profile from the default page", async () => {
+  stubSearch();
+  const user = userEvent.setup();
+  renderWithProviders(
+    <ProfileWorkspace profile={history()} actorId="actor" canPickAuthor />,
+  );
+  await user.click(picker());
+  await user.click(
+    await screen.findByRole("option", { name: /Pen name \(me\)/ }),
+  );
+  expect(push).toHaveBeenCalledWith(`/admin/profiles?profile=${profileId}`);
+  // Already at that URL: choosing it again does not add a history entry.
+  push.mockReset();
+  cleanup();
+  url.search = `?profile=${profileId}`;
+  renderWithProviders(
+    <ProfileWorkspace profile={history()} actorId="actor" canPickAuthor />,
+  );
+  await user.click(picker());
+  await user.click(
+    await screen.findByRole("option", { name: /Pen name \(me\)/ }),
+  );
+  expect(push).not.toHaveBeenCalled();
+});
+
+it("names an Author whose Draft name is blank by their Published name", () => {
+  stubSearch();
+  renderWithProviders(
+    <ProfileWorkspace
+      profile={history({ displayName: "" })}
+      actorId="actor"
+      canPickAuthor
+    />,
+  );
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Author profile: Pen name" }),
+  ).toBeTruthy();
+  expect((picker() as HTMLInputElement).value).toBe("Pen name (me)");
 });

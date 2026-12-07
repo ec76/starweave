@@ -49,8 +49,11 @@ async function operation(
         sql.VarBinary(8),
         input.rowVersion ? Buffer.from(input.rowVersion.slice(2), "hex") : null,
       )
-      .input("RevisionId", sql.UniqueIdentifier, input.revisionId ?? null)
-      .input("Query", sql.NVarChar(200), input.query ?? null);
+      .input("RevisionId", sql.UniqueIdentifier, input.revisionId ?? null);
+    // Only search sends @Query, so other operations keep working on a
+    // database migrated before 0015 while the app and migration roll out.
+    if (input.query !== undefined)
+      request.input("Query", sql.NVarChar(200), input.query);
     const content = input.content;
     if (content)
       request

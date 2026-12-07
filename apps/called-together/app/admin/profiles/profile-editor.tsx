@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import type { RowVersion } from "../../../domain/editorial";
 import {
+  authorName,
   emptyProfileContent,
   latestSubmission,
   profileContent,
@@ -260,8 +261,8 @@ export function ProfileEditor({
         variant="h1"
         sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2 }}
       >
-        {draft?.displayName
-          ? `Author profile: ${draft.displayName}`
+        {profile && authorName(profile)
+          ? `Author profile: ${authorName(profile)}`
           : "Author profile"}
         {profile && profile.ownerActorId === null && <Chip label="Guest" />}
       </Typography>

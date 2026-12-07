@@ -85,8 +85,11 @@ export function AuthorPicker({
 
   useEffect(() => {
     if (!open) return;
-    // A reply to the previous text must not land during the pause.
+    // The previous text's matches are not choices for this text, and a reply
+    // to it must not land during the pause.
     latestRequest.current++;
+    setOptions([]);
+    setHasMore(false);
     setLoading(true);
     const timer = setTimeout(() => void load(query, 1), debounceMs);
     return () => clearTimeout(timer);
@@ -124,6 +127,8 @@ export function AuthorPicker({
       // The server already filtered: show its results as they are.
       filterOptions={(all) => all}
       getOptionLabel={authorLabel}
+      // Names may repeat (and blank names share a label) until #85.
+      getOptionKey={(option) => option.id}
       isOptionEqualToValue={(option, other) => option.id === other.id}
       onInputChange={(_event, text, reason) => {
         // Clearing empties the search; MUI's own resets are ignored.
@@ -131,13 +136,18 @@ export function AuthorPicker({
         else if (reason === "clear") setTyped("");
       }}
       onChange={(_event, option) => {
-        if (option && option.id !== value?.id) onChoose(option);
+        if (option) onChoose(option);
       }}
       noOptionsText={
         failed ? "Search unavailable. Try again." : "No authors found"
       }
       loadingText="Searching…"
-      slotProps={{ listbox: { onScroll } }}
+      slotProps={{
+        listbox: { onScroll },
+        // The design system's 44px minimum touch targets.
+        popupIndicator: { sx: { minWidth: 44, minHeight: 44 } },
+        clearIndicator: { sx: { minWidth: 44, minHeight: 44 } },
+      }}
       renderOption={({ key, ...props }, option) => (
         <Box component="li" key={key} {...props}>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 0.25 }}>

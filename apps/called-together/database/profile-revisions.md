@@ -6,12 +6,16 @@ ownership/slug record; public display names never change the account name or
 credentials. A Writer creates a profile through `/admin/profiles`. The server
 uses the authenticated session, never form-supplied actor or ownership fields.
 Administrator plus Writer may select another profile with the author picker.
-Migration `0015` (#84) replaces the unpaged `list` action with `search`: a
+Migration `0015` (#84) adds a `search` action: a
 case-insensitive "contains" match on each Author's current Draft name (or the
 Published name when the Draft name is blank; never the stale `Authors` copy), 20 per
 page in name order (21 rows returned; the last only shows another page exists),
 with Guest and own-profile flags. Only Administrator plus Writer may search.
 The admin profiles API serves it as `GET /api/admin/profiles?q=&page=`.
+The app no longer calls the unpaged `list` action, but `0015` keeps it so pages
+from before `0015` work while the app and migration roll out separately; a
+later migration removes it. The app sends `@Query` only for `search`, so other
+profile operations also work against a database without `0015`.
 
 `dbo.AuthorProfileOperation` rechecks activated, verified, invited, enabled
 accounts, session expiry, Writer and ownership under the account administration

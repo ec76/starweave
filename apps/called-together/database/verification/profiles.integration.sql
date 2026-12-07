@@ -396,7 +396,7 @@ BEGIN TRY
  EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Page=10001;
  THROW 53470,'Out-of-range search page accepted.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53300 THROW; END CATCH;
--- Only Administrator+Writer may search; the unpaged list action is gone.
+-- Only Administrator+Writer may search.
 SET @mask=0;
 WHILE @mask<8
 BEGIN
@@ -410,10 +410,12 @@ BEGIN
  END;
  SET @mask+=1;
 END;
-BEGIN TRY
- EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='list';
- THROW 53472,'Removed list action accepted.',1;
-END TRY BEGIN CATCH IF ERROR_NUMBER()<>53300 THROW; END CATCH;
+-- The unpaged list action stays while pages from before 0015 are still served:
+-- a Writer alone lists only their own profile.
+DECLARE @listed TABLE(id uniqueidentifier,displayName nvarchar(200));
+INSERT @listed EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='list';
+IF (SELECT COUNT(*) FROM @listed)<>1 OR NOT EXISTS(SELECT 1 FROM @listed WHERE id=@profile)
+ THROW 53472,'The transitional list action changed.',1;
 -- Role/session changes must be rechecked, rather than trusting a prior page load.
 SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
 DELETE dbo.AuthRoleAssignments WHERE UserId=@owner AND Role='Writer';

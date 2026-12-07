@@ -1,6 +1,6 @@
 "use client";
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { authorOption, type ProfileHistory } from "../../../domain/profiles";
 import { AuthorPicker } from "./author-picker";
 import { ProfileEditor } from "./profile-editor";
@@ -22,6 +22,7 @@ export function ProfileWorkspace({
   canPickAuthor?: boolean;
 }) {
   const router = useRouter();
+  const selected = useSearchParams().get("profile");
   const [, startTransition] = useTransition();
   return (
     <ProfileEditor
@@ -31,11 +32,14 @@ export function ProfileWorkspace({
         canPickAuthor && (
           <AuthorPicker
             value={profile ? authorOption(profile, actorId) : null}
-            onChoose={(option) =>
-              router.push(
-                `/admin/profiles?profile=${encodeURIComponent(option.id)}`,
-              )
-            }
+            // Choosing writes ?profile, even for the profile already open
+            // from a link without it; the same URL is not pushed again.
+            onChoose={(option) => {
+              if (selected?.toLowerCase() !== option.id.toLowerCase())
+                router.push(
+                  `/admin/profiles?profile=${encodeURIComponent(option.id)}`,
+                );
+            }}
           />
         )
       }
