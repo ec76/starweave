@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Alert,
   Box,
@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import type { RowVersion } from "../../../domain/editorial";
 import {
+  authorName,
   emptyProfileContent,
   latestSubmission,
   profileContent,
@@ -111,10 +112,13 @@ function SaveIndicator({
 export function ProfileEditor({
   profile,
   onRefresh,
+  picker,
 }: {
   profile: ProfileHistory | null;
   /** Reload server data (history, feedback) after a submit or copy. */
   onRefresh: () => void;
+  /** The author picker, for an Administrator who is also a Writer. */
+  picker?: ReactNode;
 }) {
   const draft = profile?.draft ?? null;
   const [content, setContent] = useState<ProfileContent>(
@@ -251,9 +255,18 @@ export function ProfileEditor({
   ] as const;
   return (
     <Stack spacing={3}>
-      <Typography component="h1" variant="h1">
-        Author profile
+      {/* Names the open Author as loaded; a Guest Author has no Account. */}
+      <Typography
+        component="h1"
+        variant="h1"
+        sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2 }}
+      >
+        {profile && authorName(profile)
+          ? `Author profile: ${authorName(profile)}`
+          : "Author profile"}
+        {profile && profile.ownerActorId === null && <Chip label="Guest" />}
       </Typography>
+      {picker}
       <Paper variant="outlined" sx={panelSx}>
         <Stack spacing={1.5}>
           <Stack

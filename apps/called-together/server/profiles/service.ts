@@ -13,7 +13,7 @@ import {
   type ProfileHistory,
   type ProfileReviewQueue,
   type ProfileReviewOutcome,
-  type ProfileSummary,
+  type AuthorSearchPage,
 } from "../../domain/profiles";
 
 export interface ProfileReviewDecision {
@@ -54,7 +54,12 @@ export interface ProfileRepository {
     sessionId: string,
     profileId: string | null,
   ): Promise<ProfileHistory | null>;
-  list(sessionId: string): Promise<ProfileSummary[]>;
+  /** One page of Authors whose current name contains the text, in name order. */
+  search(
+    sessionId: string,
+    query: string,
+    page: number,
+  ): Promise<AuthorSearchPage>;
   submit(
     sessionId: string,
     profileId: string,
@@ -109,8 +114,21 @@ export function profileService(repository: ProfileRepository) {
       const current = requireRoles(session, ["Writer"]);
       return repository.read(current.id, id === null ? null : reference(id));
     },
-    list(session: AdminSession | null) {
-      return repository.list(requireRoles(session, ["Writer"]).id);
+    /** The author picker: only an Administrator who is also a Writer may search. */
+    search(session: AdminSession | null, query: unknown, page: unknown) {
+      const current = requireRoles(requireRoles(session, ["Writer"]), [
+        "Administrator",
+      ]);
+      if (
+        typeof query !== "string" ||
+        query.trim().length > 200 ||
+        /[\x00-\x1f\x7f]/.test(query) ||
+        typeof page !== "string" ||
+        !/^[1-9][0-9]{0,4}$/.test(page) ||
+        Number(page) > 10000
+      )
+        throw new ProfileError("Invalid author search.", 400);
+      return repository.search(current.id, query.trim(), Number(page));
     },
     /** Saves the draft as typed; any edit withdraws an open submission. */
     autosave(session: AdminSession | null, form: FormData) {

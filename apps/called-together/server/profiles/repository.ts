@@ -4,6 +4,7 @@ import { database } from "../database";
 import {
   ProfileError,
   type ApprovedVersion,
+  type AuthorSearchPage,
   type DraftStatus,
   type PendingProfile,
   type ProfileReviewQueue,
@@ -25,6 +26,7 @@ interface OperationInput {
   submissionId?: string;
   feedback?: string | null;
   page?: number;
+  query?: string;
 }
 async function operation(
   sessionId: string,
@@ -47,6 +49,10 @@ async function operation(
         input.rowVersion ? Buffer.from(input.rowVersion.slice(2), "hex") : null,
       )
       .input("RevisionId", sql.UniqueIdentifier, input.revisionId ?? null);
+    // Only search sends @Query, so other operations keep working on a
+    // database migrated before 0015 while the app and migration roll out.
+    if (input.query !== undefined)
+      request.input("Query", sql.NVarChar(200), input.query);
     const content = input.content;
     if (content)
       request
@@ -169,8 +175,20 @@ export const profiles: ProfileRepository = {
       ).recordset[0],
     );
   },
-  async list(sessionId) {
-    return (await operation(sessionId, "list")).recordset;
+  async search(sessionId, query, page): Promise<AuthorSearchPage> {
+    const rows = (await operation(sessionId, "search", { query, page }))
+      .recordset as Record<string, unknown>[];
+    return {
+      authors: rows.map((row) => ({
+        id: String(row.id),
+        displayName: String(row.displayName),
+        guest: Boolean(row.guest),
+        own: Boolean(row.own),
+        affiliation: text(row.affiliation) ?? "",
+      })),
+      // The procedure flags every row alike; an empty page has no more.
+      hasMore: Boolean(rows[0]?.hasMore),
+    };
   },
   read: (sessionId, id) => readHistory(sessionId, "read", id),
   async submit(sessionId, id, rowVersion): Promise<DraftSubmit> {
