@@ -1,7 +1,7 @@
 -- #84, spec #83: a paged author search for the profiles page's picker. Adds
 -- search beside the unpaged list action: a case-insensitive "contains" match on
--- each Author's current Draft name, 20 per page (21 rows: the last only shows
--- another page exists), in name order. Only an Administrator who is also a
+-- each Author's current Draft name, 20 per page in name order, each row flagging
+-- whether another page exists. Only an Administrator who is also a
 -- Writer may search; a Writer alone works only on their own profile.
 -- Replaces dbo.AuthorProfileOperation in place, keeping its EXECUTE grant.
 EXEC sys.sp_executesql N'CREATE OR ALTER PROCEDURE dbo.AuthorProfileOperation
@@ -54,14 +54,18 @@ BEGIN
    IF @Page IS NULL SET @Page=1;
    IF @Page<1 OR @Page>10000 THROW 53300,''Invalid search page.'',1;
    SET @Query=LTRIM(RTRIM(ISNULL(@Query,N'''')));
-   SELECT p.Id AS id,n.Name AS displayName,
-    CASE WHEN p.ActorId IS NULL THEN 1 ELSE 0 END AS guest,CASE WHEN p.ActorId=@actor THEN 1 ELSE 0 END AS own,
-    d.Affiliation AS affiliation
-    FROM dbo.Authors p LEFT JOIN dbo.AuthorProfileDrafts d ON d.AuthorId=p.Id
-    LEFT JOIN dbo.AuthorProfileRevisions a ON a.AuthorId=p.Id AND a.Id=p.ApprovedProfileRevisionId
-    CROSS APPLY (SELECT COALESCE(d.DisplayName,a.DisplayName,N'''') AS Name) n
-    WHERE @Query=N'''' OR CHARINDEX(@Query,n.Name COLLATE Latin1_General_100_CI_AS)>0
-    ORDER BY displayName,p.Id OFFSET ((@Page-1)*20) ROWS FETCH NEXT 21 ROWS ONLY;
+   -- One page of 20; every row carries whether another page follows.
+   WITH matches AS (
+    SELECT p.Id AS id,n.Name AS displayName,
+     CASE WHEN p.ActorId IS NULL THEN 1 ELSE 0 END AS guest,CASE WHEN p.ActorId=@actor THEN 1 ELSE 0 END AS own,
+     d.Affiliation AS affiliation,ROW_NUMBER() OVER (ORDER BY n.Name,p.Id) AS position
+     FROM dbo.Authors p LEFT JOIN dbo.AuthorProfileDrafts d ON d.AuthorId=p.Id
+     LEFT JOIN dbo.AuthorProfileRevisions a ON a.AuthorId=p.Id AND a.Id=p.ApprovedProfileRevisionId
+     CROSS APPLY (SELECT COALESCE(d.DisplayName,a.DisplayName,N'''') AS Name) n
+     WHERE @Query=N'''' OR CHARINDEX(@Query,n.Name COLLATE Latin1_General_100_CI_AS)>0)
+   SELECT id,displayName,guest,own,affiliation,
+    CASE WHEN EXISTS(SELECT 1 FROM matches WHERE position>@Page*20) THEN 1 ELSE 0 END AS hasMore
+    FROM matches WHERE position>(@Page-1)*20 AND position<=@Page*20 ORDER BY position;
    COMMIT; RETURN;
   END;
   IF @Action=''review_list''

@@ -136,7 +136,6 @@ export interface AuthorOption {
   own: boolean;
   affiliation: string;
 }
-export const authorSearchPageSize = 20;
 export interface AuthorSearchPage {
   authors: AuthorOption[];
   hasMore: boolean;

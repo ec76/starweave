@@ -9,8 +9,9 @@ Administrator plus Writer may select another profile with the author picker.
 Migration `0015` (#84) adds a `search` action: a
 case-insensitive "contains" match on each Author's current Draft name (or the
 Published name when the Draft name is blank; never the stale `Authors` copy), 20 per
-page in name order (21 rows returned; the last only shows another page exists),
-with Guest and own-profile flags. Only Administrator plus Writer may search.
+page in name order, with Guest and own-profile flags and a `hasMore` column on
+every row saying whether another page exists (one result set, so fixtures can
+capture it with `INSERT … EXEC`). Only Administrator plus Writer may search.
 The admin profiles API serves it as `GET /api/admin/profiles?q=&page=`.
 The app no longer calls the unpaged `list` action, but `0015` keeps it so pages
 from before `0015` work while the app and migration roll out separately; a

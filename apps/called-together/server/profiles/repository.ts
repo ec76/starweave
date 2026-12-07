@@ -3,7 +3,6 @@ import sql from "mssql";
 import { database } from "../database";
 import {
   ProfileError,
-  authorSearchPageSize,
   type ApprovedVersion,
   type AuthorSearchPage,
   type DraftStatus,
@@ -180,14 +179,15 @@ export const profiles: ProfileRepository = {
     const rows = (await operation(sessionId, "search", { query, page }))
       .recordset as Record<string, unknown>[];
     return {
-      authors: rows.slice(0, authorSearchPageSize).map((row) => ({
+      authors: rows.map((row) => ({
         id: String(row.id),
         displayName: String(row.displayName),
         guest: Boolean(row.guest),
         own: Boolean(row.own),
         affiliation: text(row.affiliation) ?? "",
       })),
-      hasMore: page < 10000 && rows.length > authorSearchPageSize,
+      // The procedure flags every row alike; an empty page has no more.
+      hasMore: Boolean(rows[0]?.hasMore),
     };
   },
   read: (sessionId, id) => readHistory(sessionId, "read", id),

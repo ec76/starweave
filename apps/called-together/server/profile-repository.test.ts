@@ -24,7 +24,14 @@ it("binds the search text only for author search", async () => {
   expect(input.mock.calls.map(([name]) => name)).not.toContain("Query");
   execute.mockResolvedValue({
     recordset: [
-      { id: "a", displayName: "Jane Doe", guest: 1, own: 0, affiliation: null },
+      {
+        id: "a",
+        displayName: "Jane Doe",
+        guest: 1,
+        own: 0,
+        affiliation: null,
+        hasMore: 0,
+      },
     ],
   } as never);
   expect(await profiles.search("session", "doe", 1)).toEqual({
@@ -40,4 +47,20 @@ it("binds the search text only for author search", async () => {
     hasMore: false,
   });
   expect(input).toHaveBeenCalledWith("Query", expect.anything(), "doe");
+});
+
+it("takes whether more pages exist from the procedure", async () => {
+  vi.spyOn(sql.Request.prototype, "execute").mockResolvedValue({
+    recordset: [
+      {
+        id: "a",
+        displayName: "A",
+        guest: 0,
+        own: 0,
+        affiliation: "",
+        hasMore: 1,
+      },
+    ],
+  } as never);
+  expect((await profiles.search("session", "", 1)).hasMore).toBe(true);
 });

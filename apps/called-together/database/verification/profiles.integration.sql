@@ -362,15 +362,16 @@ BEGIN
  SET @n+=1;
 END;
 SELECT @adminSession=sessionId,@adminId=id FROM @people WHERE mask=5;
-DECLARE @found TABLE(id uniqueidentifier,displayName nvarchar(200),guest bit,own bit,affiliation nvarchar(300));
--- Twenty per page plus one row that shows another page exists; "contains", ignoring case.
+DECLARE @found TABLE(id uniqueidentifier,displayName nvarchar(200),guest bit,own bit,affiliation nvarchar(300),hasMore bit);
+-- Twenty per page, each row flagging whether another page exists; "contains", ignoring case.
 INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=N'AGING AUTHOR',@Page=1;
-IF (SELECT COUNT(*) FROM @found)<>21 OR (SELECT MIN(displayName) FROM @found)<>N'Paging author 01' OR (SELECT MAX(displayName) FROM @found)<>N'Paging author 21'
- OR EXISTS(SELECT 1 FROM @found WHERE guest<>1 OR own<>0)
- THROW 53464,'Search page 1 did not return 20 Guest matches in name order plus a more-pages row.',1;
+IF (SELECT COUNT(*) FROM @found)<>20 OR (SELECT MIN(displayName) FROM @found)<>N'Paging author 01' OR (SELECT MAX(displayName) FROM @found)<>N'Paging author 20'
+ OR EXISTS(SELECT 1 FROM @found WHERE guest<>1 OR own<>0 OR hasMore<>1)
+ THROW 53464,'Search page 1 did not return 20 Guest matches in name order, flagged as having more.',1;
 DELETE @found;
 INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=N'aging author',@Page=2;
 IF (SELECT COUNT(*) FROM @found)<>5 OR (SELECT MIN(displayName) FROM @found)<>N'Paging author 21' OR (SELECT MAX(displayName) FROM @found)<>N'Paging author 25'
+ OR EXISTS(SELECT 1 FROM @found WHERE hasMore<>0)
  THROW 53465,'Search page 2 did not continue where page 1 ended.',1;
 DELETE @found;
 INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=N'zeta';
@@ -388,7 +389,7 @@ DELETE @found;
 -- No text: the first page of every Author in name order.
 INSERT @found EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='search',@Query=NULL;
 -- A blank name sorts first; the next is the first named Author.
-IF (SELECT COUNT(*) FROM @found)<>21 OR NOT EXISTS(SELECT 1 FROM @found WHERE id=@unnamed AND displayName=N'')
+IF (SELECT COUNT(*) FROM @found)<>20 OR EXISTS(SELECT 1 FROM @found WHERE hasMore<>1) OR NOT EXISTS(SELECT 1 FROM @found WHERE id=@unnamed AND displayName=N'')
  OR (SELECT MIN(displayName) FROM @found WHERE displayName<>N'')<>N'Approved pen name'
  THROW 53469,'An empty search did not return the first page of all Authors.',1;
 DELETE @found;
