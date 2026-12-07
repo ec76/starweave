@@ -7,7 +7,10 @@ import { profileService } from "../profiles/service";
 import type { ProfileRepository } from "../profiles/service";
 
 /** A failed lookup shows no marker instead of breaking the page. */
-async function orElse<T>(fallback: T, lookup: () => Promise<T>): Promise<T> {
+async function orNoMarker<T>(
+  fallback: T,
+  lookup: () => Promise<T>,
+): Promise<T> {
   try {
     return await lookup();
   } catch (error) {
@@ -29,13 +32,13 @@ export async function adminAttention(
   const service = profileService(repository);
   const [changesRequested, awaitingReview] = await Promise.all([
     session.roles.includes("Writer")
-      ? orElse(false, async () => {
+      ? orNoMarker(false, async () => {
           const own = await service.read(session, null);
           return own?.draft?.status === "changes_requested";
         })
       : false,
     session.roles.includes("Approver")
-      ? orElse(
+      ? orNoMarker(
           0,
           async () => (await service.reviewQueue(session, "1")).pending.length,
         )

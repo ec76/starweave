@@ -14,6 +14,7 @@ import { DashboardView } from "./dashboard-view";
 import { AccountsView } from "./accounts/accounts-view";
 import { AccountManagement, AdminLanding } from "./admin-views";
 import type { AdminSession } from "../../domain/admin-auth";
+import { noAttention } from "../../domain/admin-attention";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -25,6 +26,7 @@ it("uses semantic slash breadcrumbs for page context without a corrupted separat
         section="dashboard"
         roles={["Writer"]}
         accountName="Wren Writer"
+        attention={noAttention}
       >
         {null}
       </AdminShell>
@@ -51,6 +53,7 @@ it("opens mobile navigation, marks the current page and restores focus on Escape
         roles={["Administrator"]}
         accountName="Ada Admin"
         actions={<button type="button">Sign out</button>}
+        attention={noAttention}
       >
         <AdminPageHeader title="Accounts" />
       </AdminShell>
@@ -88,6 +91,7 @@ it("gives a Writer a dashboard without administrative links or account metrics",
         section="dashboard"
         roles={["Writer"]}
         accountName="Wren Writer"
+        attention={noAttention}
       >
         <DashboardView administrator={false} />
       </AdminShell>
@@ -241,7 +245,12 @@ it.each([
 ] as const)("shows Profile reviews only to Approvers: %j", (roles, shown) => {
   render(
     <ThemeProvider>
-      <AdminShell section="dashboard" roles={roles} accountName="Ada Admin">
+      <AdminShell
+        section="dashboard"
+        roles={roles}
+        accountName="Ada Admin"
+        attention={noAttention}
+      >
         {null}
       </AdminShell>
     </ThemeProvider>,
@@ -260,6 +269,7 @@ it("puts the account name and actions in an Account menu for narrow screens", as
         roles={["Writer"]}
         accountName="Ada Admin"
         actions={<button type="button">Sign out</button>}
+        attention={noAttention}
       >
         {null}
       </AdminShell>
@@ -283,7 +293,7 @@ it("names the signed-in account in the Dashboard's Account menu", async () => {
   } as unknown as AdminSession;
   render(
     <ThemeProvider>
-      <AdminLanding session={session}>
+      <AdminLanding session={session} attention={noAttention}>
         <button type="button">Sign out</button>
       </AdminLanding>
     </ThemeProvider>,

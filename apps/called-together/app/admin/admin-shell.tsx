@@ -17,6 +17,7 @@ import {
 } from "@mui/material";
 import type { AccountRole } from "../../domain/admin-auth";
 import type { AdminAttention } from "../../domain/admin-attention";
+import { tokens } from "../design-tokens";
 
 export type AdminSection =
   "dashboard" | "accounts" | "activity" | "profiles" | "reviews";
@@ -34,8 +35,11 @@ export function AdminShell({
   actions?: ReactNode;
   /** The signed-in account, shown inline or in the Account menu (#68). */
   accountName: string;
-  /** What the navigation flags, read on the server per request (#70). */
-  attention?: AdminAttention;
+  /**
+   * What the navigation flags, read on the server per request (#70).
+   * Required so a new admin page cannot silently drop the markers.
+   */
+  attention: AdminAttention;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
@@ -61,7 +65,7 @@ export function AdminShell({
           : section === "reviews"
             ? "Profile reviews"
             : "Activity";
-  const reviews = attention?.awaitingReview ?? 0;
+  const reviews = attention.awaitingReview;
   const links: {
     section: string;
     label: string;
@@ -76,7 +80,7 @@ export function AdminShell({
             section: "profiles",
             label: "Author profiles",
             href: "/admin/profiles",
-            ...(attention?.changesRequested && {
+            ...(attention.changesRequested && {
               note: {
                 visible: "Changes requested",
                 spoken: "changes requested",
@@ -133,10 +137,11 @@ export function AdminShell({
               sx={{
                 border: 1,
                 borderColor: "currentColor",
-                borderRadius: 999,
+                borderRadius: tokens.radius.control,
                 px: 1,
-                fontSize: "0.75rem",
-                lineHeight: 1.6,
+                // The metadata size from the design standards.
+                fontSize: "0.875rem",
+                lineHeight: 1.5,
                 fontWeight: 600,
               }}
             >

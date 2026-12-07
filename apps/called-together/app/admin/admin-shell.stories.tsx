@@ -6,11 +6,13 @@ import { AdminShell, AdminPageHeader } from "./admin-shell";
 import { DashboardView } from "./dashboard-view";
 import { AccountsView, AccountSearchError } from "./accounts/accounts-view";
 import { AccountManagement, AuthActionForm } from "./admin-views";
+import { noAttention } from "../../domain/admin-attention";
 const meta = {
   title: "Called Together/Admin workspace",
   component: AdminShell,
   args: {
     accountName: "Morgan Example",
+    attention: noAttention,
     actions: <AuthActionForm action="logout" csrfToken="" />,
   },
   parameters: {

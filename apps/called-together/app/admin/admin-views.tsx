@@ -137,7 +137,7 @@ export function AdminLanding({
   session: AdminSession;
   children: React.ReactNode;
   summary?: DashboardSummary;
-  attention?: AdminAttention;
+  attention: AdminAttention;
 }) {
   return (
     <AdminShell
