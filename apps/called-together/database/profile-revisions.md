@@ -253,3 +253,32 @@ Verified on local Docker (2026-12-07):
 - the fixture fails with 53473 when the draft trigger is disabled;
 - a 0015 database seeded with "Jane Doe", " jane doe" and "Jané Doe" refused
   0016, listing only the first two. It stayed at 0015.
+
+## Add author: Guest Authors (#86, migration 0017)
+
+App ADR 0003: a Guest Author is an Author with no owning Account
+(`Authors.ActorId` is null). It gets no sign-in, Invitation or email. The
+`add_author` action of `dbo.AuthorProfileOperation` takes `@DisplayName` and:
+
+- requires Administrator and Writer (53303 otherwise), as the service does;
+- refuses a blank name (53300; tabs and line breaks count as spaces) and a
+  taken name (53310 from the 0016 name trigger), creating nothing;
+- creates the Author with a GUID slug, and a Draft in Editing holding the
+  trimmed name;
+- records the creator as a Draft Contributor, so the Self-approval rule covers
+  them;
+- returns the new id. It creates no revision, Submission or Activity Event.
+
+The service also refuses a blank name on the Name field ("Enter the author's
+name.") and refuses tabs, line breaks and other control characters in it. The profiles page shows
+Add author beside the author picker; the dialog keeps a refused name with the
+error under it, and after creation it opens `?profile=<id>`. From then on the
+guest's profile is autosaved, submitted and reviewed like any other; for a
+guest, the owner part of the Self-approval check is empty.
+
+Verified on local Docker (2026-12-07):
+
+- migrations 0001–0017 and `10-profiles.sql` passed on a fresh disposable
+  database;
+- the same fixture fails at its first `add_author` call on a database
+  migrated only to 0016.

@@ -3,6 +3,7 @@ import sql from "mssql";
 import { database } from "../database";
 import {
   authorNameTaken,
+  emptyProfileContent,
   ProfileError,
   type ApprovedVersion,
   type AuthorSearchPage,
@@ -162,6 +163,12 @@ async function readHistory(
   };
 }
 export const profiles: ProfileRepository = {
+  async addAuthor(sessionId, displayName) {
+    const content = { ...emptyProfileContent, displayName };
+    const row = (await operation(sessionId, "add_author", { content }))
+      .recordset[0];
+    return String(row.id).toLowerCase();
+  },
   async autosave(sessionId, id, rowVersion, content) {
     return draftSave(
       (await operation(sessionId, "autosave", { id, rowVersion, content }))

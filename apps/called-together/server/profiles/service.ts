@@ -38,6 +38,8 @@ export interface DraftSubmit {
 // same transaction as the operation. Client fields never supply an actor, owner,
 // or permission.
 export interface ProfileRepository {
+  /** Creates a Guest Author whose Draft holds the name; resolves to its id. */
+  addAuthor(sessionId: string, displayName: string): Promise<string>;
   autosave(
     sessionId: string,
     profileId: string | null,
@@ -129,6 +131,23 @@ export function profileService(repository: ProfileRepository) {
       )
         throw new ProfileError("Invalid author search.", 400);
       return repository.search(current.id, query.trim(), Number(page));
+    },
+    /**
+     * Add author (#86): a Guest Author, with no owning Account, whose Draft
+     * starts in Editing with the given name. Only an Administrator who is
+     * also a Writer may add one; a taken name is a Name field error.
+     */
+    addAuthor(session: AdminSession | null, form: FormData) {
+      const current = requireRoles(requireRoles(session, ["Writer"]), [
+        "Administrator",
+      ]);
+      const name = form.get("displayName") ?? "";
+      if (typeof name !== "string" || !name.trim())
+        throw new ProfileError("Enter the author's name.", 400, "displayName");
+      // One line: unlike draft fields, no tabs or line breaks either.
+      if (name.trim().length > 200 || /[\x00-\x1f\x7f]/.test(name.trim()))
+        throw new ProfileError("Invalid displayName.", 400);
+      return repository.addAuthor(current.id, name.trim());
     },
     /** Saves the draft as typed; any edit withdraws an open submission. */
     autosave(session: AdminSession | null, form: FormData) {

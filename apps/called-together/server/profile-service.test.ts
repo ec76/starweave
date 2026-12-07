@@ -17,6 +17,7 @@ const session: AdminSession = {
 const fake = (
   overrides: Partial<ProfileRepository> = {},
 ): ProfileRepository => ({
+  addAuthor: vi.fn(),
   autosave: vi.fn(),
   copyToDraft: vi.fn(),
   read: vi.fn(),
@@ -393,4 +394,70 @@ it("searches authors for an Administrator+Writer with trimmed text and a validat
       service.search({ ...admin, roles: [...admin.roles] }, q, p),
     ).toThrow("Invalid author search");
   expect(search).toHaveBeenCalledOnce();
+});
+
+// #86 Add author: a Guest Author, for an Administrator who is also a Writer.
+const addForm = (fields: Record<string, string>) => {
+  const form = new FormData();
+  form.set("action", "add_author");
+  for (const [key, value] of Object.entries(fields)) form.set(key, value);
+  return form;
+};
+const admin = (): AdminSession => ({
+  ...session,
+  roles: ["Administrator", "Writer"],
+});
+
+it.each(
+  [[], ["Writer"], ["Administrator"], ["Writer", "Approver"]].map((roles) => ({
+    roles: roles as AdminSession["roles"],
+  })),
+)(
+  "refuses Add author without both Administrator and Writer: $roles",
+  async ({ roles }) => {
+    const repository = fake();
+    await expect(
+      Promise.resolve().then(() =>
+        profileService(repository).addAuthor(
+          { ...session, roles },
+          addForm({ displayName: "Guest name" }),
+        ),
+      ),
+    ).rejects.toThrow("Access required");
+    expect(repository.addAuthor).not.toHaveBeenCalled();
+  },
+);
+
+it("adds a Guest Author with the trimmed name, using the session and ignoring supplied ownership", async () => {
+  const addAuthor = vi.fn(async () => write.profileId);
+  const form = addForm({ displayName: "  Grace Okafor ", actorId: "someone" });
+  expect(
+    await profileService(fake({ addAuthor })).addAuthor(admin(), form),
+  ).toBe(write.profileId);
+  expect(addAuthor).toHaveBeenCalledWith("session", "Grace Okafor");
+});
+
+it("refuses a blank Add author name on the Name field, and malformed names", async () => {
+  const addAuthor = vi.fn(async () => write.profileId);
+  const service = profileService(fake({ addAuthor }));
+  for (const displayName of ["", "  \t "]) {
+    const refusal = await Promise.resolve()
+      .then(() => service.addAuthor(admin(), addForm({ displayName })))
+      .catch((error: unknown) => error);
+    expect(refusal).toMatchObject({
+      message: "Enter the author's name.",
+      status: 400,
+      field: "displayName",
+    });
+  }
+  for (const displayName of ["x".repeat(201), "bell\u0007", "two\nlines"])
+    await expect(
+      Promise.resolve().then(() =>
+        service.addAuthor(admin(), addForm({ displayName })),
+      ),
+    ).rejects.toThrow("Invalid displayName");
+  await expect(
+    Promise.resolve().then(() => service.addAuthor(admin(), new FormData())),
+  ).rejects.toThrow("Enter the author's name.");
+  expect(addAuthor).not.toHaveBeenCalled();
 });
