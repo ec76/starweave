@@ -197,8 +197,12 @@ Work in this order; one issue per branch.
       Approvers first; "Changes requested" marker after E1b.
 - [ ] **E1d `[claude]` #71 Administrator author picker and Add author.** Design
       agreed 2026-12-06 (app ADR 0003, #82); spec #83, built as tickets in order:
-      #84 picker with server search, #85 unique Author names, #86 Add author creates
-      a Guest Author. All change the profile procedure, so one at a time; SQL review.
+      #84 picker with server search (done, #89, migration 0015), #85 unique Author
+      names (its migration also drops the transitional `list` action), #86 Add author
+      creates a Guest Author. All change the profile procedure, so one at a time; SQL review.
+- [ ] **E1d-local `[owner]` Rebuild local `called_together`.** Its history records an
+      early 0014 by mistake, so local migrations refuse to run. Drop the disposable
+      `ct_*_migration_test` databases at the same time.
 - [ ] **E2 `[claude]` #27 Write, autosave and privately preview articles.** One
       autosaved draft per article (app ADR 0002, as profiles in E1b): Tiptap
       editor, Draft Status, row-version token, server-side body validation and
