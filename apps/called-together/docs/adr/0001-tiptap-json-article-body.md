@@ -26,6 +26,13 @@ The owner wants authors to have as much freedom as possible.
 - **One renderer:** a single server-side renderer turns the JSON into HTML for both
   private preview and the public article page.
 
+## Clarification (2026-12-07, #27)
+
+"Turns the JSON into HTML" means server-rendered markup: the renderer is a server
+component that maps the validated JSON to React elements. No HTML string is stored
+or injected, so no HTML sanitiser is involved. The validator and the renderer share
+one list of allowed elements.
+
 ## Considered options
 
 - **Markdown text:** simple, but harder to extend with structured elements and to
