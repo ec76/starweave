@@ -1,12 +1,12 @@
 # Proving a SQL fix
 
-Use this when a review finding touches `apps/called-together/database/` (a migration or an integration fixture) or a repository's SQL.
+Use this when a review finding touches `apps/called-together/database/` (a migration or an integration fixture) or a repository's SQL. Run the commands from `apps/called-together/`.
 
 ## Target a disposable database
 
-The integration fixtures (`database/verification/*.integration.sql`) commit fictional data and refuse a non-empty database. Each run needs a fresh one whose name ends in `_migration_test`, in the Docker SQL container (`starweave-called-together-sql-1`, sqlcmd at `/opt/mssql-tools18/bin/sqlcmd -C`).
+The integration fixtures (`database/verification/*.integration.sql`) commit fictional data and refuse a non-empty database. Each run needs a fresh one whose name ends in `_migration_test`. Use the SQL container defined in the repository's `compose.yaml`, with its `sqlcmd` (pass `-C`).
 
-1. Copy `.env.local.off` to a scratch env file, changing only `SQL_DATABASE` to the disposable name.
+1. Copy `.env.local.off` to an env file in the session's scratchpad, outside the repository, changing only `SQL_DATABASE` to the disposable name. It holds the SQL login, so it never goes in the repository tree.
 2. Drop and recreate that database with sqlcmd. Read the SQL login from `.env.local.off` **inside a subshell** (`( set -a; . ./.env.local.off; set +a; docker exec ... )`).
    - Exported `SQL_*` variables override `--env-file`. If they leak into the shell that runs `db:migrate`, the migration hits the local `called_together` database instead, and its history then blocks every later migrate.
 3. Run `npm run db:migrate -- --env-file=<scratch env> --apply`. Check that the `SQL target:` line names the disposable database.
@@ -21,7 +21,7 @@ EXEC sys.sp_set_session_context @key=N'CalledTogetherVerificationDatabase', @val
 
 In Git Bash, set `MSYS_NO_PATHCONV=1` for `docker exec` and `docker cp`, and give `docker cp` a `C:/...` source path.
 
-- **Red:** the new fixture case fails with its own `THROW 534xx` message.
+- **Red:** the new case fails with the fixture's own `THROW` message.
 - **Green:** the fixture's final `PRINT` line appears.
 
 Recreate the database before every run.
