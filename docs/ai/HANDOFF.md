@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-07 by Claude Code (#70 attention markers merged as #99)
+Updated: 2026-12-07 by Claude Code (#70 attention markers merged as #99; #67 closed)
 
 ## Current state
 
@@ -13,16 +13,18 @@ Updated: 2026-12-07 by Claude Code (#70 attention markers merged as #99)
   ADR 0003) with the Azure SQL free offer; a green `main` run calls the Render
   deploy hook. SQL firewall admits only Render; the owner adds a temporary rule
   for migrations. Old Azure subscription is deleted on 2027-01-01 (ADR 0002).
-- Demo database: migrations 0001�0017 applied (owner, 2026-12-07). Always confirm
+- Demo database: migrations 0001–0017 applied (owner, 2026-12-07). Always confirm
   `npm run db:status:called-together -- --env-file=.env.demo` reports 0 pending
   before testing; it is read-only. The free-offer database pauses when idle:
   `ETIMEOUT` usually means wake it and retry.
-- #71 (spec #83) complete: picker, unique names, Add author (0015�0017).
+- #71 (spec #83) complete: picker, unique names, Add author (0015–0017).
 - #70 merged (#99, `4918553`), no migration: admin navigation shows a count on
   Profile reviews for Approvers and an EditNote icon on Author profiles when the
   Writer's own draft has Changes requested (not Guest Authors). Read per request,
   no polling, so a decision shows on the Writer's next page load. Owner tested it
   locally. Adds `@mui/icons-material` 9.5 to `apps/called-together`.
+- #67 closed as not reproduced: the documented `npm.cmd` bootstrap passes
+  names cleanly (PowerShell 5.1, npm 11.19.1); the `^` guard (#73) stays.
 - Review loop: when the owner says a PR was reviewed, use the
   `process-pr-review` skill (all three comment sources, open findings only,
   SQL fixture on a disposable database, replies after the push).
@@ -37,10 +39,9 @@ Updated: 2026-12-07 by Claude Code (#70 attention markers merged as #99)
 
 ## In progress
 
-| Task                 | Owner        | Branch | Notes                            |
-| -------------------- | ------------ | ------ | -------------------------------- |
-| #67 runbook (H11)    | Claude/owner | �      | Docs wait for a reproduced cause |
-| #96 lost edits (E1e) | owner        | �      | Triage: flush, warn or both      |
+| Task                 | Owner | Branch | Notes                       |
+| -------------------- | ----- | ------ | --------------------------- |
+| #96 lost edits (E1e) | owner | —      | Triage: flush, warn or both |
 
 ## Next
 
