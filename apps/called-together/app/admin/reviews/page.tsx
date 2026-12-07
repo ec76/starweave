@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { reviewIndependence } from "../../../domain/accounts";
 import { currentAdminSession } from "../../../server/admin/access";
+import { adminAttention } from "../../../server/admin/attention";
 import { logProfileFailure } from "../../../server/profiles/log";
 import { profiles } from "../../../server/profiles/repository";
 import { profileService } from "../../../server/profiles/service";
@@ -18,6 +19,8 @@ export default async function ReviewsPage({
 }) {
   const session = await currentAdminSession();
   if (!session) redirect("/admin/login?returnTo=/admin/reviews");
+  // Never rejects; read alongside the review page.
+  const attention = adminAttention(session);
   let content;
   if (!session.roles.includes("Approver"))
     content = (
@@ -72,6 +75,7 @@ export default async function ReviewsPage({
     <AdminShell
       section="reviews"
       roles={session.roles}
+      attention={await attention}
       accountName={session.identity.displayName}
       actions={<AuthControls action="logout" />}
     >

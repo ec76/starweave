@@ -15,7 +15,10 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
+import EditNoteIcon from "@mui/icons-material/EditNote";
 import type { AccountRole } from "../../domain/admin-auth";
+import type { AdminAttention } from "../../domain/admin-attention";
+import { tokens } from "../design-tokens";
 
 export type AdminSection =
   "dashboard" | "accounts" | "activity" | "profiles" | "reviews";
@@ -25,6 +28,7 @@ export function AdminShell({
   children,
   actions,
   accountName,
+  attention,
 }: {
   section: AdminSection;
   roles: readonly AccountRole[];
@@ -32,6 +36,11 @@ export function AdminShell({
   actions?: ReactNode;
   /** The signed-in account, shown inline or in the Account menu (#68). */
   accountName: string;
+  /**
+   * What the navigation flags, read on the server per request (#70).
+   * Required so a new admin page cannot silently drop the markers.
+   */
+  attention: AdminAttention;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
@@ -57,7 +66,14 @@ export function AdminShell({
           : section === "reviews"
             ? "Profile reviews"
             : "Activity";
-  const links = [
+  const reviews = attention.awaitingReview;
+  const links: {
+    section: string;
+    label: string;
+    href: string;
+    /** Shown as a badge and spoken after the label (#70). */
+    note?: { badge: ReactNode; spoken: string };
+  }[] = [
     { section: "dashboard", label: "Dashboard", href: "/admin" },
     ...(roles.includes("Writer")
       ? [
@@ -65,6 +81,12 @@ export function AdminShell({
             section: "profiles",
             label: "Author profiles",
             href: "/admin/profiles",
+            ...(attention.changesRequested && {
+              note: {
+                badge: <EditNoteIcon fontSize="small" />,
+                spoken: "changes requested",
+              },
+            }),
           },
         ]
       : []),
@@ -74,6 +96,12 @@ export function AdminShell({
             section: "reviews",
             label: "Profile reviews",
             href: "/admin/reviews",
+            ...(reviews > 0 && {
+              note: {
+                badge: <CountBadge count={reviews} />,
+                spoken: `${reviews} awaiting`,
+              },
+            }),
           },
         ]
       : []),
@@ -93,9 +121,30 @@ export function AdminShell({
           onClick={() => setMobileOpen(false)}
           aria-current={section === link.section ? "page" : undefined}
           variant={section === link.section ? "contained" : "text"}
-          sx={{ minHeight: 44, justifyContent: "flex-start" }}
+          aria-label={
+            link.note ? `${link.label}, ${link.note.spoken}` : undefined
+          }
+          sx={{
+            minHeight: 44,
+            justifyContent: "flex-start",
+            flexWrap: "wrap",
+            gap: 1,
+            textAlign: "left",
+          }}
         >
           {link.label}
+          {link.note && (
+            // The accessible name carries the meaning; the title explains
+            // the badge on hover without being announced twice.
+            <Box
+              component="span"
+              aria-hidden
+              title={link.note.spoken.replace(/^./, (c) => c.toUpperCase())}
+              sx={{ display: "inline-flex" }}
+            >
+              {link.note.badge}
+            </Box>
+          )}
         </Button>
       ))}
     </Stack>
@@ -266,6 +315,28 @@ export function AdminShell({
         <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>{children}</Box>
       </Box>
     </Container>
+  );
+}
+
+function CountBadge({ count }: { count: number }) {
+  return (
+    <Box
+      component="span"
+      sx={{
+        minWidth: "1.75em",
+        textAlign: "center",
+        border: 1,
+        borderColor: "currentColor",
+        borderRadius: tokens.radius.control,
+        px: 1,
+        // The metadata size from the design standards.
+        fontSize: "0.875rem",
+        lineHeight: 1.5,
+        fontWeight: 600,
+      }}
+    >
+      {count}
+    </Box>
   );
 }
 

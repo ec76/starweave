@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { noAttention } from "../../domain/admin-attention";
 import { ThemeProvider } from "../theme-provider";
 import {
   AdminLanding,
@@ -35,7 +36,11 @@ const session = {
   expiresAt: 0,
 };
 export const DualRole: Story = {
-  args: { session, children: <AuthActionForm action="logout" csrfToken="" /> },
+  args: {
+    session,
+    attention: noAttention,
+    children: <AuthActionForm action="logout" csrfToken="" />,
+  },
 };
 export const Writer: Story = {
   args: { ...DualRole.args, session: { ...session, roles: ["Writer"] } },
@@ -55,6 +60,7 @@ export const Unconfigured: Story = {
 export const Administrator: Story = {
   args: {
     session: { ...session, roles: ["Administrator"] },
+    attention: noAttention,
     children: <AuthActionForm action="logout" csrfToken="" />,
     summary: { counts: { active: 3, pending: 1, disabled: 0 }, events: [] },
   },

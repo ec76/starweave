@@ -6,11 +6,13 @@ import { AdminShell, AdminPageHeader } from "./admin-shell";
 import { DashboardView } from "./dashboard-view";
 import { AccountsView, AccountSearchError } from "./accounts/accounts-view";
 import { AccountManagement, AuthActionForm } from "./admin-views";
+import { noAttention } from "../../domain/admin-attention";
 const meta = {
   title: "Called Together/Admin workspace",
   component: AdminShell,
   args: {
     accountName: "Morgan Example",
+    attention: noAttention,
     actions: <AuthActionForm action="logout" csrfToken="" />,
   },
   parameters: {
@@ -98,6 +100,15 @@ export const Writer: Story = {
         <DashboardView administrator={false} />
       </>
     ),
+  },
+};
+/** #70: the Writer's draft has Changes requested; three profiles await review. */
+export const NeedsAttention: Story = {
+  args: {
+    section: "reviews",
+    roles: ["Writer", "Approver"],
+    attention: { changesRequested: true, awaitingReview: 3 },
+    children: <AdminPageHeader title="Profile reviews" />,
   },
 };
 export const UnavailableSummary: Story = {

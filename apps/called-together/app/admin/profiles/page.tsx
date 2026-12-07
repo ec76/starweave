@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Alert, Link } from "@mui/material";
 import { currentAdminSession } from "../../../server/admin/access";
+import { adminAttention } from "../../../server/admin/attention";
 import { logProfileFailure } from "../../../server/profiles/log";
 import { profiles } from "../../../server/profiles/repository";
 import { profileService } from "../../../server/profiles/service";
@@ -15,6 +16,8 @@ export default async function ProfilesPage({
 }) {
   const session = await currentAdminSession();
   if (!session) redirect("/admin/login?returnTo=/admin/profiles");
+  // Never rejects; read alongside the profile.
+  const attention = adminAttention(session);
   let content;
   try {
     const params = await searchParams;
@@ -51,6 +54,7 @@ export default async function ProfilesPage({
     <AdminShell
       section="profiles"
       roles={session.roles}
+      attention={await attention}
       accountName={session.identity.displayName}
       actions={<AuthControls action="logout" />}
     >

@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { requireRoles, AdminAccessError } from "../../../domain/accounts";
 import { currentAdminSession } from "../../../server/admin/access";
+import { adminAttention } from "../../../server/admin/attention";
 import { activityFilter, listActivity } from "../../../server/admin/activity";
 import {
   authDiagnostic,
@@ -35,6 +36,8 @@ export default async function Page({
       authDiagnostic("admin_page", "activity_list", "failed", error);
       return <AdminUnavailable />;
     }
+    // Never rejects; read alongside the activity list.
+    const attention = adminAttention(session);
     try {
       const result = await listActivity(session.id, filter);
       const href = (page: number) => {
@@ -50,6 +53,7 @@ export default async function Page({
           accountName={session.identity.displayName}
           section="activity"
           roles={session.roles}
+          attention={await attention}
           actions={<AuthControls action="logout" />}
         >
           <ActivityView
