@@ -64,7 +64,8 @@ BEGIN
      CROSS APPLY (SELECT COALESCE(d.DisplayName,a.DisplayName,N'''') AS Name) n
      WHERE @Query=N'''' OR CHARINDEX(@Query,n.Name COLLATE Latin1_General_100_CI_AS)>0)
    SELECT id,displayName,guest,own,affiliation,
-    CASE WHEN EXISTS(SELECT 1 FROM matches WHERE position>@Page*20) THEN 1 ELSE 0 END AS hasMore
+    -- Page 10000 is the last page served, so it never offers another.
+    CASE WHEN @Page<10000 AND EXISTS(SELECT 1 FROM matches WHERE position>@Page*20) THEN 1 ELSE 0 END AS hasMore
     FROM matches WHERE position>(@Page-1)*20 AND position<=@Page*20 ORDER BY position;
    COMMIT; RETURN;
   END;
