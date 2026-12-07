@@ -193,8 +193,16 @@ Work in this order; one issue per branch.
       revision-per-save; then migration,
       autosave API, status UI and the history modal with "Copy into draft".
       Do before E2.
-- [ ] **E1c `[claude]` #70 Navigation attention markers.** Review count for
-      Approvers first; "Changes requested" marker after E1b.
+- [x] **E1c `[claude]` #70 Navigation attention markers.** #99: Profile reviews
+      count for Approvers and an EditNote icon on Author profiles when the
+      Writer's own draft has Changes requested; read per request by
+      `server/admin/attention.ts`, required `attention` prop on `AdminShell`.
+- [ ] **E1c-count `[either]` Cheaper attention lookups.** Each admin page makes 1�2
+      extra procedure calls; the count reuses the full `review_list`. Add a
+      `attention` action returning both values in one call (migration), and let
+      `/admin/reviews` and `/admin/profiles` reuse data they already load. Files:
+      `server/admin/attention.ts`, `server/profiles/repository.ts`, a new migration.
+      Optional; not before articles need their own counts (E3�E5).
 - [x] **E1d `[claude]` #71 Administrator author picker and Add author.** Design
       agreed 2026-12-06 (app ADR 0003, #82); spec #83, built as tickets in order:
       #84 picker with server search (#89, migration 0015), #85 unique Author
@@ -212,8 +220,9 @@ Work in this order; one issue per branch.
       editor. Owner triages first (flush, warn or both). Files:
       `app/admin/profiles/profile-workspace.tsx`, `use-autosave.ts`, `page.tsx`.
 - [ ] **E1d-local `[owner]` Rebuild local `called_together`.** Its history records an
-      early 0014 by mistake, so local migrations refuse to run. Drop the disposable
-      `ct_*_migration_test` databases at the same time.
+      early 0014 by mistake. 0016/0017 were applied in place on 2026-12-07 (0
+      pending), so a rebuild is optional; drop the disposable
+      `ct_*_migration_test` databases when convenient.
 - [ ] **E2 `[claude]` #27 Write, autosave and privately preview articles.** One
       autosaved draft per article (app ADR 0002, as profiles in E1b): Tiptap
       editor, Draft Status, row-version token, server-side body validation and
