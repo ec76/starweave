@@ -195,17 +195,22 @@ Work in this order; one issue per branch.
       Do before E2.
 - [ ] **E1c `[claude]` #70 Navigation attention markers.** Review count for
       Approvers first; "Changes requested" marker after E1b.
-- [ ] **E1d `[claude]` #71 Administrator author picker and Add author.** Design
+- [x] **E1d `[claude]` #71 Administrator author picker and Add author.** Design
       agreed 2026-12-06 (app ADR 0003, #82); spec #83, built as tickets in order:
-      #84 picker with server search (done, #89, migration 0015), #85 unique Author
-      names (done, #93, migration 0016, on the demo), #86 Add author creates a Guest
-      Author (next, migration 0017). All change the profile procedure, so one at a
-      time; SQL review.
-- [ ] **E1d-review `[codex]` Independent review of migration 0016.** Merged after two
-      Claude reviews only (owner low on Codex tokens). Read
-      `apps/called-together/database/migrations/0016_unique_author_names.sql` and the
-      unique-names section of `database/verification/profiles.integration.sql`;
-      report findings as a GitHub issue. Optional; do before E2.
+      #84 picker with server search (#89, migration 0015), #85 unique Author
+      names (#93, migration 0016), #86 Add author creates a Guest Author (#95,
+      migration 0017, with an `author_added` Activity Event). All on the demo.
+- [ ] **E1d-review `[codex]` Independent review of migrations 0016 and 0017.** Merged
+      after Claude reviews only (owner low on Codex tokens). Read
+      `apps/called-together/database/migrations/0016_unique_author_names.sql`,
+      `0017_add_guest_author.sql` (only `add_author` and the Activity Event
+      constraints differ from 0016) and the unique-names and Add author sections of
+      `database/verification/profiles.integration.sql`; report findings as a GitHub
+      issue. Optional; do before E2.
+- [ ] **E1e `[claude]` #96 Switching profiles drops unsaved or refused edits.** The
+      author picker and Add author navigate with `router.push`, remounting the
+      editor. Owner triages first (flush, warn or both). Files:
+      `app/admin/profiles/profile-workspace.tsx`, `use-autosave.ts`, `page.tsx`.
 - [ ] **E1d-local `[owner]` Rebuild local `called_together`.** Its history records an
       early 0014 by mistake, so local migrations refuse to run. Drop the disposable
       `ct_*_migration_test` databases at the same time.
