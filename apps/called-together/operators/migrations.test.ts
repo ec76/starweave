@@ -78,6 +78,7 @@ describe("migration files and history", () => {
       "0014_set_account_roles.sql",
       "0015_author_search.sql",
       "0016_unique_author_names.sql",
+      "0017_add_guest_author.sql",
     ]);
     expect(new Set(files.map((file) => file.checksum)).size).toBe(files.length);
   });

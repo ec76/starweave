@@ -376,6 +376,7 @@ it("shows a Writer alone their heading and editor with no picker", () => {
     screen.getByRole("heading", { level: 1, name: "Author profile: Pen name" }),
   ).toBeTruthy();
   expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add author" })).toBeNull();
 });
 
 it("loads the next page at the end of the list, keeping the first page", async () => {
@@ -566,4 +567,67 @@ it("copies an approved version over a refused name, clearing the name error", as
     "false",
   );
   expect(screen.queryByText("Not saved")).toBeNull();
+});
+
+// #86 Add author: a Guest Author, beside the picker.
+const addButton = () => screen.getByRole("button", { name: "Add author" });
+const addDialog = () => screen.getByRole("dialog", { name: "Add author" });
+const dialogName = () =>
+  within(addDialog()).getByRole("textbox", {
+    name: /^Name/,
+  }) as HTMLInputElement;
+
+it("adds a Guest Author from the dialog and opens their profile by ?profile", async () => {
+  const posts = stubServer(() =>
+    Response.json({ added: true, profileId: guestId }),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(
+    <ProfileWorkspace profile={history()} actorId="actor" canPickAuthor />,
+  );
+  await user.click(addButton());
+  await user.type(dialogName(), "Grace Okafor");
+  await user.click(
+    within(addDialog()).getByRole("button", { name: "Add author" }),
+  );
+  await vi.waitFor(() =>
+    expect(push).toHaveBeenCalledWith(`/admin/profiles?profile=${guestId}`),
+  );
+  expect(Object.fromEntries(posts.at(-1)!)).toMatchObject({
+    action: "add_author",
+    displayName: "Grace Okafor",
+  });
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("keeps the typed name and shows a taken name on the dialog's Name field", async () => {
+  const posts = stubServer(nameTaken);
+  const user = userEvent.setup();
+  renderWithProviders(
+    <ProfileWorkspace profile={history()} actorId="actor" canPickAuthor />,
+  );
+  await user.click(addButton());
+  // A blank name is refused on the field before anything is sent.
+  await user.click(
+    within(addDialog()).getByRole("button", { name: "Add author" }),
+  );
+  expect(
+    within(addDialog()).getByText("Enter the author's name."),
+  ).toBeTruthy();
+  expect(posts).toHaveLength(0);
+  await user.type(dialogName(), "Jane Doe");
+  await user.keyboard("{Enter}");
+  expect(
+    await within(addDialog()).findByText(
+      "Another author already uses this name.",
+    ),
+  ).toBeTruthy();
+  expect(dialogName().value).toBe("Jane Doe");
+  expect(dialogName().getAttribute("aria-invalid")).toBe("true");
+  expect(push).not.toHaveBeenCalled();
+  // Editing the name clears its error.
+  await user.type(dialogName(), " Smith");
+  expect(
+    within(addDialog()).queryByText("Another author already uses this name."),
+  ).toBeNull();
 });

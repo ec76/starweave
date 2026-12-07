@@ -546,6 +546,98 @@ IF EXISTS(SELECT 1 FROM sys.triggers WHERE name=N'AuthorProfileDrafts_Names' AND
  OR (SELECT COUNT(*) FROM dbo.AuthorNames)<>(SELECT COUNT(*) FROM @kept)
  OR EXISTS(SELECT 1 FROM dbo.AuthorProfileDrafts WHERE AuthorId=@paging AND DisplayName=N'GUEST  zeta')
  THROW 53486,'The duplicate guard changed names or left the trigger disabled.',1;
+-- #86 Add author: a Guest Author with no owning Account, a GUID slug and a
+-- Draft in Editing; the creator is a Draft Contributor and is named by one
+-- author_added Activity Event; nothing is submitted or approved.
+DECLARE @added TABLE(id uniqueidentifier);
+DECLARE @addedGuest uniqueidentifier,@authorCount int=(SELECT COUNT(*) FROM dbo.Authors),
+ @addedEvents int=(SELECT COUNT(*) FROM dbo.ActivityEvents WHERE EventType='author_added');
+INSERT @added EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='add_author',@DisplayName=N'  Added guest ';
+SELECT @addedGuest=id FROM @added;
+IF @addedGuest IS NULL OR (SELECT COUNT(*) FROM @added)<>1
+ OR NOT EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@addedGuest AND ActorId IS NULL AND Slug=LOWER(CONVERT(varchar(36),@addedGuest))
+  AND ApprovedProfileRevisionId IS NULL AND LatestProfileRevisionId IS NULL AND OpenProfileSubmissionId IS NULL)
+ OR NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileDrafts WHERE AuthorId=@addedGuest AND DisplayName=N'Added guest' AND Status='editing'
+  AND Biography IS NULL AND UpdatedByActorId=CONVERT(uniqueidentifier,@adminId))
+ OR (SELECT COUNT(*) FROM dbo.AuthorProfileDraftContributors WHERE AuthorId=@addedGuest)<>1
+ OR NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileDraftContributors WHERE AuthorId=@addedGuest AND ActorId=CONVERT(uniqueidentifier,@adminId))
+ OR EXISTS(SELECT 1 FROM dbo.AuthorProfileRevisions WHERE AuthorId=@addedGuest)
+ OR EXISTS(SELECT 1 FROM dbo.AuthorProfileSubmissions WHERE AuthorId=@addedGuest)
+ OR (SELECT COUNT(*) FROM dbo.ActivityEvents WHERE AuthorId=@addedGuest)<>1
+ OR NOT EXISTS(SELECT 1 FROM dbo.ActivityEvents WHERE AuthorId=@addedGuest AND EventType='author_added' AND Outcome='success'
+  AND ActorKind='account' AND ActingAccountId=@adminId AND ProfileRevisionId IS NULL AND Reason='completed')
+ OR NOT EXISTS(SELECT 1 FROM dbo.AuthorNames WHERE AuthorId=@addedGuest AND NameKey=N'added guest')
+ OR (SELECT COUNT(*) FROM dbo.Authors)<>@authorCount+1
+ THROW 53490,'Add author did not create exactly a Guest Author with a Draft in Editing.',1;
+SET @authorCount+=1;
+-- Only Administrator+Writer may add an Author.
+SET @mask=0;
+WHILE @mask<8
+BEGIN
+ SELECT @session=sessionId FROM @people WHERE mask=@mask;
+ IF (@mask & 5)<>5
+ BEGIN
+  BEGIN TRY
+   EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='add_author',@DisplayName=N'Unauthorized guest';
+   THROW 53491,'Add author allowed without Administrator+Writer.',1;
+  END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+ END;
+ SET @mask+=1;
+END;
+-- A blank name (spaces, tabs, line breaks) and a taken name are refused, creating nothing.
+DECLARE @refused TABLE(name nvarchar(200) NULL,error int);
+INSERT @refused VALUES(NULL,53300),(N'   ',53300),(NCHAR(9)+NCHAR(10)+N' ',53300),
+ (N'GUEST   zeta',53310),(N'added'+NCHAR(160)+N'GUEST',53310),(N'resubmitted pen name',53310);
+DECLARE @refusedName nvarchar(200),@refusedError int;
+DECLARE refused CURSOR LOCAL FAST_FORWARD FOR SELECT name,error FROM @refused;
+OPEN refused;
+FETCH NEXT FROM refused INTO @refusedName,@refusedError;
+WHILE @@FETCH_STATUS=0
+BEGIN
+ BEGIN TRY
+  EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='add_author',@DisplayName=@refusedName;
+  THROW 53492,'Add author accepted a blank or taken name.',1;
+ END TRY BEGIN CATCH IF ERROR_NUMBER()<>@refusedError THROW; END CATCH;
+ FETCH NEXT FROM refused INTO @refusedName,@refusedError;
+END;
+CLOSE refused; DEALLOCATE refused;
+IF (SELECT COUNT(*) FROM dbo.Authors)<>@authorCount
+ OR (SELECT COUNT(*) FROM dbo.ActivityEvents WHERE EventType='author_added')<>@addedEvents+1
+ THROW 53493,'A refused Add author created an Author or logged an event.',1;
+-- The guest's profile follows the normal flow: autosave, submit, independent approval.
+DECLARE @guestToken binary(8),@guestSubmission uniqueidentifier,@guestRevision uniqueidentifier;
+SELECT @guestToken=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@addedGuest;
+EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='autosave',@ProfileId=@addedGuest,@ExpectedRowVersion=@guestToken,
+ @DisplayName=N'Added guest',@Biography=N'A fictional guest contributor.';
+SELECT @guestToken=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@addedGuest;
+EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='submit',@ProfileId=@addedGuest,@ExpectedRowVersion=@guestToken;
+SELECT @guestSubmission=OpenProfileSubmissionId,@guestRevision=LatestProfileRevisionId FROM dbo.Authors WHERE Id=@addedGuest;
+EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='approve',@ProfileId=@addedGuest,@SubmissionId=@guestSubmission,@ExpectedRevisionId=@guestRevision;
+IF NOT EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@addedGuest AND ActorId IS NULL AND ApprovedProfileRevisionId=@guestRevision AND OpenProfileSubmissionId IS NULL)
+ OR NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileReviewDecisions WHERE SubmissionId=@guestSubmission AND Decision='approved' AND SelfReview=0)
+ OR NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileSubmissionContributors WHERE SubmissionId=@guestSubmission AND ActorId=CONVERT(uniqueidentifier,@adminId))
+ OR (SELECT COUNT(*) FROM dbo.ActivityEvents WHERE AuthorId=@addedGuest AND EventType IN ('profile_submitted','profile_approved'))<>2
+ THROW 53494,'A Guest Author''s profile was not submitted and approved through the normal flow.',1;
+-- Self-approval: whoever created (contributed to) a guest's Draft is not an
+-- independent Approver. Mask 7 creates a guest and mask 5 submits it: mask 7
+-- without Administrator is refused, and with it the approval is a self-approval.
+DECLARE @selfGuest uniqueidentifier,@selfSession nvarchar(36),@selfId nvarchar(36);
+SELECT @selfSession=sessionId,@selfId=id FROM @people WHERE mask=7;
+DELETE @added;
+INSERT @added EXEC dbo.AuthorProfileOperation @SessionId=@selfSession,@Action='add_author',@DisplayName=N'Self-reviewed guest';
+SELECT @selfGuest=id FROM @added;
+SELECT @guestToken=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@selfGuest;
+EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='submit',@ProfileId=@selfGuest,@ExpectedRowVersion=@guestToken;
+SELECT @guestSubmission=OpenProfileSubmissionId,@guestRevision=LatestProfileRevisionId FROM dbo.Authors WHERE Id=@selfGuest;
+DELETE dbo.AuthRoleAssignments WHERE UserId=@selfId AND Role='Administrator';
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@selfSession,@Action='approve',@ProfileId=@selfGuest,@SubmissionId=@guestSubmission,@ExpectedRevisionId=@guestRevision;
+ THROW 53495,'The creator of a Guest Author approved it as an independent Approver.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+INSERT dbo.AuthRoleAssignments(UserId,Role) VALUES(@selfId,'Administrator');
+EXEC dbo.AuthorProfileOperation @SessionId=@selfSession,@Action='approve',@ProfileId=@selfGuest,@SubmissionId=@guestSubmission,@ExpectedRevisionId=@guestRevision;
+IF NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileReviewDecisions WHERE SubmissionId=@guestSubmission AND Decision='approved' AND SelfReview=1)
+ THROW 53496,'Approval by a Guest Author''s creator was not recorded as self-approval.',1;
 -- Role/session changes must be rechecked, rather than trusting a prior page load.
 SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
 DELETE dbo.AuthRoleAssignments WHERE UserId=@owner AND Role='Writer';
@@ -570,4 +662,4 @@ BEGIN TRY
  EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='read',@ProfileId=@profile;
  THROW 53462,'Revoked session read the draft.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
-PRINT 'Unique Author names (case, spacing, accents, pending renames, copy, submit and approval re-checks, duplicate guard), author search (paging, contains, Guest and own flags, roles), draft autosave, stale tokens, submit snapshots, withdrawal by edit, copy into draft, ownership, full role matrix, review and self-approval rules (owner, submitter, contributor), atomic approval, live authorization and approved projection passed. Fictional fixtures retained in this disposable database.';
+PRINT 'Add author (Guest Authors: no owner, author_added event, roles, blank and taken names, normal review, self-approval by the creator), unique Author names (case, spacing, accents, pending renames, copy, submit and approval re-checks, duplicate guard), author search (paging, contains, Guest and own flags, roles), draft autosave, stale tokens, submit snapshots, withdrawal by edit, copy into draft, ownership, full role matrix, review and self-approval rules (owner, submitter, contributor), atomic approval, live authorization and approved projection passed. Fictional fixtures retained in this disposable database.';

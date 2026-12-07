@@ -8,6 +8,7 @@ import { profiles } from "./repository";
 import { profileService } from "./service";
 
 const failure: Record<string, string> = {
+  add_author: "Author could not be added. Try again.",
   autosave: "Profile could not be saved. Your edits are kept; try again.",
   copy_to_draft: "That version could not be copied. Try again.",
   submit: "Profile could not be submitted. Try again.",
@@ -58,6 +59,11 @@ export async function profilePost(request: Request) {
     action = requested;
     const session = await requestAdminSession(request);
     const service = profileService(profiles);
+    if (action === "add_author")
+      return adminJson({
+        added: true,
+        profileId: await service.addAuthor(session, form),
+      });
     if (action === "autosave") {
       const draft = await service.autosave(session, form);
       return adminJson({
