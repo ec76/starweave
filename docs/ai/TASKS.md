@@ -143,11 +143,11 @@ in `AGENTS.md` before opening a PR.
       dialog and disable warning, and update `admin-views.stories.tsx`.
       Verify with the repository validation and SQL migration checks.
 
-- [ ] **H11 `[claude]` #67 Caret characters in the demo admin name.** Guard
+- [x] **H11 `[claude]` #67 Caret characters in the demo admin name.** Guard
       merged (#73); stored name corrected on the demo by 0013 (#80, owner
-      confirmed 2026-12-06). Left: the PowerShell form in
-      `docs/ai/hosted-demo-setup.md` and `docs/development-guide.md`, once the
-      cmd.exe cause is reproduced.
+      confirmed 2026-12-06). Closed 2026-12-07 as not reproduced: the
+      documented `npm.cmd` command passes the name cleanly on PowerShell 5.1
+      with npm 11.19.1, so the docs are unchanged.
 - [x] **H12 `[claude]` #68 Admin header on small screens.** Done on
       `claude/admin-header-and-name`: one breadcrumb at every width (Called
       Together / Dashboard / page); below `md` an Account menu holds the name and
@@ -197,12 +197,12 @@ Work in this order; one issue per branch.
       count for Approvers and an EditNote icon on Author profiles when the
       Writer's own draft has Changes requested; read per request by
       `server/admin/attention.ts`, required `attention` prop on `AdminShell`.
-- [ ] **E1c-count `[either]` Cheaper attention lookups.** Each admin page makes 1�2
+- [ ] **E1c-count `[either]` Cheaper attention lookups.** Each admin page makes 1–2
       extra procedure calls; the count reuses the full `review_list`. Add a
       `attention` action returning both values in one call (migration), and let
       `/admin/reviews` and `/admin/profiles` reuse data they already load. Files:
       `server/admin/attention.ts`, `server/profiles/repository.ts`, a new migration.
-      Optional; not before articles need their own counts (E3�E5).
+      Optional; not before articles need their own counts (E3–E5).
 - [x] **E1d `[claude]` #71 Administrator author picker and Add author.** Design
       agreed 2026-12-06 (app ADR 0003, #82); spec #83, built as tickets in order:
       #84 picker with server search (#89, migration 0015), #85 unique Author
