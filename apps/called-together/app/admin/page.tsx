@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { adminConfig } from "../../server/admin/config";
 import { currentAdminSession } from "../../server/admin/access";
+import { adminAttention } from "../../server/admin/attention";
 import { accountCounts } from "../../server/admin/account-search";
 import { listActivity } from "../../server/admin/activity";
 import type { DashboardSummary } from "./dashboard-view";
@@ -38,6 +39,8 @@ export default async function AdminPage() {
           <AuthControls action="logout" />
         </AdminAccessDenied>
       );
+    // Never rejects; read alongside the dashboard summary.
+    const attention = adminAttention(session);
     if (session.roles.includes("Administrator")) {
       try {
         summary.counts = await accountCounts(session);
@@ -53,7 +56,11 @@ export default async function AdminPage() {
       }
     }
     return (
-      <AdminLanding session={session} summary={summary}>
+      <AdminLanding
+        session={session}
+        summary={summary}
+        attention={await attention}
+      >
         <AuthControls action="logout" />
       </AdminLanding>
     );

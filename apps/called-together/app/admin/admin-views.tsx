@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import type { AdminSession } from "../../domain/admin-auth";
 import type { AccountSummary } from "../../domain/accounts";
+import type { AdminAttention } from "../../domain/admin-attention";
 import { tokens } from "../design-tokens";
 import { AccountRoleEditor } from "./account-role-editor";
 export function AdminUnavailable() {
@@ -131,16 +132,19 @@ export function AdminLanding({
   session,
   children,
   summary,
+  attention,
 }: {
   session: AdminSession;
   children: React.ReactNode;
   summary?: DashboardSummary;
+  attention?: AdminAttention;
 }) {
   return (
     <AdminShell
       section="dashboard"
       roles={session.roles}
       accountName={session.identity.displayName}
+      attention={attention}
       actions={children}
     >
       <AdminPageHeader

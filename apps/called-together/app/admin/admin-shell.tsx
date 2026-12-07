@@ -16,6 +16,7 @@ import {
   useTheme,
 } from "@mui/material";
 import type { AccountRole } from "../../domain/admin-auth";
+import type { AdminAttention } from "../../domain/admin-attention";
 
 export type AdminSection =
   "dashboard" | "accounts" | "activity" | "profiles" | "reviews";
@@ -25,6 +26,7 @@ export function AdminShell({
   children,
   actions,
   accountName,
+  attention,
 }: {
   section: AdminSection;
   roles: readonly AccountRole[];
@@ -32,6 +34,8 @@ export function AdminShell({
   actions?: ReactNode;
   /** The signed-in account, shown inline or in the Account menu (#68). */
   accountName: string;
+  /** What the navigation flags, read on the server per request (#70). */
+  attention?: AdminAttention;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
@@ -57,7 +61,14 @@ export function AdminShell({
           : section === "reviews"
             ? "Profile reviews"
             : "Activity";
-  const links = [
+  const reviews = attention?.awaitingReview ?? 0;
+  const links: {
+    section: string;
+    label: string;
+    href: string;
+    /** Shown as a badge and spoken after the label (#70). */
+    note?: { visible: string; spoken: string };
+  }[] = [
     { section: "dashboard", label: "Dashboard", href: "/admin" },
     ...(roles.includes("Writer")
       ? [
@@ -65,6 +76,12 @@ export function AdminShell({
             section: "profiles",
             label: "Author profiles",
             href: "/admin/profiles",
+            ...(attention?.changesRequested && {
+              note: {
+                visible: "Changes requested",
+                spoken: "changes requested",
+              },
+            }),
           },
         ]
       : []),
@@ -74,6 +91,9 @@ export function AdminShell({
             section: "reviews",
             label: "Profile reviews",
             href: "/admin/reviews",
+            ...(reviews > 0 && {
+              note: { visible: String(reviews), spoken: `${reviews} awaiting` },
+            }),
           },
         ]
       : []),
@@ -93,9 +113,36 @@ export function AdminShell({
           onClick={() => setMobileOpen(false)}
           aria-current={section === link.section ? "page" : undefined}
           variant={section === link.section ? "contained" : "text"}
-          sx={{ minHeight: 44, justifyContent: "flex-start" }}
+          aria-label={
+            link.note ? `${link.label}, ${link.note.spoken}` : undefined
+          }
+          sx={{
+            minHeight: 44,
+            justifyContent: "flex-start",
+            flexWrap: "wrap",
+            gap: 1,
+            textAlign: "left",
+          }}
         >
           {link.label}
+          {link.note && (
+            // The words carry the meaning; the outline only groups them.
+            <Box
+              component="span"
+              aria-hidden
+              sx={{
+                border: 1,
+                borderColor: "currentColor",
+                borderRadius: 999,
+                px: 1,
+                fontSize: "0.75rem",
+                lineHeight: 1.6,
+                fontWeight: 600,
+              }}
+            >
+              {link.note.visible}
+            </Box>
+          )}
         </Button>
       ))}
     </Stack>

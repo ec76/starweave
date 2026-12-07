@@ -100,6 +100,15 @@ export const Writer: Story = {
     ),
   },
 };
+/** #70: the Writer's draft has Changes requested; three profiles await review. */
+export const NeedsAttention: Story = {
+  args: {
+    section: "reviews",
+    roles: ["Writer", "Approver"],
+    attention: { changesRequested: true, awaitingReview: 3 },
+    children: <AdminPageHeader title="Profile reviews" />,
+  },
+};
 export const UnavailableSummary: Story = {
   args: {
     ...Administrator.args,

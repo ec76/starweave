@@ -6,6 +6,7 @@ import {
   accountSearchHref,
 } from "../../../domain/account-search";
 import { currentAdminSession } from "../../../server/admin/access";
+import { adminAttention } from "../../../server/admin/attention";
 import { searchAccounts } from "../../../server/admin/account-search";
 import {
   authDiagnostic,
@@ -38,6 +39,8 @@ export default async function AccountsPage({
       authDiagnostic("admin_page", "admin_account_list", "failed", error);
       return <AdminUnavailable />;
     }
+    // Never rejects; read alongside the account search.
+    const attention = adminAttention(session);
     const params = await searchParams;
     let filter;
     try {
@@ -52,6 +55,7 @@ export default async function AccountsPage({
           accountName={session.identity.displayName}
           section="accounts"
           roles={session.roles}
+          attention={await attention}
           actions={<AuthControls action="logout" />}
         >
           <AdminPageHeader
@@ -90,6 +94,7 @@ export default async function AccountsPage({
         <AdminShell
           section="accounts"
           roles={session.roles}
+          attention={await attention}
           accountName={session.identity.displayName}
           actions={<AuthControls action="logout" />}
         >

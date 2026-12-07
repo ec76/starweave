@@ -292,3 +292,49 @@ it("names the signed-in account in the Dashboard's Account menu", async () => {
   const menu = await screen.findByRole("dialog", { name: "Account" });
   expect(within(menu).getByText("Signed in as Wren Writer")).toBeTruthy();
 });
+
+it("names what needs attention in the navigation links, not by colour alone", () => {
+  render(
+    <ThemeProvider>
+      <AdminShell
+        section="dashboard"
+        roles={["Writer", "Approver"]}
+        accountName="Ada Admin"
+        attention={{ changesRequested: true, awaitingReview: 3 }}
+      >
+        {null}
+      </AdminShell>
+    </ThemeProvider>,
+  );
+  const nav = screen.getByRole("navigation", { name: "Administration" });
+  expect(
+    within(nav).getByRole("link", {
+      name: "Author profiles, changes requested",
+    }),
+  ).toBeTruthy();
+  expect(
+    within(nav).getByRole("link", { name: "Profile reviews, 3 awaiting" }),
+  ).toBeTruthy();
+});
+
+it("keeps plain link names when nothing needs attention", () => {
+  render(
+    <ThemeProvider>
+      <AdminShell
+        section="dashboard"
+        roles={["Writer", "Approver"]}
+        accountName="Ada Admin"
+        attention={{ changesRequested: false, awaitingReview: 0 }}
+      >
+        {null}
+      </AdminShell>
+    </ThemeProvider>,
+  );
+  const nav = screen.getByRole("navigation", { name: "Administration" });
+  expect(
+    within(nav).getByRole("link", { name: "Author profiles" }),
+  ).toBeTruthy();
+  expect(
+    within(nav).getByRole("link", { name: "Profile reviews" }),
+  ).toBeTruthy();
+});
