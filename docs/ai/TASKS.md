@@ -198,8 +198,14 @@ Work in this order; one issue per branch.
 - [ ] **E1d `[claude]` #71 Administrator author picker and Add author.** Design
       agreed 2026-12-06 (app ADR 0003, #82); spec #83, built as tickets in order:
       #84 picker with server search (done, #89, migration 0015), #85 unique Author
-      names (its migration also drops the transitional `list` action), #86 Add author
-      creates a Guest Author. All change the profile procedure, so one at a time; SQL review.
+      names (done, #93, migration 0016, on the demo), #86 Add author creates a Guest
+      Author (next, migration 0017). All change the profile procedure, so one at a
+      time; SQL review.
+- [ ] **E1d-review `[codex]` Independent review of migration 0016.** Merged after two
+      Claude reviews only (owner low on Codex tokens). Read
+      `apps/called-together/database/migrations/0016_unique_author_names.sql` and the
+      unique-names section of `database/verification/profiles.integration.sql`;
+      report findings as a GitHub issue. Optional; do before E2.
 - [ ] **E1d-local `[owner]` Rebuild local `called_together`.** Its history records an
       early 0014 by mistake, so local migrations refuse to run. Drop the disposable
       `ct_*_migration_test` databases at the same time.
