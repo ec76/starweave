@@ -2,11 +2,13 @@
 import { useEffect, useRef, useState, type UIEvent } from "react";
 import {
   Autocomplete,
+  autocompleteClasses,
   Box,
   Chip,
   CircularProgress,
   TextField,
   Typography,
+  outlinedInputClasses,
 } from "@mui/material";
 import type { AuthorOption, AuthorSearchPage } from "../../../domain/profiles";
 
@@ -33,6 +35,9 @@ export const authorLabel = (option: AuthorOption) => {
 };
 
 const debounceMs = 250;
+// The design system's 44px minimum touch target, for the indicators and options.
+const touchTarget = 44;
+const spinnerWidth = 20 + 4;
 
 /**
  * Finds any Author by name for an Administrator who is also a Writer (#84).
@@ -109,7 +114,21 @@ export function AuthorPicker({
 
   return (
     <Autocomplete
-      sx={{ maxWidth: 480 }}
+      sx={{
+        maxWidth: 480,
+        // MUI reserves room for 28px indicators; reserve it for the 44px ones
+        // (popup, plus clear while there is text) and the loading spinner.
+        [`& .${outlinedInputClasses.root}`]: {
+          [`.${autocompleteClasses.hasPopupIcon}&, .${autocompleteClasses.hasClearIcon}&`]:
+            {
+              paddingRight: `${touchTarget + 4 + 9 + (loading ? spinnerWidth : 0)}px`,
+            },
+          [`.${autocompleteClasses.hasPopupIcon}.${autocompleteClasses.hasClearIcon}&`]:
+            {
+              paddingRight: `${2 * touchTarget + 4 + 9 + (loading ? spinnerWidth : 0)}px`,
+            },
+        },
+      }}
       open={open}
       onOpen={() => setOpen(true)}
       onClose={() => {
@@ -143,10 +162,19 @@ export function AuthorPicker({
       }
       loadingText="Searching…"
       slotProps={{
-        listbox: { onScroll },
-        // The design system's 44px minimum touch targets.
-        popupIndicator: { sx: { minWidth: 44, minHeight: 44 } },
-        clearIndicator: { sx: { minWidth: 44, minHeight: 44 } },
+        listbox: {
+          onScroll,
+          // MUI drops options to their content height from the sm breakpoint.
+          sx: {
+            [`& .${autocompleteClasses.option}`]: { minHeight: touchTarget },
+          },
+        },
+        popupIndicator: {
+          sx: { minWidth: touchTarget, minHeight: touchTarget },
+        },
+        clearIndicator: {
+          sx: { minWidth: touchTarget, minHeight: touchTarget },
+        },
       }}
       renderOption={({ key, ...props }, option) => (
         <Box component="li" key={key} {...props}>
