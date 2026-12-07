@@ -50,7 +50,7 @@ export function AddAuthor({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState("");
-  const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const close = () => {
@@ -58,7 +58,7 @@ export function AddAuthor({
     setOpen(false);
     setName("");
     setNameError("");
-    setError("");
+    setFormError("");
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -68,7 +68,7 @@ export function AddAuthor({
       return;
     }
     setBusy(true);
-    setError("");
+    setFormError("");
     const result = await add(name.trim());
     setBusy(false);
     if ("profileId" in result) {
@@ -76,7 +76,7 @@ export function AddAuthor({
       setName("");
       onAdded(result.profileId);
     } else if (result.field === "displayName") setNameError(result.error);
-    else setError(result.error);
+    else setFormError(result.error);
   };
 
   return (
@@ -111,7 +111,7 @@ export function AddAuthor({
                 in or receives email. You fill in and submit their profile, and
                 it is reviewed like any other.
               </DialogContentText>
-              {error && <Alert severity="error">{error}</Alert>}
+              {formError && <Alert severity="error">{formError}</Alert>}
               <TextField
                 label="Name"
                 required

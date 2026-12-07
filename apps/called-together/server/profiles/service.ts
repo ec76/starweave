@@ -141,13 +141,18 @@ export function profileService(repository: ProfileRepository) {
       const current = requireRoles(requireRoles(session, ["Writer"]), [
         "Administrator",
       ]);
-      const name = form.get("displayName") ?? "";
-      if (typeof name !== "string" || !name.trim())
+      const value = form.get("displayName") ?? "";
+      const name = typeof value === "string" ? value.trim() : "";
+      if (!name)
         throw new ProfileError("Enter the author's name.", 400, "displayName");
       // One line: unlike draft fields, no tabs or line breaks either.
-      if (name.trim().length > 200 || /[\x00-\x1f\x7f]/.test(name.trim()))
-        throw new ProfileError("Invalid displayName.", 400);
-      return repository.addAuthor(current.id, name.trim());
+      if (name.length > 200 || /[\x00-\x1f\x7f]/.test(name))
+        throw new ProfileError(
+          "Use one line of up to 200 characters.",
+          400,
+          "displayName",
+        );
+      return repository.addAuthor(current.id, name);
     },
     /** Saves the draft as typed; any edit withdraws an open submission. */
     autosave(session: AdminSession | null, form: FormData) {

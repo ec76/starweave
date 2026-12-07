@@ -437,7 +437,7 @@ it("adds a Guest Author with the trimmed name, using the session and ignoring su
   expect(addAuthor).toHaveBeenCalledWith("session", "Grace Okafor");
 });
 
-it("refuses a blank Add author name on the Name field, and malformed names", async () => {
+it("refuses blank and malformed Add author names on the Name field", async () => {
   const addAuthor = vi.fn(async () => write.profileId);
   const service = profileService(fake({ addAuthor }));
   for (const displayName of ["", "  \t "]) {
@@ -455,7 +455,10 @@ it("refuses a blank Add author name on the Name field, and malformed names", asy
       Promise.resolve().then(() =>
         service.addAuthor(admin(), addForm({ displayName })),
       ),
-    ).rejects.toThrow("Invalid displayName");
+    ).rejects.toMatchObject({
+      message: "Use one line of up to 200 characters.",
+      field: "displayName",
+    });
   await expect(
     Promise.resolve().then(() => service.addAuthor(admin(), new FormData())),
   ).rejects.toThrow("Enter the author's name.");

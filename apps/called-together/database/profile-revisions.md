@@ -269,11 +269,11 @@ App ADR 0003: a Guest Author is an Author with no owning Account
   them;
 - returns the new id. It creates no revision, Submission or Activity Event.
 
-The service also refuses a blank name on the Name field ("Enter the author's
-name.") and refuses tabs, line breaks and other control characters in it. The profiles page shows
-Add author beside the author picker; the dialog keeps a refused name with the
-error under it, and after creation it opens `?profile=<id>`. From then on the
-guest's profile is autosaved, submitted and reviewed like any other; for a
+The service also refuses a blank name ("Enter the author's name."), tabs, line
+breaks and other control characters, all on the Name field. The profiles page
+shows Add author beside the author picker; the dialog keeps a refused name with
+the error under it, and after creation it opens `?profile=<id>`. From then on
+the guest's profile is autosaved, submitted and reviewed like any other; for a
 guest, the owner part of the Self-approval check is empty.
 
 Verified on local Docker (2026-12-07):
