@@ -15,6 +15,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
+import EditNoteIcon from "@mui/icons-material/EditNote";
 import type { AccountRole } from "../../domain/admin-auth";
 import type { AdminAttention } from "../../domain/admin-attention";
 import { tokens } from "../design-tokens";
@@ -71,7 +72,7 @@ export function AdminShell({
     label: string;
     href: string;
     /** Shown as a badge and spoken after the label (#70). */
-    note?: { visible: string; spoken: string };
+    note?: { badge: ReactNode; spoken: string };
   }[] = [
     { section: "dashboard", label: "Dashboard", href: "/admin" },
     ...(roles.includes("Writer")
@@ -82,7 +83,7 @@ export function AdminShell({
             href: "/admin/profiles",
             ...(attention.changesRequested && {
               note: {
-                visible: "Changes requested",
+                badge: <EditNoteIcon fontSize="small" />,
                 spoken: "changes requested",
               },
             }),
@@ -96,7 +97,10 @@ export function AdminShell({
             label: "Profile reviews",
             href: "/admin/reviews",
             ...(reviews > 0 && {
-              note: { visible: String(reviews), spoken: `${reviews} awaiting` },
+              note: {
+                badge: <CountBadge count={reviews} />,
+                spoken: `${reviews} awaiting`,
+              },
             }),
           },
         ]
@@ -130,22 +134,15 @@ export function AdminShell({
         >
           {link.label}
           {link.note && (
-            // The words carry the meaning; the outline only groups them.
+            // The accessible name carries the meaning; the title explains
+            // the badge on hover without being announced twice.
             <Box
               component="span"
               aria-hidden
-              sx={{
-                border: 1,
-                borderColor: "currentColor",
-                borderRadius: tokens.radius.control,
-                px: 1,
-                // The metadata size from the design standards.
-                fontSize: "0.875rem",
-                lineHeight: 1.5,
-                fontWeight: 600,
-              }}
+              title={link.note.spoken.replace(/^./, (c) => c.toUpperCase())}
+              sx={{ display: "inline-flex" }}
             >
-              {link.note.visible}
+              {link.note.badge}
             </Box>
           )}
         </Button>
@@ -318,6 +315,28 @@ export function AdminShell({
         <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>{children}</Box>
       </Box>
     </Container>
+  );
+}
+
+function CountBadge({ count }: { count: number }) {
+  return (
+    <Box
+      component="span"
+      sx={{
+        minWidth: "1.75em",
+        textAlign: "center",
+        border: 1,
+        borderColor: "currentColor",
+        borderRadius: tokens.radius.control,
+        px: 1,
+        // The metadata size from the design standards.
+        fontSize: "0.875rem",
+        lineHeight: 1.5,
+        fontWeight: 600,
+      }}
+    >
+      {count}
+    </Box>
   );
 }
 
