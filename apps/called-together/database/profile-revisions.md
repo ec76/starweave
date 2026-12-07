@@ -6,7 +6,7 @@ ownership/slug record; public display names never change the account name or
 credentials. A Writer creates a profile through `/admin/profiles`. The server
 uses the authenticated session, never form-supplied actor or ownership fields.
 Administrator plus Writer may select another profile with the author picker.
-Migration `0014` (#84) replaces the unpaged `list` action with `search`: a
+Migration `0015` (#84) replaces the unpaged `list` action with `search`: a
 case-insensitive "contains" match on each Author's current Draft name (or the
 Published name when the Draft name is blank; never the stale `Authors` copy), 20 per
 page in name order (21 rows returned; the last only shows another page exists),
