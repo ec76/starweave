@@ -19,6 +19,10 @@ share a name.
   the normal draft and review flow, and the self-approval rule applies to whoever
   submitted or contributed to the draft. Converting a guest into an account-backed
   author is out of scope.
+- **Who added a guest.** Adding a guest appends an `author_added` Activity Event
+  naming the account that added it (owner decision on #95, 2026-12-07; the
+  spec had none). A guest claims its name at once, so a mistaken guest can be
+  traced to whoever added it.
 - **Unique names.** An author's name, in its **Draft** or **Published Version**,
   must not match another author's Draft or Published name. Both names count
   because a rename leaves the old name public until it is approved. Matching

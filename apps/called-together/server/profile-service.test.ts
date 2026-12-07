@@ -450,7 +450,15 @@ it("refuses blank and malformed Add author names on the Name field", async () =>
       field: "displayName",
     });
   }
-  for (const displayName of ["x".repeat(201), "bell\u0007", "two\nlines"])
+  for (const displayName of [
+    "x".repeat(201),
+    "bell\u0007",
+    "two\nlines",
+    // Other line breaks and C1 controls (NEL) are not one line either.
+    "Grace\u2028Okafor",
+    "Grace\u2029Okafor",
+    "Grace\u0085Okafor",
+  ])
     await expect(
       Promise.resolve().then(() =>
         service.addAuthor(admin(), addForm({ displayName })),

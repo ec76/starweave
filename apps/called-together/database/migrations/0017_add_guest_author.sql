@@ -2,9 +2,34 @@
 -- with no owning Account. Only an Administrator who is also a Writer may add
 -- one. The new Author's Draft starts in Editing with the given name, which the
 -- 0016 name trigger checks (53310 when taken); the creator becomes its first
--- Draft Contributor. Nothing is submitted, approved or logged as an Activity
--- Event, and the guest gets no sign-in, Invitation or email. From then on the
--- guest's profile is autosaved, submitted and reviewed like any other.
+-- Draft Contributor. Nothing is submitted or approved, and the guest gets no
+-- sign-in, Invitation or email. From then on the guest's profile is autosaved,
+-- submitted and reviewed like any other.
+--
+-- An author_added Activity Event records who added the Author. It names the
+-- Author but no profile revision (a new guest has none), so the event-type and
+-- target constraints are redefined to allow it; the other types are unchanged
+-- from 0012.
+ALTER TABLE dbo.ActivityEvents DROP CONSTRAINT CK_ActivityEvents_Type, CK_ActivityEvents_Target;
+EXEC sys.sp_executesql N'ALTER TABLE dbo.ActivityEvents ADD
+ CONSTRAINT CK_ActivityEvents_Type CHECK (EventType IN (
+  ''account_created'',''account_bootstrapped'',''setup_completed'',''role_granted'',''role_revoked'',
+  ''account_enabled'',''account_disabled'',''login'',''logout'',''sessions_revoked'',''password_reset'',''auth_cutover'',''invitation_renewed'',
+  ''article_created'',''article_edited'',''article_archived'',''article_submitted'',''changes_requested'',
+  ''article_approved'',''article_published'',''article_unpublished'',
+  ''profile_saved'',''profile_submitted'',''profile_changes_requested'',''profile_approved'',
+  ''profile_withdrawn'',''profile_copied_to_draft'',''author_added'')),
+ CONSTRAINT CK_ActivityEvents_Target CHECK (
+  (EventType IN (''article_created'',''article_edited'',''article_archived'',''article_submitted'',''changes_requested'',''article_approved'',''article_published'',''article_unpublished'')
+   AND ArticleId IS NOT NULL AND RevisionId IS NOT NULL AND AuthorId IS NULL AND ProfileRevisionId IS NULL)
+  OR (EventType IN (''profile_saved'',''profile_submitted'',''profile_changes_requested'',''profile_approved'',''profile_withdrawn'',''profile_copied_to_draft'')
+   AND AuthorId IS NOT NULL AND ProfileRevisionId IS NOT NULL AND ArticleId IS NULL AND RevisionId IS NULL)
+  OR (EventType=''author_added''
+   AND AuthorId IS NOT NULL AND ProfileRevisionId IS NULL AND ArticleId IS NULL AND RevisionId IS NULL AND TargetAccountId IS NULL)
+  OR (EventType NOT IN (''article_created'',''article_edited'',''article_archived'',''article_submitted'',''changes_requested'',''article_approved'',''article_published'',''article_unpublished'',
+   ''profile_saved'',''profile_submitted'',''profile_changes_requested'',''profile_approved'',''profile_withdrawn'',''profile_copied_to_draft'',''author_added'')
+   AND AuthorId IS NULL AND ProfileRevisionId IS NULL AND (EventType=''auth_cutover'' OR TargetAccountId IS NOT NULL)))';
+
 -- Replaces dbo.AuthorProfileOperation in place, keeping its EXECUTE grant.
 EXEC sys.sp_executesql N'CREATE OR ALTER PROCEDURE dbo.AuthorProfileOperation
  @SessionId nvarchar(36), @Action varchar(20), @ProfileId uniqueidentifier=NULL, @ExpectedRevisionId uniqueidentifier=NULL,
@@ -38,7 +63,8 @@ BEGIN
   -- Add author: a Guest Author (no owning Account) whose Draft starts in
   -- Editing with the given name. The name trigger refuses a taken name (53310)
   -- and the whole creation rolls back. The creator is recorded only as a Draft
-  -- Contributor, so the Self-approval rule covers them; no Activity Event.
+  -- Contributor, so the Self-approval rule covers them, and by an
+  -- author_added Activity Event.
   IF @Action=''add_author''
   BEGIN
    IF @admin=0 THROW 53303,''Administrator access required.'',1;
@@ -51,6 +77,8 @@ BEGIN
    INSERT dbo.Authors(Id,Slug,DisplayName,ActorId) VALUES(@ProfileId,LOWER(CONVERT(varchar(36),@ProfileId)),@DisplayName,NULL);
    INSERT dbo.AuthorProfileDrafts(AuthorId,DisplayName,Status,UpdatedByActorId) VALUES(@ProfileId,@DisplayName,''editing'',@actor);
    INSERT dbo.AuthorProfileDraftContributors(AuthorId,ActorId) VALUES(@ProfileId,@actor);
+   INSERT dbo.ActivityEvents(Id,EventType,Outcome,ActorKind,ActingAccountId,AuthorId,Reason,CorrelationId)
+    VALUES(NEWID(),''author_added'',''success'',''account'',@user,@ProfileId,''completed'',@ProfileId);
    SELECT @ProfileId AS id;
    COMMIT; RETURN;
   END;

@@ -267,7 +267,9 @@ App ADR 0003: a Guest Author is an Author with no owning Account
   trimmed name;
 - records the creator as a Draft Contributor, so the Self-approval rule covers
   them;
-- returns the new id. It creates no revision, Submission or Activity Event.
+- appends an `author_added` Activity Event naming the acting account and the
+  Author, with no profile revision (0017 widens the event constraints for it);
+- returns the new id. It creates no revision or Submission.
 
 The service also refuses a blank name ("Enter the author's name."), tabs, line
 breaks and other control characters, all on the Name field. The profiles page

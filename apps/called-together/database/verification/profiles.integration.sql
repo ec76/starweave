@@ -547,10 +547,11 @@ IF EXISTS(SELECT 1 FROM sys.triggers WHERE name=N'AuthorProfileDrafts_Names' AND
  OR EXISTS(SELECT 1 FROM dbo.AuthorProfileDrafts WHERE AuthorId=@paging AND DisplayName=N'GUEST  zeta')
  THROW 53486,'The duplicate guard changed names or left the trigger disabled.',1;
 -- #86 Add author: a Guest Author with no owning Account, a GUID slug and a
--- Draft in Editing; the creator is a Draft Contributor; nothing is submitted,
--- approved or logged.
+-- Draft in Editing; the creator is a Draft Contributor and is named by one
+-- author_added Activity Event; nothing is submitted or approved.
 DECLARE @added TABLE(id uniqueidentifier);
-DECLARE @addedGuest uniqueidentifier,@authorCount int=(SELECT COUNT(*) FROM dbo.Authors);
+DECLARE @addedGuest uniqueidentifier,@authorCount int=(SELECT COUNT(*) FROM dbo.Authors),
+ @addedEvents int=(SELECT COUNT(*) FROM dbo.ActivityEvents WHERE EventType='author_added');
 INSERT @added EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='add_author',@DisplayName=N'  Added guest ';
 SELECT @addedGuest=id FROM @added;
 IF @addedGuest IS NULL OR (SELECT COUNT(*) FROM @added)<>1
@@ -562,7 +563,9 @@ IF @addedGuest IS NULL OR (SELECT COUNT(*) FROM @added)<>1
  OR NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileDraftContributors WHERE AuthorId=@addedGuest AND ActorId=CONVERT(uniqueidentifier,@adminId))
  OR EXISTS(SELECT 1 FROM dbo.AuthorProfileRevisions WHERE AuthorId=@addedGuest)
  OR EXISTS(SELECT 1 FROM dbo.AuthorProfileSubmissions WHERE AuthorId=@addedGuest)
- OR EXISTS(SELECT 1 FROM dbo.ActivityEvents WHERE AuthorId=@addedGuest)
+ OR (SELECT COUNT(*) FROM dbo.ActivityEvents WHERE AuthorId=@addedGuest)<>1
+ OR NOT EXISTS(SELECT 1 FROM dbo.ActivityEvents WHERE AuthorId=@addedGuest AND EventType='author_added' AND Outcome='success'
+  AND ActorKind='account' AND ActingAccountId=@adminId AND ProfileRevisionId IS NULL AND Reason='completed')
  OR NOT EXISTS(SELECT 1 FROM dbo.AuthorNames WHERE AuthorId=@addedGuest AND NameKey=N'added guest')
  OR (SELECT COUNT(*) FROM dbo.Authors)<>@authorCount+1
  THROW 53490,'Add author did not create exactly a Guest Author with a Draft in Editing.',1;
@@ -598,7 +601,9 @@ BEGIN
  FETCH NEXT FROM refused INTO @refusedName,@refusedError;
 END;
 CLOSE refused; DEALLOCATE refused;
-IF (SELECT COUNT(*) FROM dbo.Authors)<>@authorCount THROW 53493,'A refused Add author created an Author.',1;
+IF (SELECT COUNT(*) FROM dbo.Authors)<>@authorCount
+ OR (SELECT COUNT(*) FROM dbo.ActivityEvents WHERE EventType='author_added')<>@addedEvents+1
+ THROW 53493,'A refused Add author created an Author or logged an event.',1;
 -- The guest's profile follows the normal flow: autosave, submit, independent approval.
 DECLARE @guestToken binary(8),@guestSubmission uniqueidentifier,@guestRevision uniqueidentifier;
 SELECT @guestToken=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@addedGuest;
@@ -657,4 +662,4 @@ BEGIN TRY
  EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='read',@ProfileId=@profile;
  THROW 53462,'Revoked session read the draft.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
-PRINT 'Add author (Guest Authors: no owner, roles, blank and taken names, normal review, self-approval by the creator), unique Author names (case, spacing, accents, pending renames, copy, submit and approval re-checks, duplicate guard), author search (paging, contains, Guest and own flags, roles), draft autosave, stale tokens, submit snapshots, withdrawal by edit, copy into draft, ownership, full role matrix, review and self-approval rules (owner, submitter, contributor), atomic approval, live authorization and approved projection passed. Fictional fixtures retained in this disposable database.';
+PRINT 'Add author (Guest Authors: no owner, author_added event, roles, blank and taken names, normal review, self-approval by the creator), unique Author names (case, spacing, accents, pending renames, copy, submit and approval re-checks, duplicate guard), author search (paging, contains, Guest and own flags, roles), draft autosave, stale tokens, submit snapshots, withdrawal by edit, copy into draft, ownership, full role matrix, review and self-approval rules (owner, submitter, contributor), atomic approval, live authorization and approved projection passed. Fictional fixtures retained in this disposable database.';

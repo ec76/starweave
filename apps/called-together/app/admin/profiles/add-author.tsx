@@ -69,7 +69,10 @@ export function AddAuthor({
     }
     setBusy(true);
     setFormError("");
-    const result = await add(name.trim());
+    // A request that throws still unlocks the dialog, with the general error.
+    const result: AddAuthorResult = await add(name.trim()).catch(() => ({
+      error: fallback,
+    }));
     setBusy(false);
     if ("profileId" in result) {
       setOpen(false);

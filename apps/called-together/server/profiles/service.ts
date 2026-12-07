@@ -145,8 +145,9 @@ export function profileService(repository: ProfileRepository) {
       const name = typeof value === "string" ? value.trim() : "";
       if (!name)
         throw new ProfileError("Enter the author's name.", 400, "displayName");
-      // One line: unlike draft fields, no tabs or line breaks either.
-      if (name.length > 200 || /[\x00-\x1f\x7f]/.test(name))
+      // One line: unlike draft fields, no tabs or line breaks either, including
+      // C1 controls (NEL) and the Unicode line and paragraph separators.
+      if (name.length > 200 || /[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(name))
         throw new ProfileError(
           "Use one line of up to 200 characters.",
           400,
