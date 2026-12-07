@@ -222,6 +222,53 @@ describe("private migration operator", () => {
       "sensitive connection text",
     );
   });
+  // #85: a duplicate-name guard is written for the operator, so its list of
+  // clashing Authors is shown; any other migration error stays hidden.
+  it("shows the duplicate Author names guard's own message, and only that one", async () => {
+    const failing = (number: number, text: string) =>
+      Object.assign(
+        new Error(
+          `MIGRATION 16 0016_unique_author_names.sql stage=execute error=${number}: ${text}`,
+        ),
+        { code: "EREQUEST", number: 51998 },
+      );
+    const { batch } = fixture();
+    batch
+      .mockResolvedValueOnce({ recordset: [] })
+      .mockRejectedValueOnce(
+        failing(53311, 'Duplicate Author names: "jane doe" (a, b)'),
+      )
+      .mockResolvedValueOnce({ recordset: [] })
+      .mockRejectedValueOnce(failing(2627, "sensitive key text"));
+    expect(await migrate(["--apply"])).toBe(1);
+    expect(await migrate(["--apply"])).toBe(1);
+    const [guard, other] = vi
+      .mocked(console.error)
+      .mock.calls.map((call) => call.join(" "));
+    expect(guard).toContain('Duplicate Author names: "jane doe" (a, b)');
+    expect(guard).toContain("migration=16/0016_unique_author_names.sql");
+    expect(other).not.toContain("sensitive key text");
+  });
+  it("redacts and flattens the guard's list before printing it", async () => {
+    const { batch } = fixture();
+    batch
+      .mockResolvedValueOnce({ recordset: [] })
+      .mockRejectedValueOnce(
+        Object.assign(
+          new Error(
+            'MIGRATION 16 0016_unique_author_names.sql stage=execute error=53311: Duplicate Author names: "jane@example.invalid\u0007x" (a, b)\n' +
+              "y".repeat(3000),
+          ),
+          { code: "EREQUEST", number: 51998 },
+        ),
+      );
+    expect(await migrate(["--apply"])).toBe(1);
+    const printed = vi.mocked(console.error).mock.calls.flat().join(" ");
+    expect(printed).not.toContain("jane@example.invalid");
+    expect(printed).toContain("[REDACTED]");
+    expect(printed).not.toMatch(/[\x00-\x1f\x7f]/);
+    expect(printed.length).toBeLessThan(1500);
+  });
   it("treats cleanup failure as a failed command without emitting driver text", async () => {
     const { pool } = fixture();
     pool.close.mockRejectedValue(new Error("sensitive cleanup text"));

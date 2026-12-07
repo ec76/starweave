@@ -2,6 +2,7 @@ import "server-only";
 import sql from "mssql";
 import { database } from "../database";
 import {
+  authorNameTaken,
   ProfileError,
   type ApprovedVersion,
   type AuthorSearchPage,
@@ -72,6 +73,9 @@ async function operation(
           error.message || "Profile changed or is busy. Reload and try again.",
           409,
         );
+      // A taken name (migration 0016) belongs on the Name field.
+      if (error.number === 53310)
+        throw new ProfileError(authorNameTaken, 400, "displayName");
       if (error.number === 53300)
         throw new ProfileError(
           error.message || "Check the profile fields.",

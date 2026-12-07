@@ -64,3 +64,37 @@ it("takes whether more pages exist from the procedure", async () => {
   } as never);
   expect((await profiles.search("session", "", 1)).hasMore).toBe(true);
 });
+
+// #85: the procedure raises 53310 for a taken name on autosave, copy, submit
+// and approval. Every caller gets the same field error on Name.
+it("turns the taken-name database error into a Name field error", async () => {
+  vi.spyOn(sql.Request.prototype, "execute").mockRejectedValue(
+    Object.assign(new sql.RequestError("Internal detail"), { number: 53310 }),
+  );
+  const content = {
+    displayName: "jane  DOE",
+    biography: "",
+    photoUrl: "",
+    photoAlt: "",
+    affiliation: "",
+  };
+  const id = "11111111-1111-4111-8111-111111111111";
+  for (const call of [
+    () => profiles.autosave("session", id, null, content),
+    () => profiles.copyToDraft("session", id, id, "0x0000000000000001"),
+    () => profiles.submit("session", id, "0x0000000000000001"),
+    () =>
+      profiles.review("session", {
+        profileId: id,
+        submissionId: id,
+        revisionId: id,
+        outcome: "approved",
+        feedback: null,
+      }),
+  ])
+    await expect(call()).rejects.toMatchObject({
+      message: "Another author already uses this name.",
+      status: 400,
+      field: "displayName",
+    });
+});

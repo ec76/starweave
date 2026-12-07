@@ -144,9 +144,10 @@ the session lock. No automatic retries or down migrations are provided.
 Use contiguous four-digit versions: `0001_description.sql`, `0002_description.sql`,
 and so on, with lowercase letters/digits/underscores in the description. SQL files
 must be nonempty, transaction-compatible T-SQL without `GO` separators or explicit
-transaction management. Put a view definition in its own file (SQL requires
-`CREATE VIEW` to be first in its batch); the runner executes each file through
-`sp_executesql`. Do not add statements that release the migration lock or write
+transaction management. SQL requires `CREATE VIEW` (like procedures, functions
+and triggers) to be first in its batch: put a view in its own file, or run it
+through `EXEC sys.sp_executesql` within a larger migration, as 0008 and 0016 do.
+The runner executes each file through `sp_executesql`. Do not add statements that release the migration lock or write
 the history table. These are trusted, reviewed source files, not user input.
 
 Checksums cover UTF-8 SQL text after removing a leading BOM and normalizing CRLF

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { useAutosave } from "./use-autosave";
+import { autosaveDelay, useAutosave } from "./use-autosave";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -73,4 +73,121 @@ it("keeps unsaved content after a failure and resends it on retry", async () => 
   await act(() => result.current.retry());
   expect(posts.map((form) => form.get("biography"))).toEqual(["kept", "kept"]);
   expect(result.current.state).toBe("saved");
+});
+
+it("saves nothing while the name is taken, then saves everything with the same token once it changes", async () => {
+  const taken = async () =>
+    Response.json(
+      { error: "Another author already uses this name.", field: "displayName" },
+      { status: 400 },
+    );
+  const posts = stubServer([taken, ok(1)]);
+  const { result } = renderHook(() =>
+    useAutosave({ profileId: "p", rowVersion: "0x0000000000000000" }),
+  );
+  act(() => result.current.schedule(content("kept")));
+  await act(async () => {
+    expect(await result.current.flush()).toBe(false);
+  });
+  expect(result.current.state).toBe("invalid");
+  expect(result.current.fieldErrors).toEqual({
+    displayName: "Another author already uses this name.",
+  });
+  act(() =>
+    result.current.schedule({ ...content("kept"), displayName: "New name" }),
+  );
+  await act(async () => {
+    expect(await result.current.flush()).toBe(true);
+  });
+  expect(posts.map((form) => form.get("displayName"))).toEqual([
+    "Name",
+    "New name",
+  ]);
+  // Nothing was written, so the refused save left the token as it was.
+  expect(posts[1]!.get("expectedRowVersion")).toBe("0x0000000000000000");
+  expect(result.current.state).toBe("saved");
+  expect(result.current.fieldErrors).toEqual({});
+});
+
+it("sends a name corrected while a refused save was in flight", async () => {
+  let release!: () => void;
+  const first = new Promise<void>((resolve) => (release = resolve));
+  const posts = stubServer([
+    async () => (
+      await first,
+      Response.json(
+        {
+          error: "Another author already uses this name.",
+          field: "displayName",
+        },
+        { status: 400 },
+      )
+    ),
+    ok(1),
+  ]);
+  const { result } = renderHook(() =>
+    useAutosave({ profileId: "p", rowVersion: "0x0000000000000000" }),
+  );
+  let flushed!: Promise<boolean>;
+  act(() => {
+    result.current.schedule(content("a"));
+    flushed = result.current.flush();
+  });
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  act(() =>
+    result.current.schedule({ ...content("a"), displayName: "Free name" }),
+  );
+  // The debounce fires while the refused save is still in flight.
+  await new Promise((resolve) => setTimeout(resolve, autosaveDelay + 100));
+  release();
+  await act(() => flushed);
+  // No further edit or blur: the corrected name is sent on its own.
+  await vi.waitFor(() => expect(posts).toHaveLength(2));
+  await vi.waitFor(() => expect(result.current.state).toBe("saved"));
+  expect(posts.map((form) => form.get("displayName"))).toEqual([
+    "Name",
+    "Free name",
+  ]);
+  expect(result.current.state).toBe("saved");
+  expect(result.current.fieldErrors).toEqual({});
+});
+
+const nameTaken = async () =>
+  Response.json(
+    { error: "Another author already uses this name.", field: "displayName" },
+    { status: 400 },
+  );
+
+it("does not resend a refused name until the content changes", async () => {
+  const posts = stubServer([nameTaken, ok(1)]);
+  const { result } = renderHook(() =>
+    useAutosave({ profileId: "p", rowVersion: "0x0000000000000000" }),
+  );
+  act(() => result.current.schedule(content("a")));
+  await act(async () => {
+    expect(await result.current.flush()).toBe(false);
+    // Leaving more fields without typing sends nothing new.
+    expect(await result.current.flush()).toBe(false);
+    expect(await result.current.flush()).toBe(false);
+  });
+  expect(posts).toHaveLength(1);
+  expect(result.current.state).toBe("invalid");
+});
+
+it("drops the name error when a later save fails for another reason", async () => {
+  stubServer([
+    nameTaken,
+    async () => Response.json({ error: "Down" }, { status: 503 }),
+  ]);
+  const { result } = renderHook(() =>
+    useAutosave({ profileId: "p", rowVersion: "0x0000000000000000" }),
+  );
+  act(() => result.current.schedule(content("a")));
+  await act(() => result.current.flush());
+  act(() =>
+    result.current.schedule({ ...content("a"), displayName: "Free name" }),
+  );
+  await act(() => result.current.flush());
+  expect(result.current.state).toBe("error");
+  expect(result.current.fieldErrors).toEqual({});
 });

@@ -4,13 +4,22 @@ import type { RowVersion } from "../../../domain/editorial";
 import type { ProfileContent } from "../../../domain/profiles";
 import { sendProfileAction } from "./profile-actions";
 
-export type AutosaveState = "idle" | "saving" | "saved" | "error" | "conflict";
+export type AutosaveState =
+  | "idle"
+  | "saving"
+  | "saved"
+  | "error"
+  | "conflict"
+  /** Refused for a field's value (a taken name): nothing saved until it changes. */
+  | "invalid";
 export const autosaveDelay = 1000;
 
 /**
  * Saves the draft shortly after typing stops (app ADR 0002). One request runs at
  * a time and always sends the latest content with the token it last received,
  * so a stale tab is refused (409 → "conflict") instead of overwriting newer work.
+ * A field error (a taken name) saves nothing and keeps the token; the edits stay
+ * pending and the next edit sends them again.
  */
 export function useAutosave(initial: {
   profileId: string | null;
@@ -28,8 +37,12 @@ export function useAutosave(initial: {
   const running = useRef<Promise<void> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopped = useRef(false);
+  // The pending content was refused for a field (a taken name): it is not
+  // sent again until an edit changes it.
+  const refused = useRef(false);
   const [state, setState] = useState<AutosaveState>("idle");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ displayName?: string }>({});
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
   const run = useCallback((): Promise<void> => {
@@ -51,7 +64,20 @@ export function useAutosave(initial: {
         );
         if ("error" in result) {
           // Keep the newest edits for a retry; nothing typed is dropped.
+          const newer = pending.current !== null;
           pending.current ??= content;
+          if (result.field) {
+            setError("");
+            setFieldErrors({ [result.field]: result.error });
+            setState("invalid");
+            // An edit made during the refused request (perhaps the corrected
+            // name) is sent now rather than waiting for another edit.
+            if (newer) continue;
+            refused.current = true;
+            return;
+          }
+          // The field error belonged to earlier content.
+          setFieldErrors({});
           setError(result.error);
           if (result.status === 409) {
             stopped.current = true;
@@ -62,6 +88,7 @@ export function useAutosave(initial: {
         id.current = String(result.body.profileId);
         token.current = result.body.rowVersion as RowVersion;
         setError("");
+        setFieldErrors({});
         setSavedAt(new Date().toISOString());
         onSaved.current?.();
         if (!pending.current) setState("saved");
@@ -77,6 +104,7 @@ export function useAutosave(initial: {
     (content: ProfileContent) => {
       if (stopped.current) return;
       pending.current = content;
+      refused.current = false;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void run(), autosaveDelay);
     },
@@ -88,9 +116,21 @@ export function useAutosave(initial: {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (running.current) await running.current;
-    if (pending.current && !stopped.current) await run();
+    if (pending.current && !stopped.current && !refused.current) await run();
     return !pending.current && !stopped.current;
   }, [run]);
+
+  /**
+   * Drop refused content (a taken name) after another write, such as Copy into
+   * draft, replaced it. Does nothing unless the content was refused.
+   */
+  const discardRefused = useCallback(() => {
+    if (!refused.current) return;
+    pending.current = null;
+    refused.current = false;
+    setFieldErrors({});
+    setState("idle");
+  }, []);
 
   useEffect(() => {
     // Leaving with an edit not yet saved asks first; nothing is lost silently.
@@ -124,10 +164,15 @@ export function useAutosave(initial: {
   return {
     state,
     error,
+    /** Errors that belong on a form field rather than the indicator. */
+    fieldErrors,
     savedAt,
     schedule,
     flush,
     retry: run,
+    /** Whether the pending edits were refused for a field (a taken name). */
+    refused: () => refused.current,
+    discardRefused,
     adopt,
     stop,
     /** The profile id and token after the latest successful write. */

@@ -65,21 +65,25 @@ export function sqlMigrationStore(pool: sql.ConnectionPool): MigrationStore {
     },
   };
 }
+/** Migration errors written for the operator: 53311 lists duplicate Author names (0016). */
+const operatorGuardErrors = new Set([53311]);
+/** Guard text as one bounded log line, without credentials or email addresses. */
+const redact = (value: string) =>
+  value
+    .replace(
+      /(password|token|secret|connection(?:string)?|account(?:id)?|user(?:id)?)\s*[=:]\s*[^\s;,]+/gi,
+      "$1=[REDACTED]",
+    )
+    .replace(
+      /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+      "[REDACTED]",
+    )
+    .replace(/[\x00-\x1f\x7f]+/g, " ")
+    .slice(0, 1000);
 function safeDriverDiagnostics(error: unknown) {
   const entries: Record<string, unknown>[] = [];
   const queue: unknown[] = [error];
   const seen = new Set<unknown>();
-  const clean = (value: string) =>
-    value
-      .replace(
-        /(password|token|secret|connection(?:string)?|account(?:id)?|user(?:id)?)\s*[=:]\s*[^\s;,]+/gi,
-        "$1=[REDACTED]",
-      )
-      .replace(
-        /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
-        "[REDACTED]",
-      )
-      .slice(0, 1000);
   while (queue.length && entries.length < 16) {
     const item = queue.shift();
     if (!item || typeof item !== "object" || seen.has(item)) continue;
@@ -167,8 +171,14 @@ export async function migrate(
         ? error.message
         : "";
     const marker = message.match(
-      /MIGRATION (\d+) ([a-z0-9_]+\.sql) stage=([a-z_]+)\s+error=\d+: /i,
+      /MIGRATION (\d+) ([a-z0-9_]+\.sql) stage=([a-z_]+)\s+error=(\d+): /i,
     );
+    // Guards a migration raises for the operator (such as 0016's list of
+    // duplicate Author names) are shown; other SQL text stays hidden.
+    const guard =
+      marker && operatorGuardErrors.has(Number(marker[4]))
+        ? " " + redact(message.slice((marker.index ?? 0) + marker[0].length))
+        : "";
     console.error(
       error instanceof MigrationValidationError
         ? error.message
@@ -178,7 +188,8 @@ export async function migrate(
             (marker?.[3] ?? stage) +
             (marker ? "; migration=" + marker[1] + "/" + marker[2] : "") +
             "; diagnostics=" +
-            JSON.stringify(safeDriverDiagnostics(error)),
+            JSON.stringify(safeDriverDiagnostics(error)) +
+            guard,
     );
     result = 1;
   } finally {

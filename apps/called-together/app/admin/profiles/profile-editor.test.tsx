@@ -476,3 +476,94 @@ it("names an Author whose Draft name is blank by their Published name", () => {
   ).toBeTruthy();
   expect((picker() as HTMLInputElement).value).toBe("Pen name (me)");
 });
+
+const nameTaken = () =>
+  Response.json(
+    { error: "Another author already uses this name.", field: "displayName" },
+    { status: 400 },
+  );
+
+it("shows a taken name on the Name field and 'Not saved', keeps the edits and saves them once the name changes", async () => {
+  const posts = stubServer((form) =>
+    form.get("displayName") === "Jane Doe" ? nameTaken() : saved(2),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ProfileWorkspace profile={history()} />);
+  await vi.waitFor(() => expect(field("Biography").disabled).toBe(false));
+  await user.clear(field("Public display name"));
+  await user.type(field("Public display name"), "Jane Doe");
+  await user.type(field("Biography"), " kept");
+  await user.tab();
+  expect(await screen.findByText("Not saved")).toBeTruthy();
+  expect(field("Public display name").getAttribute("aria-invalid")).toBe(
+    "true",
+  );
+  expect(
+    screen.getByText("Another author already uses this name."),
+  ).toBeTruthy();
+  expect(field("Biography").value).toBe("Draft biography kept");
+  await user.type(field("Public display name"), " Smith");
+  await user.tab();
+  expect(await screen.findByText(/^Saved/)).toBeTruthy();
+  expect(Object.fromEntries(posts.at(-1)!)).toMatchObject({
+    displayName: "Jane Doe Smith",
+    biography: "Draft biography kept",
+    expectedRowVersion: token(1),
+  });
+  expect(
+    screen.queryByText("Another author already uses this name."),
+  ).toBeNull();
+});
+
+it("puts a submit refused for a taken name on the Name field", async () => {
+  stubServer((form) =>
+    form.get("action") === "submit" ? nameTaken() : saved(2),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ProfileWorkspace profile={history()} />);
+  await vi.waitFor(() =>
+    expect(submitButton()).toHaveProperty("disabled", false),
+  );
+  await user.click(submitButton());
+  expect(
+    await screen.findByText("Another author already uses this name."),
+  ).toBeTruthy();
+  expect(field("Public display name").getAttribute("aria-invalid")).toBe(
+    "true",
+  );
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("copies an approved version over a refused name, clearing the name error", async () => {
+  const posts = stubServer((form) =>
+    form.get("action") === "copy_to_draft"
+      ? Response.json({ copied: true, rowVersion: token(2) })
+      : nameTaken(),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ProfileWorkspace profile={history()} />);
+  await vi.waitFor(() => expect(field("Biography").disabled).toBe(false));
+  await user.clear(field("Public display name"));
+  await user.type(field("Public display name"), "Jane Doe");
+  await user.tab();
+  expect(await screen.findByText("Not saved")).toBeTruthy();
+  await user.click(
+    screen.getByRole("button", { name: "Approved versions (1)" }),
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Approved versions",
+  });
+  await user.click(within(dialog).getByText(/Approved by Approver One/));
+  await user.click(
+    within(dialog).getByRole("button", { name: "Copy into draft" }),
+  );
+  expect(await screen.findByText(/copied into your draft/)).toBeTruthy();
+  expect(posts.at(-1)!.get("expectedRowVersion")).toBe(token(1));
+  await vi.waitFor(() =>
+    expect(field("Public display name").value).toBe("Pen name"),
+  );
+  expect(field("Public display name").getAttribute("aria-invalid")).toBe(
+    "false",
+  );
+  expect(screen.queryByText("Not saved")).toBeNull();
+});
