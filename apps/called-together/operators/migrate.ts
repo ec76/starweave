@@ -65,6 +65,8 @@ export function sqlMigrationStore(pool: sql.ConnectionPool): MigrationStore {
     },
   };
 }
+/** Migration errors written for the operator: 53311 lists duplicate Author names (0016). */
+const operatorGuardErrors = new Set([53311]);
 function safeDriverDiagnostics(error: unknown) {
   const entries: Record<string, unknown>[] = [];
   const queue: unknown[] = [error];
@@ -167,8 +169,14 @@ export async function migrate(
         ? error.message
         : "";
     const marker = message.match(
-      /MIGRATION (\d+) ([a-z0-9_]+\.sql) stage=([a-z_]+)\s+error=\d+: /i,
+      /MIGRATION (\d+) ([a-z0-9_]+\.sql) stage=([a-z_]+)\s+error=(\d+): /i,
     );
+    // Guards a migration raises for the operator (such as 0016's list of
+    // duplicate Author names) are shown; other SQL text stays hidden.
+    const guard =
+      marker && operatorGuardErrors.has(Number(marker[4]))
+        ? " " + message.slice((marker.index ?? 0) + marker[0].length)
+        : "";
     console.error(
       error instanceof MigrationValidationError
         ? error.message
@@ -178,7 +186,8 @@ export async function migrate(
             (marker?.[3] ?? stage) +
             (marker ? "; migration=" + marker[1] + "/" + marker[2] : "") +
             "; diagnostics=" +
-            JSON.stringify(safeDriverDiagnostics(error)),
+            JSON.stringify(safeDriverDiagnostics(error)) +
+            guard,
     );
     result = 1;
   } finally {

@@ -82,7 +82,16 @@ export async function profilePost(request: Request) {
     return adminJson({ reviewed: action });
   } catch (error) {
     if (error instanceof AdminAccessError || error instanceof ProfileError)
-      return adminJson({ error: error.message }, error.status);
+      return adminJson(
+        {
+          error: error.message,
+          // A field error (a taken name) names its field so the editor shows it there.
+          ...(error instanceof ProfileError && error.field
+            ? { field: error.field }
+            : {}),
+        },
+        error.status,
+      );
     return adminJson({ error: failure[action] }, 503);
   }
 }

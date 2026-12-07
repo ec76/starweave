@@ -107,7 +107,9 @@ BEGIN
  END
  ELSE IF @mask<>1
  BEGIN
-  EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='autosave',@DisplayName=N'Private new profile';
+  -- Names are unique (#85), so each Writer's profile gets its own.
+  DECLARE @newName nvarchar(200)=N'Private new profile '+CONVERT(nvarchar(1),@mask);
+  EXEC dbo.AuthorProfileOperation @SessionId=@session,@Action='autosave',@DisplayName=@newName;
   IF NOT EXISTS(SELECT 1 FROM dbo.Authors p JOIN dbo.AuthorProfileDrafts d ON d.AuthorId=p.Id WHERE p.ActorId=CONVERT(uniqueidentifier,@id))
    THROW 53410,'Writer could not create own profile.',1;
  END;
@@ -411,12 +413,132 @@ BEGIN
  END;
  SET @mask+=1;
 END;
--- The unpaged list action stays while pages from before 0015 are still served:
--- a Writer alone lists only their own profile.
-DECLARE @listed TABLE(id uniqueidentifier,displayName nvarchar(200));
-INSERT @listed EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='list';
-IF (SELECT COUNT(*) FROM @listed)<>1 OR NOT EXISTS(SELECT 1 FROM @listed WHERE id=@profile)
- THROW 53472,'The transitional list action changed.',1;
+-- 0016 removed the unpaged list action that 0015 kept for the rollout.
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='list';
+ THROW 53472,'The removed list action was accepted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53300 THROW; END CATCH;
+-- #85, ADR 0003: unique Author names. Here @profile (mask 1) has the Draft name
+-- "Approved pen name" and the Published name "Resubmitted pen name": a pending
+-- rename. Mask 5 has an unpublished Draft, "Private new profile 5".
+DECLARE @named uniqueidentifier,@namedToken binary(8),@namedSubmission uniqueidentifier,@namedRevision uniqueidentifier;
+SELECT @named=p.Id,@namedToken=d.RowVersion FROM dbo.Authors p JOIN dbo.AuthorProfileDrafts d ON d.AuthorId=p.Id
+ WHERE p.ActorId=CONVERT(uniqueidentifier,@adminId);
+-- Case, spacing, tabs and the old Published name of a pending rename are all taken.
+DECLARE @taken TABLE(name nvarchar(200));
+INSERT @taken VALUES(N'  approved   PEN NAME '),(N'Approved'+NCHAR(9)+N'pen'+NCHAR(160)+N'name'),(N'resubmitted pen name');
+DECLARE @takenName nvarchar(200);
+DECLARE taken CURSOR LOCAL FAST_FORWARD FOR SELECT name FROM @taken;
+OPEN taken;
+FETCH NEXT FROM taken INTO @takenName;
+WHILE @@FETCH_STATUS=0
+BEGIN
+ BEGIN TRY
+  EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='autosave',@ProfileId=@named,@ExpectedRowVersion=@namedToken,
+   @DisplayName=@takenName,@Biography=N'Refused with the name';
+  THROW 53473,'A taken Author name was saved.',1;
+ END TRY BEGIN CATCH IF ERROR_NUMBER()<>53310 THROW; END CATCH;
+ FETCH NEXT FROM taken INTO @takenName;
+END;
+CLOSE taken; DEALLOCATE taken;
+IF NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileDrafts WHERE AuthorId=@named AND RowVersion=@namedToken
+  AND DisplayName=N'Private new profile 5' AND Biography IS NULL)
+ THROW 53474,'A refused name changed the draft or its token.',1;
+-- An accent makes a different name.
+EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='autosave',@ProfileId=@named,@ExpectedRowVersion=@namedToken,@DisplayName=N'Ápproved pen name';
+SELECT @namedToken=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@named;
+IF NOT EXISTS(SELECT 1 FROM dbo.AuthorNames WHERE AuthorId=@named AND NameKey COLLATE Latin1_General_100_BIN2=N'Ápproved pen name')
+ THROW 53475,'A name differing by an accent was refused.',1;
+SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
+-- An Author's own Draft and Published names may match: renaming back to the
+-- Published name ends the pending rename and frees the Draft name.
+EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='autosave',@ProfileId=@profile,@ExpectedRowVersion=@token,@DisplayName=N'RESUBMITTED pen name';
+SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
+IF (SELECT COUNT(*) FROM dbo.AuthorNames WHERE AuthorId=@profile)<>1
+ THROW 53476,'An Author''s matching Draft and Published names were not one name.',1;
+EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='autosave',@ProfileId=@named,@ExpectedRowVersion=@namedToken,@DisplayName=N'Approved pen name';
+SELECT @namedToken=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@named;
+-- A copy into the draft is refused when its name is now taken, changing
+-- nothing. (@first was published as "Approved pen name".)
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='copy_to_draft',@ProfileId=@profile,@RevisionId=@first,@ExpectedRowVersion=@token;
+ THROW 53477,'A copy into the draft took a taken name.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53310 THROW; END CATCH;
+IF NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile AND RowVersion=@token AND DisplayName=N'RESUBMITTED pen name')
+ THROW 53478,'A refused copy changed the draft.',1;
+-- Submit and approval re-check the name. The triggers keep dbo.AuthorNames
+-- right, so a lost race is staged by handing the claim to another Author
+-- directly, inside a transaction the refusal rolls back.
+BEGIN TRANSACTION;
+UPDATE dbo.AuthorNames SET AuthorId=@profile WHERE AuthorId=@named;
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='submit',@ProfileId=@named,@ExpectedRowVersion=@namedToken;
+ THROW 53479,'Submit did not re-check the name.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53310 THROW; END CATCH;
+IF @@TRANCOUNT>0 ROLLBACK;
+IF EXISTS(SELECT 1 FROM dbo.AuthorProfileSubmissions WHERE AuthorId=@named)
+ OR NOT EXISTS(SELECT 1 FROM dbo.AuthorNames WHERE AuthorId=@named AND NameKey=N'approved pen name')
+ THROW 53480,'A refused submit left a submission or changed the names.',1;
+EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='submit',@ProfileId=@named,@ExpectedRowVersion=@namedToken;
+SELECT @namedSubmission=OpenProfileSubmissionId,@namedRevision=LatestProfileRevisionId FROM dbo.Authors WHERE Id=@named;
+BEGIN TRANSACTION;
+UPDATE dbo.AuthorNames SET AuthorId=@profile WHERE AuthorId=@named;
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='approve',@ProfileId=@named,@SubmissionId=@namedSubmission,@ExpectedRevisionId=@namedRevision;
+ THROW 53481,'Approval did not re-check the name.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53310 THROW; END CATCH;
+IF @@TRANCOUNT>0 ROLLBACK;
+IF EXISTS(SELECT 1 FROM dbo.AuthorProfileReviewDecisions WHERE SubmissionId=@namedSubmission)
+ OR NOT EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@named AND OpenProfileSubmissionId=@namedSubmission AND ApprovedProfileRevisionId IS NULL)
+ THROW 53482,'A refused approval recorded a decision or published the name.',1;
+EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='approve',@ProfileId=@named,@SubmissionId=@namedSubmission,@ExpectedRevisionId=@namedRevision;
+IF NOT EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@named AND ApprovedProfileRevisionId=@namedRevision)
+ THROW 53483,'A free name was not approved.',1;
+-- A refused autosave while a rename awaits review withdraws nothing: the
+-- submission, its status and the draft token all stay as they were.
+SELECT @namedToken=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@named;
+EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='autosave',@ProfileId=@named,@ExpectedRowVersion=@namedToken,@DisplayName=N'Named rename';
+SELECT @namedToken=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@named;
+EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='submit',@ProfileId=@named,@ExpectedRowVersion=@namedToken;
+SELECT @namedSubmission=OpenProfileSubmissionId FROM dbo.Authors WHERE Id=@named;
+SELECT @namedToken=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@named;
+BEGIN TRY
+ EXEC dbo.AuthorProfileOperation @SessionId=@adminSession,@Action='autosave',@ProfileId=@named,@ExpectedRowVersion=@namedToken,@DisplayName=N'Resubmitted pen name';
+ THROW 53487,'A taken name was saved during review.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53310 THROW; END CATCH;
+IF @namedSubmission IS NULL
+ OR NOT EXISTS(SELECT 1 FROM dbo.Authors WHERE Id=@named AND OpenProfileSubmissionId=@namedSubmission)
+ OR EXISTS(SELECT 1 FROM dbo.AuthorProfileSubmissionWithdrawals WHERE SubmissionId=@namedSubmission)
+ OR NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileDrafts WHERE AuthorId=@named AND Status='submitted' AND RowVersion=@namedToken AND DisplayName=N'Named rename')
+ THROW 53488,'A refused autosave withdrew the submission or changed the draft.',1;
+-- The triggers kept dbo.AuthorNames equal to a full rebuild through every write above.
+-- (Compared as keys: either spelling of an Author's two matching names may be kept.)
+DECLARE @kept TABLE(NameKey nvarchar(200) COLLATE Latin1_General_100_CI_AS,AuthorId uniqueidentifier);
+INSERT @kept SELECT NameKey,AuthorId FROM dbo.AuthorNames;
+BEGIN TRANSACTION;
+EXEC dbo.RebuildAuthorNames;
+IF EXISTS(SELECT NameKey,AuthorId FROM @kept EXCEPT SELECT NameKey,AuthorId FROM dbo.AuthorNames)
+ OR EXISTS(SELECT NameKey,AuthorId FROM dbo.AuthorNames EXCEPT SELECT NameKey,AuthorId FROM @kept)
+ THROW 53484,'The name triggers and a rebuild disagree.',1;
+ROLLBACK;
+-- The migration's duplicate guard: with a clash written past the trigger, the
+-- rebuild stops with 53311 naming both Authors and changes nothing.
+BEGIN TRANSACTION;
+DISABLE TRIGGER dbo.AuthorProfileDrafts_Names ON dbo.AuthorProfileDrafts;
+UPDATE dbo.AuthorProfileDrafts SET DisplayName=N'GUEST  zeta' WHERE AuthorId=@paging;
+ENABLE TRIGGER dbo.AuthorProfileDrafts_Names ON dbo.AuthorProfileDrafts;
+BEGIN TRY
+ EXEC dbo.RebuildAuthorNames;
+ THROW 53485,'The duplicate guard allowed clashing names.',1;
+END TRY BEGIN CATCH
+ IF ERROR_NUMBER()<>53311 OR ERROR_MESSAGE() NOT LIKE N'%'+LOWER(CONVERT(nvarchar(36),@guest))+N'%'
+  OR ERROR_MESSAGE() NOT LIKE N'%'+LOWER(CONVERT(nvarchar(36),@paging))+N'%' THROW;
+END CATCH;
+IF @@TRANCOUNT>0 ROLLBACK;
+IF EXISTS(SELECT 1 FROM sys.triggers WHERE name=N'AuthorProfileDrafts_Names' AND is_disabled=1)
+ OR (SELECT COUNT(*) FROM dbo.AuthorNames)<>(SELECT COUNT(*) FROM @kept)
+ OR EXISTS(SELECT 1 FROM dbo.AuthorProfileDrafts WHERE AuthorId=@paging AND DisplayName=N'GUEST  zeta')
+ THROW 53486,'The duplicate guard changed names or left the trigger disabled.',1;
 -- Role/session changes must be rechecked, rather than trusting a prior page load.
 SELECT @token=RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@profile;
 DELETE dbo.AuthRoleAssignments WHERE UserId=@owner AND Role='Writer';
@@ -441,4 +563,4 @@ BEGIN TRY
  EXEC dbo.AuthorProfileOperation @SessionId=@ownerSession,@Action='read',@ProfileId=@profile;
  THROW 53462,'Revoked session read the draft.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
-PRINT 'Author search (paging, contains, Guest and own flags, roles), draft autosave, stale tokens, submit snapshots, withdrawal by edit, copy into draft, ownership, full role matrix, review and self-approval rules (owner, submitter, contributor), atomic approval, live authorization and approved projection passed. Fictional fixtures retained in this disposable database.';
+PRINT 'Unique Author names (case, spacing, accents, pending renames, copy, submit and approval re-checks, duplicate guard), author search (paging, contains, Guest and own flags, roles), draft autosave, stale tokens, submit snapshots, withdrawal by edit, copy into draft, ownership, full role matrix, review and self-approval rules (owner, submitter, contributor), atomic approval, live authorization and approved projection passed. Fictional fixtures retained in this disposable database.';

@@ -92,6 +92,9 @@ function SaveIndicator({
     <Typography variant="body2" color="text.secondary">
       {state === "saving" ? (
         "Saving…"
+      ) : state === "invalid" ? (
+        // The field shows why; the edits are kept and save once it changes.
+        "Not saved"
       ) : state === "saved" && savedAt ? (
         <>
           Saved <ActivityTime instant={savedAt} />
@@ -130,6 +133,8 @@ export function ProfileEditor({
   const [withdrawPending, setWithdrawPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // A submit refused for a taken name; autosave keeps its own field errors.
+  const [submitNameError, setSubmitNameError] = useState("");
   const [notice, setNotice] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [copyError, setCopyError] = useState("");
@@ -154,12 +159,14 @@ export function ProfileEditor({
       : null;
   const unchanged = published ? sameProfileContent(content, published) : false;
   const problem = profileSubmitProblem(content);
+  const nameError = autosave.fieldErrors.displayName || submitNameError;
 
   const edit = (key: keyof ProfileContent, value: string) => {
     const next = { ...content, [key]: value };
     setContent(next);
     setNotice("");
     setError("");
+    setSubmitNameError("");
     if (status === "submitted") setWithdrawPending(true);
     autosave.schedule(next);
   };
@@ -189,6 +196,7 @@ export function ProfileEditor({
     if ("error" in result) {
       // A stale draft is handled like a stale autosave: reload to continue.
       if (result.status === 409) autosave.stop(result.error);
+      else if (result.field === "displayName") setSubmitNameError(result.error);
       else setError(result.error);
       return;
     }
@@ -344,6 +352,8 @@ export function ProfileEditor({
               label={label}
               value={content[key]}
               required={key === "displayName"}
+              error={key === "displayName" && !!nameError}
+              helperText={key === "displayName" ? nameError : undefined}
               multiline={key === "biography"}
               minRows={key === "biography" ? 4 : undefined}
               disabled={!ready || busy}

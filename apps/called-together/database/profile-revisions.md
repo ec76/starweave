@@ -13,9 +13,8 @@ page in name order, with Guest and own-profile flags and a `hasMore` column on
 every row saying whether another page exists (one result set, so fixtures can
 capture it with `INSERT … EXEC`). Only Administrator plus Writer may search.
 The admin profiles API serves it as `GET /api/admin/profiles?q=&page=`.
-The app no longer calls the unpaged `list` action, but `0015` keeps it so pages
-from before `0015` work while the app and migration roll out separately; a
-later migration removes it. The app sends `@Query` only for `search`, so other
+The app no longer calls the unpaged `list` action. `0015` kept it for the
+rollout, and `0016` removes it. The app sends `@Query` only for `search`, so other
 profile operations also work against a database without `0015`.
 
 `dbo.AuthorProfileOperation` rechecks activated, verified, invited, enabled
@@ -203,3 +202,50 @@ immutability triggers were enabled afterwards and a history update still failed
 with 53320. The runner applied 0001–0013 to a fresh database with 0 pending.
 Rollout: apply on the demo, confirm `db:status` reports 0 pending, then sign in
 and check the header and review history show `Eric Crews`.
+
+## Unique Author names (#85, migration 0016)
+
+App ADR 0003: an Author's Draft name and Published name must not match another
+Author's Draft or Published name. An Author's own two names may match, and a
+pending rename keeps the old Published name reserved until approval. Names
+match after `dbo.AuthorNameKey`:
+
+- tabs, line breaks and no-break spaces become spaces;
+- runs of spaces become one, and leading and trailing spaces are dropped;
+- comparison ignores case but not accents (`Latin1_General_100_CI_AS`), so
+  "José" and "Jose" are different names. The collation also ignores
+  full-width versus half-width forms and kana type. Other Unicode spaces (such
+  as a thin space) are not treated as spaces.
+
+`dbo.AuthorNames` holds each Author's current keys and gives each key one
+owner (its primary key). The `AuthorProfileDrafts_Names` and `Authors_Names`
+triggers keep it in step in the same transaction as every draft write and
+approval. They raise SQL 53310 when a name is taken, and the transaction
+rolls back:
+
+- an autosave saves nothing, including the other fields;
+- the draft token is unchanged;
+- no open submission is withdrawn.
+
+Submit and approve re-check the name with the same error. The repository maps
+53310 to one field error on Name: "Another author already uses this name.",
+the same for every role. The editor shows it on the field, the autosave
+indicator shows "Not saved", and the next edit sends everything again.
+`Authors.DisplayName` is set at creation and never read; it is not a name.
+
+`dbo.RebuildAuthorNames` fills the table. If names already clash it stops with
+SQL 53311 listing each clashing name with its Author ids, and the migration
+rolls back without renaming or deleting anything. The migration CLI prints that
+list; it hides every other SQL message.
+
+Before applying 0016 to a database with data, run the read-only
+[`verification/duplicate-author-names.sql`](verification/duplicate-author-names.sql).
+If it lists anything, ask the owner before renaming Authors or resetting demo data,
+as a separate step.
+
+Verified on local Docker (2026-12-07):
+
+- migrations 0001–0016 and `10-profiles.sql` passed on a fresh disposable database;
+- the fixture fails with 53473 when the draft trigger is disabled;
+- a 0015 database seeded with "Jane Doe", " jane doe" and "Jané Doe" refused
+  0016, listing only the first two. It stayed at 0015.

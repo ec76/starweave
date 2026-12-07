@@ -21,7 +21,8 @@ export async function sendProfileAction(
   fields: Record<string, string>,
   fallback: string,
 ): Promise<
-  { error: string; status?: number } | { body: Record<string, unknown> }
+  | { error: string; status?: number; field?: "displayName" }
+  | { body: Record<string, unknown> }
 > {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
@@ -38,6 +39,8 @@ export async function sendProfileAction(
     return {
       error: typeof body.error === "string" ? body.error : fallback,
       status: response.status,
+      // Only the Name field has field errors (a taken name, #85).
+      ...(body.field === "displayName" ? { field: "displayName" } : {}),
     };
   } catch {
     return { error: fallback };

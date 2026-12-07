@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { ProfileEditor } from "./profile-editor";
 import { ProfileHistoryDialog } from "./profile-history-dialog";
 import { ThemeProvider } from "../../theme-provider";
@@ -87,6 +88,43 @@ export const ChangesRequested: Story = {
         },
       ],
     }),
+  },
+};
+
+/**
+ * #85: autosave with a name another Author uses. The Name field shows why,
+ * the indicator says "Not saved", and the other edits stay on screen.
+ */
+export const NameTaken: Story = {
+  args: { profile: profile("editing") },
+  beforeEach: () => {
+    // Stands in for the admin profiles API: every save finds the name taken.
+    const original = globalThis.fetch;
+    globalThis.fetch = async (_input, init) =>
+      init?.method === "POST"
+        ? Response.json(
+            {
+              error: "Another author already uses this name.",
+              field: "displayName",
+            },
+            { status: 400 },
+          )
+        : Response.json({ csrfToken: "a".repeat(43) });
+    return () => {
+      globalThis.fetch = original;
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = await canvas.findByRole("textbox", {
+      name: "Public display name",
+    });
+    // Editing opens once the CSRF token has loaded.
+    await waitFor(() => expect(name).toBeEnabled());
+    await userEvent.clear(name);
+    await userEvent.type(name, "Marcus Lee");
+    await userEvent.tab();
+    await canvas.findByText("Not saved");
   },
 };
 

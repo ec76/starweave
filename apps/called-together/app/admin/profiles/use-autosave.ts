@@ -4,13 +4,22 @@ import type { RowVersion } from "../../../domain/editorial";
 import type { ProfileContent } from "../../../domain/profiles";
 import { sendProfileAction } from "./profile-actions";
 
-export type AutosaveState = "idle" | "saving" | "saved" | "error" | "conflict";
+export type AutosaveState =
+  | "idle"
+  | "saving"
+  | "saved"
+  | "error"
+  | "conflict"
+  /** Refused for a field's value (a taken name): nothing saved until it changes. */
+  | "invalid";
 export const autosaveDelay = 1000;
 
 /**
  * Saves the draft shortly after typing stops (app ADR 0002). One request runs at
  * a time and always sends the latest content with the token it last received,
  * so a stale tab is refused (409 → "conflict") instead of overwriting newer work.
+ * A field error (a taken name) saves nothing and keeps the token; the edits stay
+ * pending and the next edit sends them again.
  */
 export function useAutosave(initial: {
   profileId: string | null;
@@ -30,6 +39,7 @@ export function useAutosave(initial: {
   const stopped = useRef(false);
   const [state, setState] = useState<AutosaveState>("idle");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ displayName?: string }>({});
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
   const run = useCallback((): Promise<void> => {
@@ -51,7 +61,16 @@ export function useAutosave(initial: {
         );
         if ("error" in result) {
           // Keep the newest edits for a retry; nothing typed is dropped.
+          const newer = pending.current !== null;
           pending.current ??= content;
+          if (result.field) {
+            setFieldErrors({ [result.field]: result.error });
+            setState("invalid");
+            // An edit made during the refused request (perhaps the corrected
+            // name) is sent now rather than waiting for another edit.
+            if (newer) continue;
+            return;
+          }
           setError(result.error);
           if (result.status === 409) {
             stopped.current = true;
@@ -62,6 +81,7 @@ export function useAutosave(initial: {
         id.current = String(result.body.profileId);
         token.current = result.body.rowVersion as RowVersion;
         setError("");
+        setFieldErrors({});
         setSavedAt(new Date().toISOString());
         onSaved.current?.();
         if (!pending.current) setState("saved");
@@ -124,6 +144,8 @@ export function useAutosave(initial: {
   return {
     state,
     error,
+    /** Errors that belong on a form field rather than the indicator. */
+    fieldErrors,
     savedAt,
     schedule,
     flush,

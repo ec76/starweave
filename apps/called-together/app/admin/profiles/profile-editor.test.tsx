@@ -476,3 +476,60 @@ it("names an Author whose Draft name is blank by their Published name", () => {
   ).toBeTruthy();
   expect((picker() as HTMLInputElement).value).toBe("Pen name (me)");
 });
+
+const nameTaken = () =>
+  Response.json(
+    { error: "Another author already uses this name.", field: "displayName" },
+    { status: 400 },
+  );
+
+it("shows a taken name on the Name field and 'Not saved', keeps the edits and saves them once the name changes", async () => {
+  const posts = stubServer((form) =>
+    form.get("displayName") === "Jane Doe" ? nameTaken() : saved(2),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ProfileWorkspace profile={history()} />);
+  await vi.waitFor(() => expect(field("Biography").disabled).toBe(false));
+  await user.clear(field("Public display name"));
+  await user.type(field("Public display name"), "Jane Doe");
+  await user.type(field("Biography"), " kept");
+  await user.tab();
+  expect(await screen.findByText("Not saved")).toBeTruthy();
+  expect(field("Public display name").getAttribute("aria-invalid")).toBe(
+    "true",
+  );
+  expect(
+    screen.getByText("Another author already uses this name."),
+  ).toBeTruthy();
+  expect(field("Biography").value).toBe("Draft biography kept");
+  await user.type(field("Public display name"), " Smith");
+  await user.tab();
+  expect(await screen.findByText(/^Saved/)).toBeTruthy();
+  expect(Object.fromEntries(posts.at(-1)!)).toMatchObject({
+    displayName: "Jane Doe Smith",
+    biography: "Draft biography kept",
+    expectedRowVersion: token(1),
+  });
+  expect(
+    screen.queryByText("Another author already uses this name."),
+  ).toBeNull();
+});
+
+it("puts a submit refused for a taken name on the Name field", async () => {
+  stubServer((form) =>
+    form.get("action") === "submit" ? nameTaken() : saved(2),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ProfileWorkspace profile={history()} />);
+  await vi.waitFor(() =>
+    expect(submitButton()).toHaveProperty("disabled", false),
+  );
+  await user.click(submitButton());
+  expect(
+    await screen.findByText("Another author already uses this name."),
+  ).toBeTruthy();
+  expect(field("Public display name").getAttribute("aria-invalid")).toBe(
+    "true",
+  );
+  expect(screen.queryByRole("alert")).toBeNull();
+});

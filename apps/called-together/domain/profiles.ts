@@ -191,10 +191,17 @@ export interface ProfileReviewQueue {
   page: number;
   hasMore: boolean;
 }
+/**
+ * ADR 0003: no two Authors share a name. The same words for every role, so
+ * the refusal reveals nothing else about the other Author.
+ */
+export const authorNameTaken = "Another author already uses this name.";
 export class ProfileError extends Error {
   constructor(
     message: string,
     readonly status: 400 | 403 | 404 | 409 | 503,
+    /** The form field the error belongs to, rather than the whole action. */
+    readonly field?: "displayName",
   ) {
     super(message);
   }
