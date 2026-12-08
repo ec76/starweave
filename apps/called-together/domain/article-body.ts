@@ -69,8 +69,11 @@ export type ArticleBodyResult =
 /** Deepest nesting of lists and quotes, and most nodes, a body may contain. */
 const maxDepth = 24;
 const maxNodes = 20_000;
-const maxUrlLength = 2048;
-const maxAltLength = 500;
+/** Longest link or image address, and image alt text or caption, a body may hold. */
+export const articleUrlMaxLength = 2048;
+export const articleAltMaxLength = 500;
+const maxUrlLength = articleUrlMaxLength;
+const maxAltLength = articleAltMaxLength;
 
 class BodyProblem extends Error {}
 

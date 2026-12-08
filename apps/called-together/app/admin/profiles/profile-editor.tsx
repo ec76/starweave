@@ -25,86 +25,16 @@ import {
   type ProfileHistory,
 } from "../../../domain/profiles";
 import { useCsrf } from "../auth-controls";
-import { ActivityTime } from "../activity-time";
 import { sendProfileAction } from "./profile-actions";
 import { ProfileHistoryDialog } from "./profile-history-dialog";
 import { panelSx } from "./profile-revision";
-import { useAutosave, type AutosaveState } from "./use-autosave";
-
-const statusLabel: Record<DraftStatus, string> = {
-  editing: "Editing",
-  submitted: "Submitted for review",
-  changes_requested: "Changes requested",
-};
-// Read by screen readers only; the chip shows the same status visually.
-const visuallyHiddenSx = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
-const statusColor = {
-  editing: "default",
-  submitted: "info",
-  changes_requested: "warning",
-} as const;
-
-function SaveIndicator({
-  state,
-  error,
-  savedAt,
-  onRetry,
-}: {
-  state: AutosaveState;
-  error: string;
-  savedAt: string | null;
-  onRetry: () => void;
-}) {
-  if (state === "conflict")
-    return (
-      <Alert
-        severity="error"
-        action={
-          <Button color="inherit" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
-        }
-      >
-        {error} Copy any text you want to keep before reloading.
-      </Alert>
-    );
-  if (state === "error")
-    return (
-      <Alert
-        severity="error"
-        action={
-          <Button color="inherit" onClick={onRetry}>
-            Retry
-          </Button>
-        }
-      >
-        {error}
-      </Alert>
-    );
-  return (
-    <Typography variant="body2" color="text.secondary">
-      {state === "saving" ? (
-        "Saving…"
-      ) : state === "invalid" ? (
-        // The field shows why; the edits are kept and save once it changes.
-        "Not saved"
-      ) : state === "saved" && savedAt ? (
-        <>
-          Saved <ActivityTime instant={savedAt} />
-        </>
-      ) : (
-        "Changes save automatically."
-      )}
-    </Typography>
-  );
-}
+import {
+  SaveIndicator,
+  statusColor,
+  statusLabel,
+  visuallyHiddenSx,
+} from "../save-indicator";
+import { useAutosave } from "./use-autosave";
 
 /**
  * The author profile's one draft (app ADR 0002). Edits save automatically; the
