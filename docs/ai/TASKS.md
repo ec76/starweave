@@ -220,13 +220,23 @@ Work in this order; one issue per branch.
       editor. Owner triages first (flush, warn or both). Files:
       `app/admin/profiles/profile-workspace.tsx`, `use-autosave.ts`, `page.tsx`.
 - [ ] **E1d-local `[owner]` Rebuild local `called_together`.** Its history records an
-      early 0014 by mistake. 0016/0017 were applied in place on 2026-12-07 (0
-      pending), so a rebuild is optional; drop the disposable
-      `ct_*_migration_test` databases when convenient.
-- [ ] **E2 `[claude]` #27 Write, autosave and privately preview articles.** One
-      autosaved draft per article (app ADR 0002, as profiles in E1b): Tiptap
-      editor, Draft Status, row-version token, server-side body validation and
-      the shared renderer (app ADR 0001). Reuse `use-autosave.ts`.
+      early 0014 by mistake. 0016–0018 were applied in place (0 pending), so a
+      rebuild is optional; drop the disposable `ct_*_migration_test` databases
+      when convenient.
+- [x] **E2a `[claude]` #27 slice 1: Article Draft schema and server operations.**
+      Merged as #109 (`86edc06`): 0018, `dbo.ArticleOperation`, body validator,
+      slugs, API. 0018 applied locally and on the demo, with the demo `EXECUTE` grant done.
+      See `database/article-drafts.md` (Editor contract).
+- [ ] **E2b `[claude]` #27 slice 2: shared article renderer.** Server component
+      mapping validated body JSON to React elements, sharing the element list in
+      `domain/article-body.ts` (app ADR 0001). Switch `server/public-articles.ts`
+      from `isArticleBody` to `parseArticleBody`. Files: `app/articles/`,
+      `domain/article-body.ts`, `server/public-articles.ts`.
+- [ ] **E2c `[claude]` #27 slice 3: article list, editor and private preview.**
+      Search list (`GET /api/admin/articles`), create dialog, Tiptap editor
+      that reads the Draft on the server and autosaves the whole Draft per the
+      Editor contract, private preview. Mirror `app/admin/profiles/*`; reuse
+      `use-autosave.ts`.
 - [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the
       E1b profile pattern: submit by token snapshots the draft, an edit
       withdraws an open submission, Changes requested status. Claude reviews (SQL).
