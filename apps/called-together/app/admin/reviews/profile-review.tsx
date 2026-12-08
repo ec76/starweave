@@ -58,7 +58,7 @@ export function PendingProfiles({ queue }: { queue: ProfileReviewQueue }) {
     <Stack spacing={3}>
       <AdminPageHeader
         title="Profile reviews"
-        description="Approving a submitted revision publishes it immediately."
+        description="Approving a Submitted Version publishes it immediately."
       />
       <Typography component="h2" variant="h2">
         Awaiting review

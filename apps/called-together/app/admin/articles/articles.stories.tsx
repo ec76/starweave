@@ -65,6 +65,8 @@ const article: ArticleEditorView = {
   rowVersion: "0x00000000000007d1",
   updatedAt: "2026-12-08T10:00:00.000Z",
   published: null,
+  openSubmissionId: null,
+  feedback: null,
 };
 const result = (
   id: string,
@@ -109,7 +111,29 @@ export const NewDraft: Story = {
 };
 export const ChangesRequested: Story = {
   render: () => (
-    <ArticleEditor article={{ ...article, status: "changes_requested" }} />
+    <ArticleEditor
+      article={{
+        ...article,
+        status: "changes_requested",
+        feedback: {
+          text: "Please add a closing paragraph and check the link.",
+          language: "en",
+          reviewedBy: "Example approver (fictional)",
+          decidedAt: "2026-12-08T11:00:00.000Z",
+        },
+      }}
+    />
+  ),
+};
+export const Submitted: Story = {
+  render: () => (
+    <ArticleEditor
+      article={{
+        ...article,
+        status: "submitted",
+        openSubmissionId: "44444444-4444-4444-8444-444444444444",
+      }}
+    />
   ),
 };
 export const PublishedWithNewAddress: Story = {

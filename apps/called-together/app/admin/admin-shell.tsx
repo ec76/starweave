@@ -21,7 +21,13 @@ import type { AdminAttention } from "../../domain/admin-attention";
 import { tokens } from "../design-tokens";
 
 export type AdminSection =
-  "dashboard" | "accounts" | "activity" | "profiles" | "articles" | "reviews";
+  | "dashboard"
+  | "accounts"
+  | "activity"
+  | "profiles"
+  | "articles"
+  | "reviews"
+  | "article-reviews";
 export function AdminShell({
   section,
   roles,
@@ -67,8 +73,11 @@ export function AdminShell({
             ? "Articles"
             : section === "reviews"
               ? "Profile reviews"
-              : "Activity";
-  const reviews = attention.awaitingReview;
+              : section === "article-reviews"
+                ? "Article reviews"
+                : "Activity";
+  const reviews = attention.profileReviews;
+  const articleReviews = attention.articleReviews;
   const links: {
     section: string;
     label: string;
@@ -103,6 +112,17 @@ export function AdminShell({
               note: {
                 badge: <CountBadge count={reviews} />,
                 spoken: `${reviews} awaiting`,
+              },
+            }),
+          },
+          {
+            section: "article-reviews",
+            label: "Article reviews",
+            href: "/admin/article-reviews",
+            ...(articleReviews > 0 && {
+              note: {
+                badge: <CountBadge count={articleReviews} />,
+                spoken: `${articleReviews} awaiting`,
               },
             }),
           },

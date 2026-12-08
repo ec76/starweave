@@ -1,19 +1,29 @@
 import "server-only";
 import type { AdminSession } from "../../domain/admin-auth";
-import { accountId, requireRoles } from "../../domain/accounts";
+import {
+  accountId,
+  requireIndependentApprover,
+  requireRoles,
+} from "../../domain/accounts";
 import { parseArticleBody } from "../../domain/article-body";
 import { slugCandidates } from "../../domain/article-slugs";
 import {
   ArticleError,
   articleBodyMaxLength,
+  articleFeedbackMaxLength,
+  articleReviewSubject,
+  articleSubmitProblem,
   articleFieldMaxLength,
   articleSearchMaxPage,
   articleSearchQueryMaxLength,
   controlCharacters,
   type ArticleDraftContent,
   type ArticleDraftSave,
+  type ArticleDraftSubmit,
   type ArticleEditorView,
+  type ArticleReview,
   type ArticleSearchPage,
+  type PendingArticle,
   type SlugChange,
   type SlugError,
 } from "../../domain/articles";
@@ -47,6 +57,31 @@ export interface ArticleRepository {
     query: string,
     page: number,
   ): Promise<ArticleSearchPage>;
+  /** Snapshots the Draft into a Submission, if it is still the one the writer saw. */
+  submit(
+    sessionId: string,
+    articleId: string,
+    expectedRowVersion: RowVersion,
+  ): Promise<ArticleDraftSubmit>;
+  /** Every Submission awaiting review, oldest first. */
+  reviewQueue(sessionId: string): Promise<PendingArticle[]>;
+  readForReview(
+    sessionId: string,
+    articleId: string,
+  ): Promise<ArticleReview | null>;
+  /** Refused unless `submissionId` is still open with `versionId` as its Submitted Version. */
+  requestChanges(
+    sessionId: string,
+    decision: ArticleReviewDecision,
+  ): Promise<void>;
+}
+export interface ArticleReviewDecision {
+  articleId: string;
+  submissionId: string;
+  /** The Submitted Version the Approver read. */
+  versionId: string;
+  feedback: string;
+  feedbackLanguage: ArticleLanguage;
 }
 
 const articleIdFrom = (value: unknown) => {
@@ -189,6 +224,91 @@ export function articleService(repository: ArticleRepository) {
         slug.change,
       );
       return slug.error ? { ...saved, slugError: slug.error } : saved;
+    },
+    /**
+     * Submits the Draft the writer last saw (by its token) once it has what a
+     * published article needs. The database repeats both checks and refuses a
+     * Draft identical to the Published Version.
+     */
+    async submit(
+      session: AdminSession | null,
+      form: FormData,
+    ): Promise<ArticleDraftSubmit> {
+      const current = requireRoles(session, ["Writer"]);
+      const id = articleIdFrom(form.get("articleId"));
+      const expected = rowVersionFrom(form.get("expectedRowVersion"));
+      const draft = await repository.read(current.id, id);
+      if (!draft || draft.rowVersion.toLowerCase() !== expected)
+        throw new ArticleError(
+          "Article changed. Reload before submitting.",
+          409,
+        );
+      const problem = articleSubmitProblem(draft);
+      if (problem) throw new ArticleError(problem, 400);
+      return repository.submit(current.id, id, expected);
+    },
+    /** Article Submissions awaiting review, for Approvers. */
+    async reviewQueue(session: AdminSession | null) {
+      const current = requireRoles(session, ["Approver"]);
+      return repository.reviewQueue(current.id);
+    },
+    async readForReview(session: AdminSession | null, id: unknown) {
+      const current = requireRoles(session, ["Approver"]);
+      return repository.readForReview(current.id, articleIdFrom(id));
+    },
+    /**
+     * Sends the Draft back with feedback, in either language. Only the open
+     * Submission, as the Approver read it, can be decided; its authors (owner,
+     * submitter, contributors) need Administrator and Writer as well
+     * (Self-approval rule).
+     */
+    async requestChanges(session: AdminSession | null, form: FormData) {
+      const current = requireRoles(session, ["Approver"]);
+      const articleId = articleIdFrom(form.get("articleId"));
+      // SQL returns identifiers in capitals; compare them case-blind.
+      const submissionId = articleIdFrom(
+        form.get("submissionId"),
+      ).toLowerCase();
+      const versionId = articleIdFrom(form.get("versionId")).toLowerCase();
+      const feedbackLanguage = form.get("feedbackLanguage");
+      if (!isArticleLanguage(feedbackLanguage))
+        throw new ArticleError(
+          "Choose the feedback's language.",
+          400,
+          "feedbackLanguage",
+        );
+      const typed = form.get("feedback");
+      const feedback = typeof typed === "string" ? typed.trim() : "";
+      if (
+        !feedback ||
+        feedback.length > articleFeedbackMaxLength ||
+        controlCharacters.test(feedback)
+      )
+        throw new ArticleError(
+          `Explain the changes, in at most ${articleFeedbackMaxLength} characters.`,
+          400,
+          "feedback",
+        );
+      const review = await repository.readForReview(current.id, articleId);
+      const submitted = review?.submittedVersion;
+      if (
+        !review ||
+        !submitted ||
+        review.openSubmissionId?.toLowerCase() !== submissionId ||
+        submitted.versionId.toLowerCase() !== versionId
+      )
+        throw new ArticleError(
+          "This submission is no longer awaiting review. Reload.",
+          409,
+        );
+      requireIndependentApprover(current, articleReviewSubject(review));
+      await repository.requestChanges(current.id, {
+        articleId,
+        submissionId,
+        versionId,
+        feedback,
+        feedbackLanguage,
+      });
     },
     /** A Writer finds their own Articles; an Administrator who is also a Writer finds all. */
     async search(session: AdminSession | null, query: unknown, page: unknown) {

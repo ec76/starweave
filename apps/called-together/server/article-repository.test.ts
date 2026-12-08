@@ -137,4 +137,158 @@ describe("article repository", () => {
       published: null,
     });
   });
+  it("reads the Approver's feedback and the language it is written in", async () => {
+    vi.spyOn(sql.Request.prototype, "execute").mockResolvedValue({
+      recordset: [
+        {
+          id,
+          language: "en",
+          status: "changes_requested",
+          rowVersion,
+          updatedAt: new Date("2027-03-01T10:00:00Z"),
+          openSubmissionId: null,
+          feedback: "Add a closing paragraph.",
+          feedbackLanguage: "es",
+          feedbackBy: "Ana Approver",
+          feedbackAt: new Date("2027-03-02T09:00:00Z"),
+        },
+      ],
+    } as never);
+    expect(await articles.read("session", id)).toMatchObject({
+      openSubmissionId: null,
+      feedback: {
+        text: "Add a closing paragraph.",
+        language: "es",
+        reviewedBy: "Ana Approver",
+        decidedAt: "2027-03-02T09:00:00.000Z",
+      },
+    });
+  });
+
+  it("reads the open Submission's Submitted Version, its contributors and the history", async () => {
+    const submission = "22222222-2222-4222-8222-222222222222";
+    const at = new Date("2027-03-01T10:00:00Z");
+    vi.spyOn(sql.Request.prototype, "execute").mockResolvedValue({
+      recordsets: [
+        [
+          {
+            id,
+            language: "es",
+            authorName: "Invitada",
+            guest: 1,
+            ownerActorId: null,
+            openSubmissionId: submission,
+            publishedAt: null,
+          },
+        ],
+        [
+          {
+            submissionId: submission,
+            versionId: id,
+            title: "Spring appeal",
+            summary: "A summary",
+            bodyJson:
+              '{"version":1,"format":"called-together.rich-text","content":{"type":"doc","content":[]}}',
+            slug: "spring-appeal",
+            seoDescription: null,
+            sharingImageUrl: null,
+            sharingImageAlt: null,
+            submittedByActorId: "writer",
+            submittedBy: "Wren Writer",
+            submittedAt: at,
+          },
+        ],
+        [{ actorId: "writer", name: "Wren Writer" }],
+        [
+          {
+            id: submission,
+            submittedBy: "Wren Writer",
+            submittedAt: at,
+            decision: null,
+            feedback: null,
+            reviewedBy: null,
+            decidedAt: null,
+            selfReview: null,
+            withdrawnAt: null,
+          },
+          {
+            id,
+            submittedBy: "Wren Writer",
+            submittedAt: at,
+            decision: "changes_requested",
+            feedback: "Shorter",
+            feedbackLanguage: "en",
+            reviewedBy: "Ana Approver",
+            decidedAt: at,
+            selfReview: false,
+            withdrawnAt: null,
+          },
+        ],
+      ],
+    } as never);
+    const review = await articles.readForReview("session", id);
+    expect(review).toMatchObject({
+      guestAuthor: true,
+      ownerActorId: null,
+      openSubmissionId: submission,
+      published: null,
+      submittedVersion: {
+        versionId: id,
+        slug: "spring-appeal",
+        seoDescription: "",
+        submittedByActorId: "writer",
+        submittedAt: "2027-03-01T10:00:00.000Z",
+      },
+      contributors: [{ actorId: "writer", name: "Wren Writer" }],
+    });
+    expect(review?.submittedVersion?.body).toEqual({
+      version: 1,
+      format: "called-together.rich-text",
+      content: { type: "doc", content: [] },
+    });
+    expect(
+      review?.submissions.map((record) => [
+        record.decision,
+        record.feedbackLanguage,
+      ]),
+    ).toEqual([
+      [null, null],
+      ["changes_requested", "en"],
+    ]);
+  });
+
+  it("asks for changes on exactly the Submission and Submitted Version the Approver read, in the chosen language", async () => {
+    const input = vi.spyOn(sql.Request.prototype, "input");
+    vi.spyOn(sql.Request.prototype, "execute").mockResolvedValue({
+      recordset: [{ id }],
+    } as never);
+    const submission = "22222222-2222-4222-8222-222222222222";
+    await articles.requestChanges("session", {
+      articleId: id,
+      submissionId: submission,
+      versionId: id,
+      feedback: "Shorter",
+      feedbackLanguage: "en",
+    });
+    expect(input).toHaveBeenCalledWith(
+      "Action",
+      expect.anything(),
+      "request_changes",
+    );
+    expect(input).toHaveBeenCalledWith(
+      "SubmissionId",
+      expect.anything(),
+      submission,
+    );
+    expect(input).toHaveBeenCalledWith(
+      "ExpectedRevisionId",
+      expect.anything(),
+      id,
+    );
+    expect(input).toHaveBeenCalledWith(
+      "Feedback",
+      expect.anything(),
+      "Shorter",
+    );
+  });
 });

@@ -107,7 +107,7 @@ export const NeedsAttention: Story = {
   args: {
     section: "reviews",
     roles: ["Writer", "Approver"],
-    attention: { changesRequested: true, awaitingReview: 3 },
+    attention: { changesRequested: true, profileReviews: 3, articleReviews: 2 },
     children: <AdminPageHeader title="Profile reviews" />,
   },
 };

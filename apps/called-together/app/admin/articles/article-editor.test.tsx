@@ -37,11 +37,15 @@ const article = (
   rowVersion: token(1),
   updatedAt: "2026-12-08T10:00:00.000Z",
   published: null,
+  openSubmissionId: null,
+  feedback: null,
   ...draft,
 });
 
 /** Answers each article action in turn; records what was posted. */
-const stubServer = (answer: (form: FormData, n: number) => Response) => {
+const stubServer = (
+  answer: (form: FormData, n: number) => Response | Promise<Response>,
+) => {
   const posts: FormData[] = [];
   vi.stubGlobal(
     "fetch",
@@ -188,7 +192,7 @@ it("stops on a stale Draft and asks for a reload, keeping what was typed", async
   expect(field("Title").value).toBe("Mine and more");
 });
 
-it("shows the Draft Status, a private preview link and no working Submit yet", async () => {
+it("shows the Draft Status and a private preview link", async () => {
   stubServer((_, n) => saved(n + 1, "x"));
   renderWithProviders(
     <ArticleEditor article={article({ status: "changes_requested" })} />,
@@ -197,5 +201,170 @@ it("shows the Draft Status, a private preview link and no working Submit yet", a
   expect(
     screen.getByRole("link", { name: /Preview/ }).getAttribute("href"),
   ).toBe(`/admin/articles/${articleId}/preview`);
-  expect(screen.queryByRole("button", { name: /Submit/ })).toBeNull();
+});
+
+const complete = (draft: Partial<ArticleEditorView> = {}) =>
+  article({
+    title: "Spring appeal",
+    summary: "A summary",
+    slug: "spring-appeal",
+    body: {
+      version: 1,
+      format: "called-together.rich-text",
+      content: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Hello" }] },
+        ],
+      },
+    },
+    ...draft,
+  });
+const submitButton = () =>
+  screen.getByRole("button", {
+    name: "Submit for review",
+  }) as HTMLButtonElement;
+
+it("saves what was typed, then submits exactly that Draft by its token", async () => {
+  const posts = stubServer((form, n) =>
+    form.get("action") === "submit"
+      ? Response.json({
+          submitted: true,
+          submissionId: "s",
+          rowVersion: token(n + 1),
+        })
+      : saved(n + 1, "spring-appeal"),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ArticleEditor article={complete()} />);
+  await ready();
+  await user.type(field("Summary"), "!");
+  await user.click(submitButton());
+  await vi.waitFor(() => expect(posts).toHaveLength(2));
+  expect(posts[0]!.get("action")).toBe("autosave");
+  expect(Object.fromEntries(posts[1]!)).toEqual({
+    action: "submit",
+    articleId,
+    expectedRowVersion: token(2),
+    csrfToken: "a".repeat(43),
+  });
+  expect(await screen.findByText("Submitted for review")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Submitted for review. Editing again will withdraw the submission.",
+    ),
+  ).toBeTruthy();
+  expect(submitButton().disabled).toBe(true);
+});
+
+it("says what the Draft still needs before it can be submitted", async () => {
+  stubServer((_, n) => saved(n + 1, "spring-appeal"));
+  renderWithProviders(<ArticleEditor article={complete({ summary: "" })} />);
+  await ready();
+  expect(submitButton().disabled).toBe(true);
+  expect(screen.getByText("Add a summary.")).toBeTruthy();
+});
+
+it("shows why the server refused a submission, and asks for a reload when stale", async () => {
+  stubServer((form, n) =>
+    form.get("action") !== "submit"
+      ? saved(n + 1, "spring-appeal")
+      : n === 1
+        ? Response.json(
+            {
+              error:
+                "Nothing to submit: the draft matches the published article.",
+            },
+            { status: 400 },
+          )
+        : Response.json(
+            { error: "Article changed. Reload before submitting." },
+            { status: 409 },
+          ),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ArticleEditor article={complete()} />);
+  await ready();
+  await user.click(submitButton());
+  expect(
+    await screen.findByText(
+      "Nothing to submit: the draft matches the published article.",
+    ),
+  ).toBeTruthy();
+  await user.click(submitButton());
+  expect(await screen.findByRole("button", { name: "Reload" })).toBeTruthy();
+});
+
+it("warns that an edit withdraws the submission, then confirms it once saved", async () => {
+  let release!: () => void;
+  const answered = new Promise<void>((resolve) => (release = resolve));
+  stubServer(async (_, n) => {
+    await answered;
+    return saved(n + 1, "spring-appeal");
+  });
+  const user = userEvent.setup();
+  renderWithProviders(
+    <ArticleEditor
+      article={complete({ status: "submitted", openSubmissionId: "s" })}
+    />,
+  );
+  await ready();
+  expect(
+    screen.getByText(
+      "An Approver will review it. Editing withdraws it from review.",
+    ),
+  ).toBeTruthy();
+  await user.type(field("Title"), "!");
+  await user.tab();
+  expect(
+    screen.getByText(
+      "Your edit will withdraw the submission from review once it is saved.",
+    ),
+  ).toBeTruthy();
+  release();
+  expect(
+    await screen.findByText(
+      "Your edit withdrew the submission from review. Submit again when ready.",
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText("Editing")).toBeTruthy();
+});
+
+it("keeps the Approver's feedback through edits, in its language, until the Draft is submitted again", async () => {
+  stubServer((form, n) =>
+    form.get("action") === "submit"
+      ? Response.json({
+          submitted: true,
+          submissionId: "s",
+          rowVersion: token(n + 1),
+        })
+      : saved(n + 1, "spring-appeal"),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(
+    <ArticleEditor
+      article={complete({
+        language: "es",
+        status: "changes_requested",
+        feedback: {
+          text: "Add a closing paragraph.",
+          language: "en",
+          reviewedBy: "Ana Approver",
+          decidedAt: "2026-12-08T11:00:00.000Z",
+        },
+      })}
+    />,
+  );
+  await ready();
+  const feedback = screen.getByText("Add a closing paragraph.");
+  expect(feedback.getAttribute("lang")).toBe("en");
+  expect(screen.getByText(/Changes requested by Ana Approver/)).toBeTruthy();
+  await user.type(field("Title"), "!");
+  await user.tab();
+  await vi.waitFor(() => expect(screen.getByText("Editing")).toBeTruthy());
+  expect(screen.getByText(/Changes requested by Ana Approver/)).toBeTruthy();
+  await user.click(submitButton());
+  await vi.waitFor(() =>
+    expect(screen.queryByText(/Changes requested by/)).toBeNull(),
+  );
 });

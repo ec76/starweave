@@ -422,7 +422,7 @@ SELECT d.ArticleId,d.RowVersion AS ExpectedRowVersion,
  (SELECT TOP(1) s.id FROM dbo.AuthSessions s JOIN dbo.AuthUsers u ON u.id=s.userId
   WHERE s.expiresAt>SYSUTCDATETIME() AND u.disabled=0 AND EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=u.id AND Role='Writer')
   AND EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=u.id AND Role='Administrator')) AS SessionId
-INTO #ArticleConcurrency FROM dbo.ArticleDrafts d WHERE d.Title=N'Winter appeal';
+INTO #ArticleConcurrency FROM dbo.ArticleDrafts d JOIN dbo.Articles a ON a.Id=d.ArticleId WHERE a.Slug='spring-appeal' AND a.OpenSubmissionId IS NULL;
 IF (SELECT COUNT(*) FROM #ArticleConcurrency)<>1 OR EXISTS(SELECT 1 FROM #ArticleConcurrency WHERE SessionId IS NULL)
  THROW 53430,'Run 30-articles.sql first in the dedicated disposable target.',1;
 SELECT ExpectedRowVersion FROM #ArticleConcurrency;
@@ -441,6 +441,60 @@ IF EXISTS(SELECT 1 FROM #ArticleConcurrency c JOIN dbo.ArticleDrafts d ON d.Arti
  THROW 53431,'Expected exactly one article autosave to win.',1;
 PRINT 'One autosave applied; the other connection must show error 53309.';
 `;
+    // Article edit versus request changes: the writer autosaves (withdrawing)
+    // while an Approver requests changes on the same submission. Exactly one wins.
+    const articleRacePrepare = `
+DECLARE @session nvarchar(36)=${sessionWith(["Writer", "Administrator"], ["Approver"])},
+ @article uniqueidentifier=(SELECT Id FROM dbo.Articles WHERE Slug='spring-appeal' AND OpenSubmissionId IS NULL),
+ @token binary(8),@title nvarchar(300)=N'Article review race '+LEFT(CONVERT(nvarchar(36),NEWID()),8),@summary nvarchar(2000),@body nvarchar(max);
+IF @session IS NULL OR @article IS NULL THROW 53430,'Run 30-articles.sql first, then this once.',1;
+SELECT @token=RowVersion,@summary=ISNULL(Summary,N'A summary'),
+ @body=ISNULL(BodyJson,N'{"version":1,"format":"called-together.rich-text","content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Race"}]}]}}')
+ FROM dbo.ArticleDrafts WHERE ArticleId=@article;
+EXEC dbo.ArticleOperation @SessionId=@session,@Action='autosave',@ArticleId=@article,@ExpectedRowVersion=@token,
+ @Title=@title,@Summary=@summary,@BodyJson=@body,@SlugMode='set',@Slug='spring-appeal';
+SELECT @token=RowVersion FROM dbo.ArticleDrafts WHERE ArticleId=@article;
+EXEC dbo.ArticleOperation @SessionId=@session,@Action='submit',@ArticleId=@article,@ExpectedRowVersion=@token;
+PRINT 'Submission opened. Run 35-article-race-capture.sql in both connections.';
+`;
+    const articleRaceCapture = `
+IF OBJECT_ID('tempdb..#ArticleReviewRace') IS NOT NULL THROW 53430,'Use fresh verification connections.',1;
+SELECT a.Id AS ArticleId,a.OpenSubmissionId AS SubmissionId,s.RevisionId,d.RowVersion,d.Summary,d.BodyJson,
+ ${sessionWith(["Writer", "Administrator"], ["Approver"])} AS WriterSessionId,
+ ${sessionWith(["Approver"], ["Writer", "Administrator"])} AS ApproverSessionId
+INTO #ArticleReviewRace FROM dbo.Articles a JOIN dbo.ArticleSubmissions s ON s.Id=a.OpenSubmissionId
+ JOIN dbo.ArticleDrafts d ON d.ArticleId=a.Id
+WHERE a.Slug='spring-appeal';
+IF (SELECT COUNT(*) FROM #ArticleReviewRace)<>1 OR EXISTS(SELECT 1 FROM #ArticleReviewRace WHERE WriterSessionId IS NULL OR ApproverSessionId IS NULL)
+ THROW 53430,'Run 34-article-race-prepare.sql once first.',1;
+SELECT SubmissionId,RowVersion FROM #ArticleReviewRace;
+PRINT 'Run 36-article-race-edit.sql in one connection and 37-article-race-decide.sql in the other, together.';
+`;
+    const articleRaceEdit = `
+IF OBJECT_ID('tempdb..#ArticleReviewRace') IS NULL THROW 53430,'Capture first in this connection.',1;
+DECLARE @session nvarchar(36),@article uniqueidentifier,@token binary(8),@summary nvarchar(2000),@body nvarchar(max);
+SELECT @session=WriterSessionId,@article=ArticleId,@token=RowVersion,@summary=Summary,@body=BodyJson FROM #ArticleReviewRace;
+EXEC dbo.ArticleOperation @SessionId=@session,@Action='autosave',@ArticleId=@article,@ExpectedRowVersion=@token,
+ @Title=N'Edited during article review',@Summary=@summary,@BodyJson=@body,@SlugMode='keep';
+`;
+    const articleRaceDecide = `
+IF OBJECT_ID('tempdb..#ArticleReviewRace') IS NULL THROW 53430,'Capture first in this connection.',1;
+DECLARE @session nvarchar(36),@article uniqueidentifier,@submission uniqueidentifier,@revision uniqueidentifier;
+SELECT @session=ApproverSessionId,@article=ArticleId,@submission=SubmissionId,@revision=RevisionId FROM #ArticleReviewRace;
+EXEC dbo.ArticleOperation @SessionId=@session,@Action='request_changes',@ArticleId=@article,@SubmissionId=@submission,
+ @ExpectedRevisionId=@revision,@Feedback=N'Requested during an edit';
+`;
+    const articleRaceCheck = `
+IF OBJECT_ID('tempdb..#ArticleReviewRace') IS NULL THROW 53430,'Use a capture connection.',1;
+DECLARE @decided int=(SELECT COUNT(*) FROM dbo.ArticleReviewDecisions d JOIN #ArticleReviewRace c ON d.SubmissionId=c.SubmissionId),
+ @withdrawn int=(SELECT COUNT(*) FROM dbo.ArticleSubmissionWithdrawals w JOIN #ArticleReviewRace c ON w.SubmissionId=c.SubmissionId);
+IF @decided+@withdrawn<>1 OR EXISTS(SELECT 1 FROM dbo.Articles a JOIN #ArticleReviewRace c ON a.Id=c.ArticleId WHERE a.OpenSubmissionId IS NOT NULL)
+ THROW 53431,'Expected exactly one of a decision or a withdrawal, and no open submission.',1;
+IF @decided=1 AND NOT EXISTS(SELECT 1 FROM dbo.ArticleDrafts d JOIN #ArticleReviewRace c ON d.ArticleId=c.ArticleId
+  WHERE d.Status='changes_requested' AND d.Title<>N'Edited during article review')
+ THROW 53431,'The decision did not leave the Draft as submitted, in Changes requested.',1;
+PRINT CASE WHEN @decided=1 THEN 'Request changes won; the edit was refused (53309).' ELSE 'The edit won and withdrew the submission; the decision was refused (53309).' END;
+`;
     for (const [name, source] of Object.entries({
       "11-profile-capture.sql": capture,
       "12-profile-autosave.sql": save,
@@ -457,6 +511,11 @@ PRINT 'One autosave applied; the other connection must show error 53309.';
       "31-article-capture.sql": articleCapture,
       "32-article-autosave.sql": articleSave,
       "33-article-check.sql": articleCheck,
+      "34-article-race-prepare.sql": articleRacePrepare,
+      "35-article-race-capture.sql": articleRaceCapture,
+      "36-article-race-edit.sql": articleRaceEdit,
+      "37-article-race-decide.sql": articleRaceDecide,
+      "38-article-race-check.sql": articleRaceCheck,
     }))
       await writeFile(
         path.join(output, name),

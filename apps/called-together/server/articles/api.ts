@@ -9,6 +9,8 @@ import { articleService } from "./service";
 const failure: Record<string, string> = {
   create: "Article could not be created. Try again.",
   autosave: "Article could not be saved. Your edits are kept; try again.",
+  submit: "Article could not be submitted. Try again.",
+  request_changes: "Review could not be recorded. Try again.",
 };
 /** A body of up to 500,000 characters, at up to 3 bytes each, plus the other fields. */
 const maximumFormBytes = 1_600_000;
@@ -36,7 +38,8 @@ export async function articleSearch(request: Request) {
 }
 
 /**
- * One POST per article action: create, or autosave the Draft. An autosave sends
+ * One POST per article action: create, autosave or submit the Draft, or (for
+ * Approvers) request changes on the open Submission. An autosave sends
  * the whole Draft; while it has no slug, the editor asks for one with
  * `slugMode=generate` (database/article-drafts.md).
  */
@@ -62,6 +65,18 @@ export async function articlePost(request: Request) {
         articleId: created.articleId,
         rowVersion: created.rowVersion,
       });
+    }
+    if (action === "submit") {
+      const submitted = await service.submit(session, form);
+      return adminJson({
+        submitted: true,
+        submissionId: submitted.submissionId,
+        rowVersion: submitted.rowVersion,
+      });
+    }
+    if (action === "request_changes") {
+      await service.requestChanges(session, form);
+      return adminJson({ reviewed: action });
     }
     const saved = await service.autosave(session, form);
     return adminJson({
