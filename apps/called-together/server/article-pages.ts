@@ -45,7 +45,6 @@ function publication(iso: string) {
     }).format(new Date(iso)),
   };
 }
-const languageLabel = { en: "English", es: "Espa\u00f1ol" } as const;
 export function articleCard(
   article: PublishedArticleSummaryDto,
 ): ArticleCardView {

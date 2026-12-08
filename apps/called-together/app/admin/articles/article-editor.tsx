@@ -99,7 +99,10 @@ async function sendArticleSave(
  * An Article's one Draft (app ADR 0002). Every field saves automatically as the
  * whole Draft. While the Draft has no address, each save with a title asks the
  * server to generate one; typing an address or Regenerate asks for that
- * instead. A refused address keeps the previous one, and the rest still saves.
+ * instead. An address the server refuses (invalid, or taken by another
+ * article) keeps the previous one, and the rest still saves. Only when another
+ * article takes the same address at the same moment (53313) is the whole save
+ * refused, as a field error on Address, until the address changes.
  */
 export function ArticleEditor({ article }: { article: ArticleEditorView }) {
   const [draft, setDraft] = useState(() => formFrom(article));

@@ -139,7 +139,7 @@ export function ArticleList({
             >
               <Link
                 href={`/admin/articles/${article.id}`}
-                sx={{ typography: "h3", fontSize: "1.25rem" }}
+                sx={{ typography: "h3" }}
               >
                 {article.title || article.publishedTitle || "Untitled article"}
               </Link>
