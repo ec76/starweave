@@ -61,8 +61,10 @@ export interface ArticleDocument {
   content: ArticleBlock[];
 }
 
+/** `document` is the parsed `body.content`, typed for the renderer. */
 export type ArticleBodyResult =
-  { ok: true; body: ArticleBodyV1 } | { ok: false; problem: string };
+  | { ok: true; body: ArticleBodyV1; document: ArticleDocument }
+  | { ok: false; problem: string };
 
 /** Deepest nesting of lists and quotes, and most nodes, a body may contain. */
 const maxDepth = 24;
@@ -305,6 +307,7 @@ export function parseArticleBody(value: unknown): ArticleBodyResult {
     const content = new Parser().document(envelope.content);
     return {
       ok: true,
+      document: content,
       body: {
         version: 1,
         format: "called-together.rich-text",

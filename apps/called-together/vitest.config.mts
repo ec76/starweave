@@ -9,6 +9,7 @@ export default defineConfig({
       "operators/**/*.test.ts",
       "domain/**/*.test.ts",
       "app/admin/**/*.test.tsx",
+      "app/articles/**/*.test.tsx",
     ],
   },
 });

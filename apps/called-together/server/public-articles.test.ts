@@ -30,7 +30,16 @@ const row = {
   BodyJson: JSON.stringify({
     version: 1,
     format: "called-together.rich-text",
-    content: { blocks: [] },
+    content: {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Fictional body" }],
+          internalExtra: "DO NOT EXPOSE",
+        },
+      ],
+    },
     internalExtra: "DO NOT EXPOSE",
   }),
   SeoDescription: "Fictional SEO description",
@@ -208,7 +217,15 @@ describe("published article detail API", () => {
     expect(result.body).toEqual({
       version: 1,
       format: "called-together.rich-text",
-      content: { blocks: [] },
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "Fictional body" }],
+          },
+        ],
+      },
     });
     expect(result.seoDescription).toBe(row.SeoDescription);
     expect(result.author.displayName).toBe(row.AuthorDisplayName);
@@ -256,6 +273,8 @@ describe("published article detail API", () => {
     "not JSON",
     "{}",
     '{"version":2,"format":"called-together.rich-text","content":{}}',
+    '{"version":1,"format":"called-together.rich-text","content":{"blocks":[]}}',
+    '{"version":1,"format":"called-together.rich-text","content":{"type":"doc","content":[{"type":"script","text":"untrusted"}]}}',
   ])("fails closed for an unsupported stored body: %s", async (body) => {
     query.mockResolvedValue({ recordset: [{ ...row, BodyJson: body }] });
     const response = await detail(request(), context());
