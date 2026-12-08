@@ -227,11 +227,12 @@ Work in this order; one issue per branch.
       Merged as #109 (`86edc06`): 0018, `dbo.ArticleOperation`, body validator,
       slugs, API. 0018 applied locally and on the demo, with the demo `EXECUTE` grant done.
       See `database/article-drafts.md` (Editor contract).
-- [ ] **E2b `[claude]` #27 slice 2: shared article renderer.** Server component
-      mapping validated body JSON to React elements, sharing the element list in
-      `domain/article-body.ts` (app ADR 0001). Switch `server/public-articles.ts`
-      from `isArticleBody` to `parseArticleBody`. Files: `app/articles/`,
-      `domain/article-body.ts`, `server/public-articles.ts`.
+- [x] **E2b `[claude]` #27 slice 2: shared article renderer.**
+      `app/articles/article-body.tsx` (`<ArticleBody body>`) parses the body
+      itself and draws only the allowed elements; `parseArticleBody` now also
+      returns the typed `document`. `server/public-articles.ts` parses stored
+      bodies (fails closed). Not yet used by a page: E2c (preview) and E4 (public
+      page) wire it in. `isArticleBody` is now used only by its own tests.
 - [ ] **E2c `[claude]` #27 slice 3: article list, editor and private preview.**
       Search list (`GET /api/admin/articles`), create dialog, Tiptap editor
       that reads the Draft on the server and autosaves the whole Draft per the

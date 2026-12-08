@@ -30,6 +30,7 @@ System sans-serif only. Body and controls: 1rem / 1.6; metadata: 0.875rem / 1.5.
 Article body uses the exported `tokens.article`: 1.125rem / 1.75, maximum 68ch.
 Headings use weight 600 and line height 1.2. H1: 2.25rem mobile / 3rem desktop;
 H2: 1.75rem / 2.25rem; H3: 1.375rem / 1.625rem. Desktop type starts at md.
+Article body H4 (`app/articles/article-body.tsx`) uses the article size, 1.125rem.
 Choose heading elements by document hierarchy, independently of visual variants.
 The homepage's supporting sentence uses 1.375rem for introductory emphasis.
 

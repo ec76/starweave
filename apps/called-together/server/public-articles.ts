@@ -1,6 +1,7 @@
 ﻿import "server-only";
 import sql from "mssql";
-import { isArticleBody, isArticleLanguage, isSlug } from "../domain/editorial";
+import { parseArticleBody } from "../domain/article-body";
+import { isArticleLanguage, isSlug } from "../domain/editorial";
 import type {
   PublishedArticleDto,
   PublishedArticleListDto,
@@ -124,12 +125,13 @@ export async function findPublishedArticle(
     );
   const row = result.recordset[0];
   if (!row) return null;
-  const body: unknown = JSON.parse(row.BodyJson);
-  if (!isArticleBody(body))
-    throw new Error("Invalid stored article body envelope.");
+  // Bodies were parsed when saved; parsing again on read keeps anything
+  // stored outside the allowed elements from ever reaching a page.
+  const parsed = parseArticleBody(JSON.parse(row.BodyJson));
+  if (!parsed.ok) throw new Error("Invalid stored article body.");
   return {
     ...summaryDto(row),
     seoDescription: row.SeoDescription,
-    body: { version: 1, format: body.format, content: body.content },
+    body: parsed.body,
   };
 }

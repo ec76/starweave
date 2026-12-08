@@ -47,7 +47,11 @@ describe("parseArticleBody", () => {
       },
       { type: "paragraph" },
     ]);
-    expect(parseArticleBody(body)).toEqual({ ok: true, body });
+    expect(parseArticleBody(body)).toEqual({
+      ok: true,
+      body,
+      document: body.content,
+    });
   });
 
   it("keeps only allowed attributes, dropping editor defaults", () => {
@@ -73,9 +77,8 @@ describe("parseArticleBody", () => {
         },
       ]),
     );
-    expect(result).toEqual({
-      ok: true,
-      body: envelope([
+    expect(result.ok && result.body).toEqual(
+      envelope([
         paragraph(
           text("x", [
             { type: "link", attrs: { href: "mailto:a@example.org" } },
@@ -87,7 +90,7 @@ describe("parseArticleBody", () => {
           content: [{ type: "listItem", content: [paragraph(text("a"))] }],
         },
       ]),
-    });
+    );
   });
 
   it("refuses elements and marks outside version 1", () => {
