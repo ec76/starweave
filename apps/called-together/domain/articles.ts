@@ -2,6 +2,11 @@ import type { ArticleBodyV1, ArticleLanguage, RowVersion } from "./editorial";
 import { FieldError } from "./field-error";
 import type { DraftStatus } from "./profiles";
 
+/** Each article language's name, in that language. */
+export const articleLanguageLabel: Record<ArticleLanguage, string> = {
+  en: "English",
+  es: "Español",
+};
 /** Longest body JSON the server stores (`CK_ArticleDrafts_Body`). */
 export const articleBodyMaxLength = 500_000;
 /** Longest text each Draft field holds: the `ArticleDrafts` column sizes in 0018. */

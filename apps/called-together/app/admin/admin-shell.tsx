@@ -21,7 +21,7 @@ import type { AdminAttention } from "../../domain/admin-attention";
 import { tokens } from "../design-tokens";
 
 export type AdminSection =
-  "dashboard" | "accounts" | "activity" | "profiles" | "reviews";
+  "dashboard" | "accounts" | "activity" | "profiles" | "articles" | "reviews";
 export function AdminShell({
   section,
   roles,
@@ -63,9 +63,11 @@ export function AdminShell({
         ? "Accounts"
         : section === "profiles"
           ? "Author profiles"
-          : section === "reviews"
-            ? "Profile reviews"
-            : "Activity";
+          : section === "articles"
+            ? "Articles"
+            : section === "reviews"
+              ? "Profile reviews"
+              : "Activity";
   const reviews = attention.awaitingReview;
   const links: {
     section: string;
@@ -88,6 +90,7 @@ export function AdminShell({
               },
             }),
           },
+          { section: "articles", label: "Articles", href: "/admin/articles" },
         ]
       : []),
     ...(roles.includes("Approver")

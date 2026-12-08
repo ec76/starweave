@@ -1,5 +1,6 @@
 ﻿import "server-only";
 import { cache } from "react";
+import { articleLanguageLabel } from "../domain/articles";
 import type { Metadata } from "next";
 import type {
   PublishedArticleDto,
@@ -44,7 +45,6 @@ function publication(iso: string) {
     }).format(new Date(iso)),
   };
 }
-const languageLabel = { en: "English", es: "Espa\u00f1ol" } as const;
 export function articleCard(
   article: PublishedArticleSummaryDto,
 ): ArticleCardView {
@@ -54,7 +54,7 @@ export function articleCard(
     href: `/articles/${article.slug}`,
     description: article.summary,
     author: `By ${article.author.displayName}`,
-    language: languageLabel[article.language],
+    language: articleLanguageLabel[article.language],
     publication: `Published ${publication(article.publishedAt).label}`,
   };
 }
@@ -63,7 +63,7 @@ function articlePreview(article: PublishedArticleDto): ArticlePreviewView {
     title: article.title,
     summary: article.summary,
     author: article.author.displayName,
-    language: languageLabel[article.language],
+    language: articleLanguageLabel[article.language],
     languageTag: article.language,
     firstPublished: publication(article.firstPublishedAt),
     published: publication(article.publishedAt),

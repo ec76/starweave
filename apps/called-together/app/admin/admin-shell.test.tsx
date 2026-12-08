@@ -100,7 +100,9 @@ it("gives a Writer a dashboard without administrative links or account metrics",
   expect(screen.queryByRole("link", { name: "Accounts" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Activity" })).toBeNull();
   expect(screen.queryByText("Accounts now")).toBeNull();
-  expect(screen.queryByRole("link", { name: "Articles" })).toBeNull();
+  expect(
+    screen.getByRole("link", { name: "Articles" }).getAttribute("href"),
+  ).toBe("/admin/articles");
 });
 it("submits filters as GET URL state, retains selection and exposes only working page links", () => {
   render(

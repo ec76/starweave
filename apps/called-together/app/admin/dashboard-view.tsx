@@ -17,8 +17,8 @@ export function DashboardView({
     return (
       <AdminPanel title="Your workspace">
         <Typography>
-          Your access is ready. Article and author tools are planned and are not
-          available yet.
+          Your access is ready. Your tools, such as author profiles and
+          articles, are in the navigation.
         </Typography>
         <Typography sx={{ mt: 2 }}>
           Contact an Administrator if you need help with your account.

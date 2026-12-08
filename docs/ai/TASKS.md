@@ -233,11 +233,12 @@ Work in this order; one issue per branch.
       returns the typed `document`. `server/public-articles.ts` parses stored
       bodies (fails closed). Not yet used by a page: E2c (preview) and E4 (public
       page) wire it in. `isArticleBody` is now used only by its own tests.
-- [ ] **E2c `[claude]` #27 slice 3: article list, editor and private preview.**
-      Search list (`GET /api/admin/articles`), create dialog, Tiptap editor
-      that reads the Draft on the server and autosaves the whole Draft per the
-      Editor contract, private preview. Mirror `app/admin/profiles/*`; reuse
-      `use-autosave.ts`.
+- [x] **E2c `[claude]` #27 slice 3: article list, editor and private preview.**
+      `app/admin/articles/`: list and search, create dialog, Tiptap editor
+      (`article-body-editor.tsx`, schema limited to the version 1 elements) and
+      `[id]/preview`. Autosave is the generic `app/admin/use-autosave.ts`
+      (`useDraftAutosave`); the profile hook wraps it. "Articles" nav for Writers.
+      Stacked on E2b (#111). No Submit control until E3.
 - [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the
       E1b profile pattern: submit by token snapshots the draft, an edit
       withdraws an open submission, Changes requested status. Claude reviews (SQL).

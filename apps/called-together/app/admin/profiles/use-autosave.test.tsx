@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { autosaveDelay, useAutosave } from "./use-autosave";
+import { busyRetryDelays } from "../use-autosave";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -59,7 +60,7 @@ it("sends one request at a time and only the newest content after it", async () 
 
 it("keeps unsaved content after a failure and resends it on retry", async () => {
   const posts = stubServer([
-    async () => Response.json({ error: "Down" }, { status: 503 }),
+    async () => Response.json({ error: "Down" }, { status: 500 }),
     ok(1),
   ]);
   const { result } = renderHook(() =>
@@ -177,7 +178,7 @@ it("does not resend a refused name until the content changes", async () => {
 it("drops the name error when a later save fails for another reason", async () => {
   stubServer([
     nameTaken,
-    async () => Response.json({ error: "Down" }, { status: 503 }),
+    async () => Response.json({ error: "Down" }, { status: 500 }),
   ]);
   const { result } = renderHook(() =>
     useAutosave({ profileId: "p", rowVersion: "0x0000000000000000" }),
@@ -190,4 +191,25 @@ it("drops the name error when a later save fails for another reason", async () =
   await act(() => result.current.flush());
   expect(result.current.state).toBe("error");
   expect(result.current.fieldErrors).toEqual({});
+});
+
+it("retries by itself while the server is busy, then saves", async () => {
+  const busy = async () =>
+    Response.json({ error: "Busy. Try again." }, { status: 503 });
+  const posts = stubServer([busy, ok(1)]);
+  const { result } = renderHook(() =>
+    useAutosave({ profileId: "p", rowVersion: "0x0000000000000000" }),
+  );
+  act(() => result.current.schedule(content("queued")));
+  await act(() => result.current.flush());
+  // Still saving, not an error the writer must act on.
+  expect(result.current.state).toBe("saving");
+  await vi.waitFor(() => expect(posts).toHaveLength(2), {
+    timeout: busyRetryDelays[0]! + 1000,
+  });
+  await vi.waitFor(() => expect(result.current.state).toBe("saved"));
+  expect(posts.map((form) => form.get("biography"))).toEqual([
+    "queued",
+    "queued",
+  ]);
 });

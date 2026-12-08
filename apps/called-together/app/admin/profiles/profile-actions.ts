@@ -1,5 +1,5 @@
 "use client";
-import { csrfToken } from "../csrf-token";
+import { sendAdminAction } from "../admin-action";
 
 /**
  * Posts one profile action with a freshly issued CSRF token; resolves to an
@@ -24,25 +24,9 @@ export async function sendProfileAction(
   | { error: string; status?: number; field?: "displayName" }
   | { body: Record<string, unknown> }
 > {
-  const form = new FormData();
-  for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  try {
-    // A fresh token, so another form or tab cannot have replaced the cookie.
-    form.set("csrfToken", await csrfToken({ fresh: true }));
-    const response = await fetch("/api/admin/profiles", {
-      method: "POST",
-      body: form,
-      credentials: "same-origin",
-    });
-    const body = await response.json().catch(() => ({}));
-    if (response.ok) return { body };
-    return {
-      error: typeof body.error === "string" ? body.error : fallback,
-      status: response.status,
-      // Only the Name field has field errors (a taken name, #85).
-      ...(body.field === "displayName" ? { field: "displayName" } : {}),
-    };
-  } catch {
-    return { error: fallback };
-  }
+  const result = await sendAdminAction("/api/admin/profiles", fields, fallback);
+  if (!("error" in result)) return result;
+  // Only the Name field has field errors (a taken name, #85).
+  const { field, ...rest } = result;
+  return field === "displayName" ? { ...rest, field } : rest;
 }
