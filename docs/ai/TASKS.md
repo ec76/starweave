@@ -239,6 +239,12 @@ Work in this order; one issue per branch.
       `[id]/preview`. Autosave is the generic `app/admin/use-autosave.ts`
       (`useDraftAutosave`); the profile hook wraps it. "Articles" nav for Writers.
       Stacked on E2b (#111). No Submit control until E3.
+- [ ] **E2d `[either]` Article clean-ups found in #112 review.** Share one
+      article layout between `app/articles/article-views.tsx` (`ArticlePreview`)
+      and `app/admin/articles/draft-preview.tsx` (best done in E4); move
+      `logProfileFailure` (`server/profiles/log.ts`) and `panelSx`
+      (`app/admin/profiles/profile-revision.tsx`) to shared admin modules; delete
+      the unused `isArticleBody` from `domain/editorial.ts` and its tests.
 - [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the
       E1b profile pattern: submit by token snapshots the draft, an edit
       withdraws an open submission, Changes requested status. Claude reviews (SQL).
