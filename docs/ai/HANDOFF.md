@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-08 by Claude Code (#27 slice 1 merged as #109; 0018 applied)
+Updated: 2026-12-08 by Claude Code (#27 done: #111 renderer, #112 editor)
 
 ## Current state
 
@@ -18,14 +18,14 @@ Updated: 2026-12-08 by Claude Code (#27 slice 1 merged as #109; 0018 applied)
   `npm run db:status:called-together -- --env-file=.env.demo` reports 0 pending
   before testing; it is read-only. The free-offer database pauses when idle:
   `ETIMEOUT` usually means wake it and retry.
-- #27 slice 1 merged (#109, `86edc06`): 0018 (`ArticleDrafts`, slug reservation,
-  `Articles.Slug` now Published-only), `dbo.ArticleOperation` (create, read,
-  autosave, search), body validator `domain/article-body.ts`, slugs, and
-  `POST`/`GET /api/admin/articles` (no UI yet). Decisions are in the #27 body and
-  the glossary. Slice 3 must follow the Editor contract in
-  `database/article-drafts.md`.
-- #70 (attention markers, #99) and #71 (picker, unique names, Add author) are done;
-  #67 closed as not reproduced.
+- #27 closed (no migration after 0018). #111: shared renderer
+  `app/articles/article-body.tsx` (parses, then draws only version 1 elements);
+  the public API parses stored bodies. #112: `/admin/articles` list and create,
+  `[id]` editor (Tiptap 3, schema = version 1 elements; whole-Draft autosave per
+  the Editor contract in `database/article-drafts.md`), `[id]/preview` (noindex).
+  Autosave is generic (`app/admin/use-autosave.ts`, retries 503 by itself); the
+  profile hook wraps it. No Submit control yet (#28). Not yet clicked through in a
+  browser against SQL.
 - Review loop: when the owner says a PR was reviewed, use `process-pr-review`.
 - Local dev: Docker SQL `called_together` is at 0018 (0 pending). The app uses the
   `.env.local` login, so it needs no runtime grant; the early-0014 record remains
@@ -40,17 +40,18 @@ Updated: 2026-12-08 by Claude Code (#27 slice 1 merged as #109; 0018 applied)
 
 ## In progress
 
-| Task                      | Owner  | Branch | Notes                              |
-| ------------------------- | ------ | ------ | ---------------------------------- |
-| #27 slices 2–3 (E2b, E2c) | Claude | —      | Renderer, then list/editor/preview |
-| #96 lost edits (E1e)      | owner  | —      | Triage: flush, warn or both        |
+| Task                 | Owner | Branch | Notes                       |
+| -------------------- | ----- | ------ | --------------------------- |
+| #96 lost edits (E1e) | owner | —      | Triage: flush, warn or both |
 
 ## Next
 
-1. Claude: E2b, the #27 renderer (shared element list; switch `public-articles.ts`
-   to `parseArticleBody`), then E2c, the list, editor and preview.
-2. Owner: triage #96 (it affects the article editor's autosave too).
-3. Codex (optional): E1d-review of 0016 and 0017; E3 #28 once E2c lands.
+1. Claude: E3 #28, submit and request revisions (new migration; Submit in
+   `article-editor.tsx` via the hook's `adopt`/`stop`, as profiles do). Codex
+   (no tokens until ~2026-12-10) reviews the SQL afterwards.
+2. Owner: click through the article editor on the demo once Render deploys
+   (create, title → address, each toolbar element, two tabs, preview); triage #96.
+3. Claude: E4 #29 after E3; fold in E2d (shared article layout).
 
 ## Owner checklists
 
