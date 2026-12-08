@@ -1,8 +1,13 @@
 import "server-only";
 import sql from "mssql";
 import { database } from "../database";
+import { procedureError } from "../procedure-errors";
+import { parseArticleBody } from "../../domain/article-body";
+import { slugMaxLength } from "../../domain/article-slugs";
 import {
   ArticleError,
+  articleFieldMaxLength,
+  articleSearchQueryMaxLength,
   slugErrorMessages,
   type ArticleDraftContent,
   type ArticleDraftSave,
@@ -11,11 +16,7 @@ import {
   type SlugChange,
   type SlugError,
 } from "../../domain/articles";
-import {
-  isArticleBody,
-  type ArticleLanguage,
-  type RowVersion,
-} from "../../domain/editorial";
+import type { ArticleLanguage, RowVersion } from "../../domain/editorial";
 import type { DraftStatus } from "../../domain/profiles";
 import type { ArticleRepository } from "./service";
 
@@ -29,6 +30,7 @@ interface OperationInput {
   query?: string;
   page?: number;
 }
+const limit = articleFieldMaxLength;
 async function operation(
   sessionId: string,
   action: string,
@@ -47,13 +49,17 @@ async function operation(
         sql.VarBinary(8),
         input.rowVersion ? Buffer.from(input.rowVersion.slice(2), "hex") : null,
       )
-      .input("Query", sql.NVarChar(200), input.query ?? null)
+      .input(
+        "Query",
+        sql.NVarChar(articleSearchQueryMaxLength),
+        input.query ?? null,
+      )
       .input("Page", sql.Int, input.page ?? null);
     const content = input.content;
     if (content)
       request
-        .input("Title", sql.NVarChar(300), content.title || null)
-        .input("Summary", sql.NVarChar(2000), content.summary || null)
+        .input("Title", sql.NVarChar(limit.title), content.title || null)
+        .input("Summary", sql.NVarChar(limit.summary), content.summary || null)
         .input(
           "BodyJson",
           sql.NVarChar(sql.MAX),
@@ -61,17 +67,17 @@ async function operation(
         )
         .input(
           "SeoDescription",
-          sql.NVarChar(500),
+          sql.NVarChar(limit.seoDescription),
           content.seoDescription || null,
         )
         .input(
           "SharingImageUrl",
-          sql.NVarChar(2048),
+          sql.NVarChar(limit.sharingImageUrl),
           content.sharingImageUrl || null,
         )
         .input(
           "SharingImageAlt",
-          sql.NVarChar(500),
+          sql.NVarChar(limit.sharingImageAlt),
           content.sharingImageAlt || null,
         );
     const slug = input.slug;
@@ -80,7 +86,7 @@ async function operation(
         .input("SlugMode", sql.VarChar(10), slug.mode)
         .input(
           "Slug",
-          sql.VarChar(160),
+          sql.VarChar(slugMaxLength),
           slug.mode === "set" ? slug.slug || null : null,
         )
         .input(
@@ -90,49 +96,46 @@ async function operation(
         );
     return await request.execute("dbo.ArticleOperation");
   } catch (error) {
-    if (error instanceof sql.RequestError) {
-      if (error.number === 53303)
-        throw new ArticleError("Article access denied.", 403);
-      if (error.number === 53309)
-        throw new ArticleError(
-          // The procedure's own messages name the conflict without private data.
-          error.message || "Article changed or is busy. Reload and try again.",
+    procedureError(error, {
+      53303: () => new ArticleError("Article access denied.", 403),
+      // The procedure's own messages name the conflict without private data.
+      53309: (message) =>
+        new ArticleError(
+          message || "Article changed or is busy. Reload and try again.",
           409,
-        );
-      if (error.number === 53312)
-        throw new ArticleError("Create your author profile first.", 400);
+        ),
+      53312: () => new ArticleError("Create your author profile first.", 400),
       // The slug trigger's backstop: normally the procedure keeps the old slug.
-      if (error.number === 53313)
-        throw new ArticleError(slugErrorMessages.taken, 400, "slug");
-      if (error.number === 53300)
-        throw new ArticleError(
-          error.message || "Check the article fields.",
-          400,
-        );
-      if (error.number === 53503)
-        throw new ArticleError("Articles are busy. Try again.", 503);
-    }
-    throw error;
+      53313: () => new ArticleError(slugErrorMessages.taken, 400, "slug"),
+      53300: (message) =>
+        new ArticleError(message || "Check the article fields.", 400),
+      53503: () => new ArticleError("Articles are busy. Try again.", 503),
+    });
   }
 }
 
 type Row = Record<string, unknown>;
-const text = (value: unknown) => (value == null ? "" : String(value));
-const iso = (value: unknown) => (value as Date).toISOString();
-const hex = (value: unknown): RowVersion =>
+const textOrEmpty = (value: unknown) => (value == null ? "" : String(value));
+const textOrNull = (value: unknown) => (value == null ? null : String(value));
+const isoTime = (value: unknown) => (value as Date).toISOString();
+const rowVersionOf = (value: unknown): RowVersion =>
   `0x${Buffer.from(value as Uint8Array).toString("hex")}`;
 const draftSave = (row: Row): ArticleDraftSave => ({
   articleId: String(row.id),
-  rowVersion: hex(row.rowVersion),
-  slug: text(row.slug),
+  rowVersion: rowVersionOf(row.rowVersion),
+  slug: textOrEmpty(row.slug),
   slugError: (row.slugError as SlugError | null) ?? null,
 });
-/** Stored bodies passed the version 1 check when saved; anything else reads as empty. */
+/**
+ * Stored bodies passed `parseArticleBody` when saved; parsing again on read
+ * means the editor only ever receives the version 1 elements. Anything else
+ * (a body from before 0018) reads as empty.
+ */
 function storedBody(value: unknown) {
   if (typeof value !== "string") return null;
   try {
-    const body: unknown = JSON.parse(value);
-    return isArticleBody(body) ? body : null;
+    const result = parseArticleBody(JSON.parse(value));
+    return result.ok ? result.body : null;
   } catch {
     return null;
   }
@@ -152,27 +155,27 @@ export const articles: ArticleRepository = {
       id: String(row.id),
       language: row.language as ArticleLanguage,
       authorId: String(row.authorId),
-      authorName: text(row.authorName),
+      authorName: textOrEmpty(row.authorName),
       guestAuthor: Boolean(row.guest),
-      own: Boolean(row.own),
+      ownArticle: Boolean(row.ownArticle),
       createdYear: Number(row.createdYear),
-      title: text(row.title),
-      summary: text(row.summary),
+      title: textOrEmpty(row.title),
+      summary: textOrEmpty(row.summary),
       body: storedBody(row.bodyJson),
-      slug: text(row.slug),
-      seoDescription: text(row.seoDescription),
-      sharingImageUrl: text(row.sharingImageUrl),
-      sharingImageAlt: text(row.sharingImageAlt),
+      slug: textOrEmpty(row.slug),
+      seoDescription: textOrEmpty(row.seoDescription),
+      sharingImageUrl: textOrEmpty(row.sharingImageUrl),
+      sharingImageAlt: textOrEmpty(row.sharingImageAlt),
       status: row.status as DraftStatus,
-      rowVersion: hex(row.rowVersion),
-      updatedAt: iso(row.updatedAt),
+      rowVersion: rowVersionOf(row.rowVersion),
+      updatedAt: isoTime(row.updatedAt),
       published:
         row.publishedAt == null
           ? null
           : {
-              slug: text(row.publishedSlug),
-              title: text(row.publishedTitle),
-              publishedAt: iso(row.publishedAt),
+              slug: textOrEmpty(row.publishedSlug),
+              title: textOrEmpty(row.publishedTitle),
+              publishedAt: isoTime(row.publishedAt),
             },
     };
     return view;
@@ -193,17 +196,15 @@ export const articles: ArticleRepository = {
       articles: rows.map((row) => ({
         id: String(row.id),
         language: row.language as ArticleLanguage,
-        title: text(row.title),
-        publishedTitle:
-          row.publishedTitle == null ? null : String(row.publishedTitle),
-        slug: text(row.slug),
-        publishedSlug:
-          row.publishedSlug == null ? null : String(row.publishedSlug),
-        authorName: text(row.authorName),
+        title: textOrEmpty(row.title),
+        publishedTitle: textOrNull(row.publishedTitle),
+        slug: textOrEmpty(row.slug),
+        publishedSlug: textOrNull(row.publishedSlug),
+        authorName: textOrEmpty(row.authorName),
         guestAuthor: Boolean(row.guest),
         status: row.status as DraftStatus,
-        updatedAt: iso(row.updatedAt),
-        publishedAt: row.publishedAt == null ? null : iso(row.publishedAt),
+        updatedAt: isoTime(row.updatedAt),
+        publishedAt: row.publishedAt == null ? null : isoTime(row.publishedAt),
       })),
       hasMore: rows.some((row) => Boolean(row.hasMore)),
     };

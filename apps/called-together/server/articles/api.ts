@@ -1,9 +1,8 @@
 import "server-only";
-import { AdminAccessError } from "../../domain/accounts";
-import { ArticleError, slugErrorMessages } from "../../domain/articles";
+import { slugErrorMessages } from "../../domain/articles";
 import { requestAdminSession } from "../admin/access";
 import { adminConfig } from "../admin/config";
-import { adminJson, csrfForm } from "../admin/handlers";
+import { adminJson, csrfForm, editorialErrorJson } from "../admin/handlers";
 import { articles } from "./repository";
 import { articleService } from "./service";
 
@@ -14,57 +13,33 @@ const failure: Record<string, string> = {
 /** A body of up to 500,000 characters, at up to 3 bytes each, plus the other fields. */
 const maximumFormBytes = 1_600_000;
 
-function errorResponse(error: unknown, fallback: string) {
-  if (error instanceof AdminAccessError || error instanceof ArticleError)
-    return adminJson(
-      {
-        error: error.message,
-        // A field error names its field so the editor shows it there.
-        ...(error instanceof ArticleError && error.field
-          ? { field: error.field }
-          : {}),
-      },
-      error.status,
-    );
-  return adminJson({ error: fallback }, 503);
-}
-
 /**
- * `?id=` reads one Article's Draft for its editor; otherwise `?q=` and `?page=`
- * search the Articles the signed-in Writer may edit.
+ * `?q=` and `?page=`: one page of the Articles the signed-in Writer may edit.
+ * Editor pages read their Draft on the server, as profile pages do.
  */
-export async function articleGet(request: Request) {
-  const params = new URL(request.url).searchParams;
-  const reading = params.has("id");
+export async function articleSearch(request: Request) {
   try {
+    const params = new URL(request.url).searchParams;
     if ([...params.keys()].some((key) => params.getAll(key).length !== 1))
-      return adminJson({ error: "Invalid article request." }, 400);
+      return adminJson({ error: "Invalid article search." }, 400);
     const session = await requestAdminSession(request);
-    const service = articleService(articles);
-    if (reading) {
-      const article = await service.read(session, params.get("id"));
-      return article
-        ? adminJson(article)
-        : adminJson({ error: "Article not found." }, 404);
-    }
     return adminJson(
-      await service.search(
+      await articleService(articles).search(
         session,
         params.get("q") ?? "",
         params.get("page") ?? "1",
       ),
     );
   } catch (error) {
-    return errorResponse(
-      error,
-      reading
-        ? "Article unavailable. Try again."
-        : "Article search unavailable. Try again.",
-    );
+    return editorialErrorJson(error, "Article search unavailable. Try again.");
   }
 }
 
-/** One POST per article action: create, or autosave the Draft. */
+/**
+ * One POST per article action: create, or autosave the Draft. An autosave sends
+ * the whole Draft; while it has no slug, the editor asks for one with
+ * `slugMode=generate` (database/article-drafts.md).
+ */
 export async function articlePost(request: Request) {
   let action = "autosave";
   try {
@@ -103,6 +78,6 @@ export async function articlePost(request: Request) {
         : {}),
     });
   } catch (error) {
-    return errorResponse(error, failure[action] ?? failure.autosave!);
+    return editorialErrorJson(error, failure[action] ?? failure.autosave!);
   }
 }

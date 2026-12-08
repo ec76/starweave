@@ -1,3 +1,4 @@
+import { controlCharacters } from "./articles";
 import type { ArticleBodyV1, JsonValue } from "./editorial";
 
 /**
@@ -68,7 +69,6 @@ const maxDepth = 24;
 const maxNodes = 20_000;
 const maxUrlLength = 2048;
 const maxAltLength = 500;
-const controlCharacters = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 class BodyProblem extends Error {}
 

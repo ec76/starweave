@@ -1,8 +1,23 @@
 import type { ArticleBodyV1, ArticleLanguage, RowVersion } from "./editorial";
+import { FieldError } from "./field-error";
 import type { DraftStatus } from "./profiles";
 
 /** Longest body JSON the server stores (`CK_ArticleDrafts_Body`). */
 export const articleBodyMaxLength = 500_000;
+/** Longest text each Draft field holds: the `ArticleDrafts` column sizes in 0018. */
+export const articleFieldMaxLength = {
+  title: 300,
+  summary: 2000,
+  seoDescription: 500,
+  sharingImageUrl: 2048,
+  sharingImageAlt: 500,
+} as const;
+/** Search limits, matching `dbo.ArticleOperation`'s parameters and checks. */
+export const articleSearchQueryMaxLength = 200;
+export const articleSearchMaxPage = 10_000;
+/** Control characters other than tab, line feed and carriage return. */
+export const controlCharacters =
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 /** What the writer edits in an Article's Draft; any field may be blank. */
 export interface ArticleDraftContent {
@@ -25,11 +40,12 @@ export type SlugChange =
   | { mode: "generate"; candidates: string[] };
 
 /** Why an autosave kept the previous slug while saving everything else. */
-export type SlugError = "taken" | "invalid";
+export type SlugError = "taken" | "invalid" | "untitled";
 export const slugErrorMessages: Record<SlugError, string> = {
   taken: "Another article already uses this address.",
   invalid:
     "Use lowercase letters, numbers and single hyphens, up to 160 characters.",
+  untitled: "Add a title with letters or numbers to generate an address.",
 };
 
 /** An Article as its editor shows it: the Draft, plus the Published Version's identity. */
@@ -40,7 +56,7 @@ export interface ArticleEditorView extends ArticleDraftContent {
   authorName: string;
   guestAuthor: boolean;
   /** The signed-in Writer's own Author is credited. */
-  own: boolean;
+  ownArticle: boolean;
   /** For slug generation: the year the Article was created. */
   createdYear: number;
   slug: string;
@@ -88,13 +104,4 @@ export type ArticleField =
   | "sharingImageUrl"
   | "sharingImageAlt";
 
-export class ArticleError extends Error {
-  constructor(
-    message: string,
-    readonly status: 400 | 403 | 404 | 409 | 503,
-    /** The form field the error belongs to, rather than the whole action. */
-    readonly field?: ArticleField,
-  ) {
-    super(message);
-  }
-}
+export class ArticleError extends FieldError<ArticleField> {}

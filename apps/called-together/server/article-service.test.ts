@@ -207,13 +207,13 @@ describe("the slug", () => {
       "spring-appeal-maria-lopez-2027",
     ]);
   });
-  it("leaves the slug alone when there is no title to generate from", async () => {
+  it("keeps the slug and says why when there is no title to generate from", async () => {
     const autosave = vi.fn<ArticleRepository["autosave"]>(async () => saved);
-    await articleService(fake({ autosave, read: vi.fn() })).autosave(
-      session(),
-      draftForm({ title: "  ", slugMode: "generate" }),
-    );
+    const result = await articleService(
+      fake({ autosave, read: vi.fn() }),
+    ).autosave(session(), draftForm({ title: "  ", slugMode: "generate" }));
     expect(autosave.mock.lastCall?.[4]).toEqual({ mode: "keep" });
+    expect(result).toMatchObject({ slugError: "untitled" });
   });
 });
 

@@ -13,6 +13,10 @@
 
 -- Published slug only, NULL until first publication. The unique constraint,
 -- check and listing index that name the column are recreated around the change.
+-- Published needs a slug; the reverse (no slug before publication) and "every
+-- Article has a Draft" are kept by dbo.ArticleOperation, the only writer of new
+-- Articles, not by constraints: unpublishing (#29) decides whether a withdrawn
+-- Article keeps its Published slug.
 DROP INDEX IX_Articles_PublicListing ON dbo.Articles;
 ALTER TABLE dbo.Articles DROP CONSTRAINT UQ_Articles_Slug, CK_Articles_Slug;
 ALTER TABLE dbo.Articles ALTER COLUMN Slug varchar(160) COLLATE Latin1_General_100_BIN2 NULL;
@@ -153,7 +157,10 @@ BEGIN
  BEGIN TRY
   DECLARE @lock int,@actor uniqueidentifier,@user nvarchar(36),@writer bit=0,@admin bit=0,
    @rowVersion binary(8),@currentSlug varchar(160),@newSlug varchar(160),@slugError varchar(10);
-  -- Same lock as profile edits and account role changes.
+  -- Same lock as profile edits and account role changes: a role change cannot
+  -- interleave with a write it forbids, and two saves of one Draft cannot both
+  -- pass the token check. Saves queue behind each other for milliseconds; a
+  -- wait over 5 seconds returns 53503 and the editor retries.
   EXEC @lock=sys.sp_getapplock @Resource=N''CalledTogether:accounts:administration'',@LockMode=''Exclusive'',@LockOwner=''Transaction'',@LockTimeout=5000;
   IF @lock<0 THROW 53503,''Articles are busy. Try again.'',1;
   SELECT @actor=u.actorId,@user=u.id FROM dbo.AuthSessions s JOIN dbo.AuthUsers u ON u.id=s.userId
@@ -168,7 +175,7 @@ BEGIN
 
   -- Search: a Writer sees the Articles they own; an Administrator who is also a
   -- Writer sees every Article. Matches the Draft or Published title or slug, or
-  -- the Author''s name; most recently edited first.
+  -- the Author''s Draft or approved name; most recently edited first.
   IF @Action=''search''
   BEGIN
    IF @Page IS NULL SET @Page=1;
@@ -191,7 +198,8 @@ BEGIN
       OR CHARINDEX(@Query,ISNULL(p.Title,N'''') COLLATE Latin1_General_100_CI_AS)>0
       OR CHARINDEX(@Query,CONVERT(nvarchar(160),ISNULL(d.Slug,'''')) COLLATE Latin1_General_100_CI_AS)>0
       OR CHARINDEX(@Query,CONVERT(nvarchar(160),ISNULL(a.Slug,'''')) COLLATE Latin1_General_100_CI_AS)>0
-      OR CHARINDEX(@Query,n.Name COLLATE Latin1_General_100_CI_AS)>0))
+      OR CHARINDEX(@Query,ISNULL(ad.DisplayName,N'''') COLLATE Latin1_General_100_CI_AS)>0
+      OR CHARINDEX(@Query,ISNULL(av.DisplayName,N'''') COLLATE Latin1_General_100_CI_AS)>0))
    SELECT id,language,title,publishedTitle,slug,publishedSlug,authorName,guest,status,updatedAt,publishedAt,
     CASE WHEN @Page<10000 AND EXISTS(SELECT 1 FROM matches WHERE position>@Page*20) THEN 1 ELSE 0 END AS hasMore
     FROM matches WHERE position>(@Page-1)*20 AND position<=@Page*20 ORDER BY position;
@@ -205,12 +213,13 @@ BEGIN
   BEGIN
    IF @Language IS NULL OR @Language NOT IN (''en'',''es'') THROW 53300,''Choose the article''''s language.'',1;
    IF @AuthorId IS NULL
-    SELECT TOP(1) @AuthorId=au.Id FROM dbo.Authors au JOIN dbo.AuthorProfileDrafts ad ON ad.AuthorId=au.Id
-     WHERE au.ActorId=@actor ORDER BY au.CreatedAt,au.Id;
-   ELSE IF NOT EXISTS(SELECT 1 FROM dbo.Authors au JOIN dbo.AuthorProfileDrafts ad ON ad.AuthorId=au.Id
-     WHERE au.Id=@AuthorId AND (au.ActorId=@actor OR @admin=1))
+    SELECT TOP(1) @AuthorId=au.Id FROM dbo.Authors au LEFT JOIN dbo.AuthorProfileDrafts ad ON ad.AuthorId=au.Id
+     WHERE au.ActorId=@actor ORDER BY CASE WHEN ad.AuthorId IS NULL THEN 1 ELSE 0 END,au.CreatedAt,au.Id;
+   ELSE IF NOT EXISTS(SELECT 1 FROM dbo.Authors au WHERE au.Id=@AuthorId AND (au.ActorId=@actor OR @admin=1))
     THROW 53303,''Article author not allowed.'',1;
-   IF @AuthorId IS NULL THROW 53312,''Create your author profile first.'',1;
+   -- The same refusal whether the Writer named their own Author or not.
+   IF @AuthorId IS NULL OR NOT EXISTS(SELECT 1 FROM dbo.AuthorProfileDrafts WHERE AuthorId=@AuthorId)
+    THROW 53312,''Create your author profile first.'',1;
    SET @ArticleId=NEWID();
    INSERT dbo.Articles(Id,PrimaryAuthorId,Language,Slug) VALUES(@ArticleId,@AuthorId,@Language,NULL);
    INSERT dbo.ArticleDrafts(ArticleId,Status,UpdatedByActorId) VALUES(@ArticleId,''editing'',@actor);
@@ -230,7 +239,7 @@ BEGIN
   IF @Action=''read''
   BEGIN
    SELECT a.Id AS id,a.Language AS language,au.Id AS authorId,n.Name AS authorName,
-    CASE WHEN au.ActorId IS NULL THEN 1 ELSE 0 END AS guest,CASE WHEN au.ActorId=@actor THEN 1 ELSE 0 END AS own,
+    CASE WHEN au.ActorId IS NULL THEN 1 ELSE 0 END AS guest,CASE WHEN au.ActorId=@actor THEN 1 ELSE 0 END AS ownArticle,
     YEAR(a.CreatedAt) AS createdYear,d.Title AS title,d.Summary AS summary,d.BodyJson AS bodyJson,d.Slug AS slug,
     d.SeoDescription AS seoDescription,d.SharingImageUrl AS sharingImageUrl,d.SharingImageAlt AS sharingImageAlt,
     d.Status AS status,d.RowVersion AS rowVersion,d.UpdatedAt AS updatedAt,

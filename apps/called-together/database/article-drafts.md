@@ -34,7 +34,26 @@ checks as `dbo.AuthorProfileOperation`. Every action needs the Writer role.
 | `create`   | Writer with a profile Draft (53312 otherwise); any Author needs Administrator | Language and Author are fixed from now on.                                                                                                                                             |
 | `read`     | Owner (the Author's Account) or Administrator                                 | The Draft plus the Published slug, title and time.                                                                                                                                     |
 | `autosave` | Owner or Administrator                                                        | Token must match (53309). `@SlugMode`: `keep`, `set` (`@Slug`) or `generate` (`@SlugCandidates`, a JSON array tried in order). A taken slug keeps the old one and returns `slugError`. |
-| `search`   | Own Articles; Administrator sees all                                          | Matches Draft or Published title or slug, or Author name; 20 per page.                                                                                                                 |
+| `search`   | Own Articles; Administrator sees all                                          | Matches Draft or Published title or slug, or the Author's Draft or approved name; 20 per page.                                                                                         |
+
+### Editor contract (`POST /api/admin/articles`, `action=autosave`)
+
+- **Every autosave sends the whole Draft.** Each field the form leaves out is
+  saved as blank, so the editor never sends only the field that changed.
+- **The first slug is the editor's to ask for.** The server does not generate a
+  slug on its own: while the Draft has no slug, the editor sends
+  `slugMode=generate` with each autosave that has a title, and Regenerate does
+  the same. Without a title, `generate` keeps the slug and returns
+  `slugError=untitled`.
+- Generation tries the title, then title + Author name, then title + Author
+  name + year, then that with `-2` to `-99`. When all are taken the slug is kept
+  and `slugError=taken` is returned.
+- Any edit returns a Changes requested Draft to Editing (app ADR 0002).
+- Every action takes the `CalledTogether:accounts:administration` lock with
+  profile edits and role changes, so saves queue behind each other briefly; a
+  wait over 5 seconds returns 53503 (HTTP 503) and the editor retries.
+- Only `dbo.ArticleOperation` creates Articles, always with a Draft and no
+  Published slug; the schema does not enforce either.
 
 Errors: 53300 invalid input, 53303 forbidden, 53309 conflict, 53312 no author
 profile, 53313 slug taken (trigger backstop), 53503 busy.

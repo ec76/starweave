@@ -113,13 +113,13 @@ it("refuses an unsafe body on the Body field without saving", async () => {
   expect(execute).not.toHaveBeenCalled();
 });
 
-it("does not let an Administrator who is not a Writer read drafts", async () => {
+it("does not let an Administrator who is not a Writer search articles", async () => {
   vi.mocked(requestAdminSession).mockResolvedValue({
     id: "session",
     roles: ["Administrator"],
   } as unknown as AdminSession);
   const execute = vi.spyOn(sql.Request.prototype, "execute");
-  const response = await GET(new Request(`${url}?id=${id}`));
+  const response = await GET(new Request(`${url}?q=appeal`));
   expect(response.status).toBe(403);
   expect(execute).not.toHaveBeenCalled();
 });

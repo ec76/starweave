@@ -23,8 +23,8 @@ export function slugify(text: string, max = slugMaxLength): string {
   return slug;
 }
 
-/** Numbered fallbacks tried after title, author name and year (-2 to -9). */
-const numberedFallbacks = 8;
+/** Numbered fallbacks tried after title, author name and year (-2 to -99). */
+const numberedFallbacks = 98;
 
 /**
  * Slugs to try, in order, when generating one for an Article: the title, then the

@@ -49,6 +49,18 @@ BEGIN TRY
  EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='create',@Language='en';
  THROW 53601,'An Article was created without an Author Profile.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53312 THROW; END CATCH;
+-- Naming their own Author is refused the same way while it has no profile Draft.
+DECLARE @bareAuthor uniqueidentifier=NEWID();
+BEGIN TRANSACTION;
+INSERT dbo.Authors(Id,Slug,DisplayName,ActorId) VALUES(@bareAuthor,'fictional-bare-author',N'Fictional bare author',CONVERT(uniqueidentifier,@writer));
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='create',@Language='en',@AuthorId=@bareAuthor;
+ THROW 53626,'An Article credited an Author without a profile Draft.',1;
+END TRY BEGIN CATCH
+ IF @@TRANCOUNT>0 ROLLBACK;
+ IF ERROR_NUMBER()<>53312 THROW;
+END CATCH;
+IF @@TRANCOUNT>0 ROLLBACK;
 EXEC dbo.AuthorProfileOperation @SessionId=@writerSession,@Action='autosave',@DisplayName=N'María López';
 SELECT @writerAuthor=Id FROM dbo.Authors WHERE ActorId=CONVERT(uniqueidentifier,@writer);
 EXEC dbo.AuthorProfileOperation @SessionId=@otherSession,@Action='autosave',@DisplayName=N'Other Writer';
@@ -191,14 +203,20 @@ IF NOT EXISTS(SELECT 1 FROM @saved WHERE n=8 AND slug='winter-appeal' AND slugEr
  THROW 53620,'A cleared Draft slug stayed reserved.',1;
 
 -- Search: Writers find their own Articles by Draft or Published title, slug or
--- Author name; other Writers find none of them; an Administrator who is also a
--- Writer finds all.
+-- Author name (Draft or approved); other Writers find none of them; an
+-- Administrator who is also a Writer finds all. The Writer's Draft name now
+-- differs from the approved one.
+SET @profileToken=(SELECT RowVersion FROM dbo.AuthorProfileDrafts WHERE AuthorId=@writerAuthor);
+EXEC dbo.AuthorProfileOperation @SessionId=@writerSession,@Action='autosave',@ProfileId=@writerAuthor,@ExpectedRowVersion=@profileToken,@DisplayName=N'M. López';
 INSERT @found EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='search',@Query=N'published spring';
 IF (SELECT COUNT(*) FROM @found)<>1 OR NOT EXISTS(SELECT 1 FROM @found WHERE id=@article AND title=N'Winter appeal' AND publishedTitle=N'Published spring appeal')
  THROW 53621,'Search did not match the Published title.',1;
 DELETE @found;
 INSERT @found EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='search',@Query=N'MARÍA';
-IF (SELECT COUNT(*) FROM @found)<>2 THROW 53622,'Search by Author name did not find the Writer''s Articles.',1;
+IF (SELECT COUNT(*) FROM @found)<>2 THROW 53622,'Search by the approved Author name did not find the Writer''s Articles.',1;
+DELETE @found;
+INSERT @found EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='search',@Query=N'm. lópez';
+IF (SELECT COUNT(*) FROM @found)<>2 THROW 53627,'Search by the Draft Author name did not find the Writer''s Articles.',1;
 DELETE @found;
 INSERT @found EXEC dbo.ArticleOperation @SessionId=@otherSession,@Action='search',@Query=N'';
 IF EXISTS(SELECT 1 FROM @found) THROW 53623,'A Writer found Articles they do not own.',1;

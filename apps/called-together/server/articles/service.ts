@@ -6,12 +6,16 @@ import { slugCandidates } from "../../domain/article-slugs";
 import {
   ArticleError,
   articleBodyMaxLength,
+  articleFieldMaxLength,
+  articleSearchMaxPage,
+  articleSearchQueryMaxLength,
+  controlCharacters,
   type ArticleDraftContent,
   type ArticleDraftSave,
   type ArticleEditorView,
-  type ArticleField,
   type ArticleSearchPage,
   type SlugChange,
+  type SlugError,
 } from "../../domain/articles";
 import {
   isArticleLanguage,
@@ -45,27 +49,28 @@ export interface ArticleRepository {
   ): Promise<ArticleSearchPage>;
 }
 
-const reference = (value: unknown) => {
+const articleIdFrom = (value: unknown) => {
   try {
     return accountId(value);
   } catch {
     throw new ArticleError("Invalid article reference.", 400);
   }
 };
-const token = (value: unknown) => {
+const rowVersionFrom = (value: unknown) => {
   if (typeof value === "string" && isRowVersion(value.toLowerCase()))
     return value.toLowerCase() as RowVersion;
   throw new ArticleError("Reload the page to keep editing.", 400);
 };
-const controlCharacters = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/;
 
 /**
  * Draft fields as typed. Autosave keeps work in progress, so text gets only
  * length and control-character checks; Submit (#28) checks completeness. The
- * body is always parsed against the version 1 elements (app ADR 0001).
+ * body is always parsed against the version 1 elements (app ADR 0001). A field
+ * the form leaves out saves as blank: the editor sends the whole Draft.
  */
 function draftContent(form: FormData): ArticleDraftContent {
-  const text = (key: ArticleField, max: number) => {
+  const field = (key: keyof typeof articleFieldMaxLength) => {
+    const max = articleFieldMaxLength[key];
     const value = form.get(key) ?? "";
     if (
       typeof value !== "string" ||
@@ -76,12 +81,12 @@ function draftContent(form: FormData): ArticleDraftContent {
     return value.trim();
   };
   return {
-    title: text("title", 300),
-    summary: text("summary", 2000),
+    title: field("title"),
+    summary: field("summary"),
     body: draftBody(form.get("body")),
-    seoDescription: text("seoDescription", 500),
-    sharingImageUrl: text("sharingImageUrl", 2048),
-    sharingImageAlt: text("sharingImageAlt", 500),
+    seoDescription: field("seoDescription"),
+    sharingImageUrl: field("sharingImageUrl"),
+    sharingImageAlt: field("sharingImageAlt"),
   };
 }
 function draftBody(value: FormDataEntryValue | null) {
@@ -100,6 +105,42 @@ function draftBody(value: FormDataEntryValue | null) {
 }
 
 export function articleService(repository: ArticleRepository) {
+  /**
+   * The slug part of an autosave. A typed slug that is not a valid slug, or a
+   * request to generate one without a usable title, keeps the previous slug and
+   * reports why; the rest of the Draft still saves.
+   */
+  async function slugChange(
+    sessionId: string,
+    articleId: string,
+    form: FormData,
+    title: string,
+  ): Promise<{ change: SlugChange; error?: SlugError }> {
+    const mode = form.get("slugMode") ?? "keep";
+    if (mode === "keep") return { change: { mode: "keep" } };
+    if (mode === "set") {
+      const typed = form.get("slug");
+      const slug = typeof typed === "string" ? typed.trim() : "";
+      return slug === "" || isSlug(slug)
+        ? { change: { mode: "set", slug } }
+        : { change: { mode: "keep" }, error: "invalid" };
+    }
+    if (mode !== "generate")
+      throw new ArticleError("Reload the page to keep editing.", 400);
+    const untitled = { change: { mode: "keep" }, error: "untitled" } as const;
+    if (!title) return untitled;
+    const article = await repository.read(sessionId, articleId);
+    if (!article) throw new ArticleError("Article access denied.", 403);
+    const candidates = slugCandidates(
+      title,
+      article.authorName,
+      article.createdYear,
+    );
+    return candidates.length
+      ? { change: { mode: "generate", candidates } }
+      : untitled;
+  }
+
   return {
     /**
      * Language and Author are chosen now and never change. A Writer credits
@@ -119,65 +160,46 @@ export function articleService(repository: ArticleRepository) {
       return repository.create(
         current.id,
         language,
-        author ? reference(author) : null,
+        author ? articleIdFrom(author) : null,
       );
     },
+    /** The Draft for its editor page, which reads it on the server. */
     async read(session: AdminSession | null, id: unknown) {
       const current = requireRoles(session, ["Writer"]);
-      return repository.read(current.id, reference(id));
+      return repository.read(current.id, articleIdFrom(id));
     },
     /**
-     * Saves the Draft as typed. A typed slug that is not a valid slug is left
-     * out, and the rest still saves; a taken one is refused the same way in SQL.
+     * Saves the Draft as typed. A slug that is refused (invalid here, taken in
+     * SQL) keeps the previous one, and the rest still saves.
      */
     async autosave(
       session: AdminSession | null,
       form: FormData,
     ): Promise<ArticleDraftSave> {
       const current = requireRoles(session, ["Writer"]);
-      const id = reference(form.get("articleId"));
-      const expected = token(form.get("expectedRowVersion"));
+      const id = articleIdFrom(form.get("articleId"));
+      const expected = rowVersionFrom(form.get("expectedRowVersion"));
       const content = draftContent(form);
-      let change: SlugChange = { mode: "keep" };
-      let invalidSlug = false;
-      const mode = form.get("slugMode") ?? "keep";
-      if (mode === "set") {
-        const typed = form.get("slug");
-        const slug = typeof typed === "string" ? typed.trim() : "";
-        if (slug === "" || isSlug(slug)) change = { mode: "set", slug };
-        else invalidSlug = true;
-      } else if (mode === "generate") {
-        if (content.title) {
-          const article = await repository.read(current.id, id);
-          if (!article) throw new ArticleError("Article access denied.", 403);
-          const candidates = slugCandidates(
-            content.title,
-            article.authorName,
-            article.createdYear,
-          );
-          if (candidates.length) change = { mode: "generate", candidates };
-        }
-      } else if (mode !== "keep")
-        throw new ArticleError("Reload the page to keep editing.", 400);
+      const slug = await slugChange(current.id, id, form, content.title);
       const saved = await repository.autosave(
         current.id,
         id,
         expected,
         content,
-        change,
+        slug.change,
       );
-      return invalidSlug ? { ...saved, slugError: "invalid" } : saved;
+      return slug.error ? { ...saved, slugError: slug.error } : saved;
     },
     /** A Writer finds their own Articles; an Administrator who is also a Writer finds all. */
     async search(session: AdminSession | null, query: unknown, page: unknown) {
       const current = requireRoles(session, ["Writer"]);
       if (
         typeof query !== "string" ||
-        query.trim().length > 200 ||
-        /[\x00-\x1f\x7f]/.test(query) ||
+        query.trim().length > articleSearchQueryMaxLength ||
+        controlCharacters.test(query) ||
         typeof page !== "string" ||
         !/^[1-9][0-9]{0,4}$/.test(page) ||
-        Number(page) > 10000
+        Number(page) > articleSearchMaxPage
       )
         throw new ArticleError("Invalid article search.", 400);
       return repository.search(current.id, query.trim(), Number(page));

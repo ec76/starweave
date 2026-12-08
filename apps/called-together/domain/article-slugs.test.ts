@@ -3,19 +3,16 @@ import { slugCandidates, slugify } from "./article-slugs.js";
 
 describe("slugCandidates", () => {
   it("tries the title, then the author's name, then the year, then a number", () => {
-    expect(slugCandidates("Spring appeal", "María López", 2027)).toEqual([
+    const candidates = slugCandidates("Spring appeal", "María López", 2027);
+    expect(candidates.slice(0, 5)).toEqual([
       "spring-appeal",
       "spring-appeal-maria-lopez",
       "spring-appeal-maria-lopez-2027",
       "spring-appeal-maria-lopez-2027-2",
       "spring-appeal-maria-lopez-2027-3",
-      "spring-appeal-maria-lopez-2027-4",
-      "spring-appeal-maria-lopez-2027-5",
-      "spring-appeal-maria-lopez-2027-6",
-      "spring-appeal-maria-lopez-2027-7",
-      "spring-appeal-maria-lopez-2027-8",
-      "spring-appeal-maria-lopez-2027-9",
     ]);
+    expect(candidates).toHaveLength(101);
+    expect(candidates.at(-1)).toBe("spring-appeal-maria-lopez-2027-99");
   });
   it("offers nothing for a title with no letters or digits", () => {
     expect(slugCandidates("—", "María López", 2027)).toEqual([]);

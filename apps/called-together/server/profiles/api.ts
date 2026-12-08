@@ -1,9 +1,7 @@
 import "server-only";
-import { AdminAccessError } from "../../domain/accounts";
-import { ProfileError } from "../../domain/profiles";
 import { requestAdminSession } from "../admin/access";
 import { adminConfig } from "../admin/config";
-import { adminJson, csrfForm } from "../admin/handlers";
+import { adminJson, csrfForm, editorialErrorJson } from "../admin/handlers";
 import { profiles } from "./repository";
 import { profileService } from "./service";
 
@@ -33,9 +31,7 @@ export async function profileSearch(request: Request) {
       ),
     );
   } catch (error) {
-    if (error instanceof AdminAccessError || error instanceof ProfileError)
-      return adminJson({ error: error.message }, error.status);
-    return adminJson({ error: "Author search unavailable. Try again." }, 503);
+    return editorialErrorJson(error, "Author search unavailable. Try again.");
   }
 }
 /** One POST per profile action (app ADR 0002). */
@@ -87,17 +83,6 @@ export async function profilePost(request: Request) {
     await service.review(session, form);
     return adminJson({ reviewed: action });
   } catch (error) {
-    if (error instanceof AdminAccessError || error instanceof ProfileError)
-      return adminJson(
-        {
-          error: error.message,
-          // A field error (a taken name) names its field so the editor shows it there.
-          ...(error instanceof ProfileError && error.field
-            ? { field: error.field }
-            : {}),
-        },
-        error.status,
-      );
-    return adminJson({ error: failure[action] }, 503);
+    return editorialErrorJson(error, failure[action] ?? failure.autosave!);
   }
 }
