@@ -245,9 +245,10 @@ Work in this order; one issue per branch.
       `logProfileFailure` (`server/profiles/log.ts`) and `panelSx`
       (`app/admin/profiles/profile-revision.tsx`) to shared admin modules; delete
       the unused `isArticleBody` from `domain/editorial.ts` and its tests.
-- [ ] **E3 `[codex]` #28 Submit articles and request revisions.** Follows the
+- [ ] **E3 `[claude]` #28 Submit articles and request revisions.** Follows the
       E1b profile pattern: submit by token snapshots the draft, an edit
-      withdraws an open submission, Changes requested status. Claude reviews (SQL).
+      withdraws an open submission, Changes requested status. Codex reviews (SQL)
+      when it has tokens again (reassigned 2026-12-08).
 - [ ] **E4 `[claude]` #29 Approve and immediately publish articles.** Atomic
       approval of the submitted snapshot and publication, full body on
       `/articles/[slug]`, sharing metadata. Self-approval counts submitter and

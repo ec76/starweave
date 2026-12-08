@@ -46,9 +46,9 @@ Updated: 2026-12-08 by Claude Code (#27 done: #111 renderer, #112 editor)
 
 ## Next
 
-1. Codex: E3 #28, submit articles and request revisions (new migration; add
-   Submit to `app/admin/articles/article-editor.tsx` using the hook's
-   `adopt`/`stop`, as `profile-editor.tsx` does). Claude reviews the SQL.
+1. Claude: E3 #28, submit and request revisions (new migration; Submit in
+   `article-editor.tsx` via the hook's `adopt`/`stop`, as profiles do). Codex
+   (no tokens until ~2026-12-10) reviews the SQL afterwards.
 2. Owner: click through the article editor on the demo once Render deploys
    (create, title → address, each toolbar element, two tabs, preview); triage #96.
 3. Claude: E4 #29 after E3; fold in E2d (shared article layout).
