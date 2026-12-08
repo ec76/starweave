@@ -263,6 +263,19 @@ export async function prepareVerification(
         profiles,
       "utf8",
     );
+    // #27 article Drafts: runs after 10-profiles.sql on the same database.
+    const articles = await readFile(
+      path.join(app, "database/verification/articles.integration.sql"),
+      "utf8",
+    );
+    await writeFile(
+      path.join(output, "30-articles.sql"),
+      databaseGuard(database) +
+        `EXEC sys.sp_set_session_context @key=N'CalledTogetherVerificationDatabase', @value=${literal(database)};
+` +
+        articles.replace(/^﻿/, ""),
+      "utf8",
+    );
     // Concurrent autosave: both connections capture the same draft token, then
     // both autosave; exactly one write may succeed (the other gets 53309).
     const capture = `
@@ -401,6 +414,33 @@ IF @decided=1 AND NOT EXISTS(SELECT 1 FROM dbo.Authors p JOIN #EditApprovalRace 
  THROW 53431,'The approval did not publish the submitted snapshot.',1;
 PRINT CASE WHEN @decided=1 THEN 'Approval won; the edit was refused (53309).' ELSE 'The edit won and withdrew the submission; the approval was refused.' END;
 `;
+    // Concurrent article autosave: both connections capture the same Draft
+    // token, then both autosave; exactly one may succeed (the other gets 53309).
+    const articleCapture = `
+IF OBJECT_ID('tempdb..#ArticleConcurrency') IS NOT NULL THROW 53430,'Use fresh verification connections.',1;
+SELECT d.ArticleId,d.RowVersion AS ExpectedRowVersion,
+ (SELECT TOP(1) s.id FROM dbo.AuthSessions s JOIN dbo.AuthUsers u ON u.id=s.userId
+  WHERE s.expiresAt>SYSUTCDATETIME() AND u.disabled=0 AND EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=u.id AND Role='Writer')
+  AND EXISTS(SELECT 1 FROM dbo.AuthRoleAssignments WHERE UserId=u.id AND Role='Administrator')) AS SessionId
+INTO #ArticleConcurrency FROM dbo.ArticleDrafts d WHERE d.Title=N'Winter appeal';
+IF (SELECT COUNT(*) FROM #ArticleConcurrency)<>1 OR EXISTS(SELECT 1 FROM #ArticleConcurrency WHERE SessionId IS NULL)
+ THROW 53430,'Run 30-articles.sql first in the dedicated disposable target.',1;
+SELECT ExpectedRowVersion FROM #ArticleConcurrency;
+PRINT 'Capture this same token in the other connection before either autosave.';
+`;
+    const articleSave = `
+IF OBJECT_ID('tempdb..#ArticleConcurrency') IS NULL THROW 53430,'Capture first in this connection.',1;
+DECLARE @session nvarchar(36),@article uniqueidentifier,@expected binary(8);
+SELECT @session=SessionId,@article=ArticleId,@expected=ExpectedRowVersion FROM #ArticleConcurrency;
+EXEC dbo.ArticleOperation @SessionId=@session,@Action='autosave',@ArticleId=@article,@ExpectedRowVersion=@expected,@SlugMode='keep',@Title=N'Concurrent replacement';
+`;
+    const articleCheck = `
+IF OBJECT_ID('tempdb..#ArticleConcurrency') IS NULL THROW 53430,'Use the original capture connection.',1;
+IF EXISTS(SELECT 1 FROM #ArticleConcurrency c JOIN dbo.ArticleDrafts d ON d.ArticleId=c.ArticleId
+ WHERE d.RowVersion=c.ExpectedRowVersion OR d.Title<>N'Concurrent replacement')
+ THROW 53431,'Expected exactly one article autosave to win.',1;
+PRINT 'One autosave applied; the other connection must show error 53309.';
+`;
     for (const [name, source] of Object.entries({
       "11-profile-capture.sql": capture,
       "12-profile-autosave.sql": save,
@@ -414,6 +454,9 @@ PRINT CASE WHEN @decided=1 THEN 'Approval won; the edit was refused (53309).' EL
       "20-race-edit.sql": raceEdit,
       "21-race-approve.sql": raceApprove,
       "22-race-check.sql": raceCheck,
+      "31-article-capture.sql": articleCapture,
+      "32-article-autosave.sql": articleSave,
+      "33-article-check.sql": articleCheck,
     }))
       await writeFile(
         path.join(output, name),

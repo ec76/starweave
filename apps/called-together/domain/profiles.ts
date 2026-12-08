@@ -1,3 +1,4 @@
+import { FieldError } from "./field-error";
 import type { RowVersion } from "./editorial";
 
 export interface ProfileContent {
@@ -196,13 +197,5 @@ export interface ProfileReviewQueue {
  * the refusal reveals nothing else about the other Author.
  */
 export const authorNameTaken = "Another author already uses this name.";
-export class ProfileError extends Error {
-  constructor(
-    message: string,
-    readonly status: 400 | 403 | 404 | 409 | 503,
-    /** The form field the error belongs to, rather than the whole action. */
-    readonly field?: "displayName",
-  ) {
-    super(message);
-  }
-}
+/** A taken name belongs on the Name field. */
+export class ProfileError extends FieldError<"displayName"> {}

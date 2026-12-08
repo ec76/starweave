@@ -49,8 +49,23 @@ _Avoid_: Bio, user profile
 
 **Article**:
 A piece of writing with a stable slug and language, with one **Draft** and its
-**Approved Versions**.
+**Approved Versions**. Its language and its **Author** are chosen when it is created
+and never change; a translation is a separate **Article**. The **Account** of its
+**Author** owns it.
 _Avoid_: Post, story
+
+**Slug**:
+The web address of an **Article**. It is part of the **Draft**, so a change reaches
+visitors only through **Publication**. No two **Articles** use the same slug in their
+**Draft** or **Published Version**.
+_Avoid_: URL, permalink, path
+
+**Former Slug**:
+A slug an **Article**'s **Published Version** used before an approved slug change.
+Visitors to it are redirected to the current slug. It is not reserved: when another
+**Article** publishes on it, the redirect ends. A slug that was only ever in a
+**Draft** never becomes a **Former Slug**.
+_Avoid_: Old URL, alias
 
 **Draft**:
 The one editable working copy of an **Article** or **Author Profile**. **Autosave** keeps it
@@ -92,7 +107,9 @@ _Avoid_: Auto-approval
 
 **Publication**:
 Making an **Approved Version** the public one; it happens at the moment of approval,
-with no separate publish step.
+with no separate publish step. An **Article** can be approved only when its
+**Author**, including a **Guest Author**, has a **Published Version** of their
+**Author Profile**.
 _Avoid_: Deploy, release, go live
 
 **Published Version**:

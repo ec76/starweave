@@ -1,6 +1,7 @@
 import "server-only";
 import sql from "mssql";
 import { database } from "../database";
+import { procedureError } from "../procedure-errors";
 import {
   authorNameTaken,
   emptyProfileContent,
@@ -65,28 +66,21 @@ async function operation(
         .input("Affiliation", sql.NVarChar(300), content.affiliation || null);
     return await request.execute("dbo.AuthorProfileOperation");
   } catch (error) {
-    if (error instanceof sql.RequestError) {
-      if (error.number === 53303)
-        throw new ProfileError("Profile access denied.", 403);
-      if (error.number === 53309)
-        throw new ProfileError(
-          // The procedure's own messages name the conflict without private data.
-          error.message || "Profile changed or is busy. Reload and try again.",
+    procedureError(error, {
+      53303: () => new ProfileError("Profile access denied.", 403),
+      // The procedure's own messages name the conflict without private data.
+      53309: (message) =>
+        new ProfileError(
+          message || "Profile changed or is busy. Reload and try again.",
           409,
-        );
+        ),
       // A taken name (migration 0016) belongs on the Name field.
-      if (error.number === 53310)
-        throw new ProfileError(authorNameTaken, 400, "displayName");
-      if (error.number === 53300)
-        throw new ProfileError(
-          error.message || "Check the profile fields.",
-          400,
-        );
+      53310: () => new ProfileError(authorNameTaken, 400, "displayName"),
+      53300: (message) =>
+        new ProfileError(message || "Check the profile fields.", 400),
       // Lock contention is temporary: the writer can retry the same edit.
-      if (error.number === 53503)
-        throw new ProfileError("Profiles are busy. Try again.", 503);
-    }
-    throw error;
+      53503: () => new ProfileError("Profiles are busy. Try again.", 503),
+    });
   }
 }
 const text = (value: unknown) => (value == null ? null : String(value));

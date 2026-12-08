@@ -10,7 +10,12 @@ import {
   equalToken,
   cookieValue,
 } from "./session";
-import { accountEmail, requireRoles } from "../../domain/accounts";
+import {
+  AdminAccessError,
+  accountEmail,
+  requireRoles,
+} from "../../domain/accounts";
+import { FieldError } from "../../domain/field-error";
 import { credentialOperation, type CredentialAction } from "./credentials.ts";
 import { securityEvent } from "./activity.ts";
 import { accounts } from "./repository";
@@ -26,6 +31,23 @@ export const adminHeaders = {
 };
 export function adminJson(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: adminHeaders });
+}
+/**
+ * An editorial action's refusal as JSON: its message and status, plus the field
+ * it belongs to so the editor shows it there. Anything else is the fallback, 503.
+ */
+export function editorialErrorJson(error: unknown, fallback: string) {
+  if (error instanceof AdminAccessError || error instanceof FieldError)
+    return adminJson(
+      {
+        error: error.message,
+        ...(error instanceof FieldError && error.field
+          ? { field: error.field }
+          : {}),
+      },
+      error.status,
+    );
+  return adminJson({ error: fallback }, 503);
 }
 export function redirect(url: URL | string) {
   return NextResponse.redirect(url, { status: 303, headers: adminHeaders });

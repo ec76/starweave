@@ -178,6 +178,13 @@ npm.cmd run db:migrate:called-together -- --env-file=.env.demo --apply
 npm.cmd run db:status:called-together -- --env-file=.env.demo
 ```
 
+Migration 0018 (article drafts, #27) adds a new procedure,
+`dbo.ArticleOperation`. After applying it, grant it to the runtime principal
+in the same SSMS session as the other owner grants (below):
+`GRANT EXECUTE ON OBJECT::dbo.ArticleOperation TO [ct_runtime];`. Until then,
+article pages show an error but change nothing. See
+[article drafts](../../apps/called-together/database/article-drafts.md).
+
 Migration 0012 (author profile drafts, #69) replaces
 `dbo.AuthorProfileOperation` in place, so its `EXECUTE` grant carries over and no
 new grant is needed. Profile editing works only when the deployed app and the
