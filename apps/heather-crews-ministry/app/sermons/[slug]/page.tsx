@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Stack, Typography } from "@mui/material";
 import { loadCatalogue } from "../../../catalogue/load-catalogue";
-import {
-  formatLocation,
-  formatSermonDate,
-} from "../../../components/sermon-details";
+import { SermonOccasion } from "../../../components/sermon-occasion";
 import { YouTubePlayer } from "../../../components/youtube-player";
+import { formatDate, formatLocation } from "../../../formatting/formatting";
+import { preacherName } from "../../../site";
 
 type SermonPageProps = { params: Promise<{ slug: string }> };
 
@@ -25,14 +24,15 @@ export async function generateMetadata({
   if (!sermon) return {};
   return {
     title: sermon.title,
-    description: `${sermon.title}, preached by Dr. Heather Ripley Crews on ${formatSermonDate(sermon)} at ${formatLocation(sermon)}.`,
+    description: `${sermon.title}, preached by ${preacherName} on ${formatDate(sermon.date)} at ${formatLocation(sermon.location)}.`,
   };
 }
 
 export default async function SermonPage({ params }: SermonPageProps) {
-  const sermon = loadCatalogue().sermon((await params).slug);
+  const catalogue = loadCatalogue();
+  const sermon = catalogue.sermon((await params).slug);
   if (!sermon) notFound();
-  const [recording] = sermon.recordings;
+  const recording = catalogue.primaryRecording(sermon);
 
   return (
     <Stack component="article" spacing={3}>
@@ -40,14 +40,9 @@ export default async function SermonPage({ params }: SermonPageProps) {
         <Typography component="h1" variant="h3">
           {sermon.title}
         </Typography>
-        <Typography color="text.secondary">
-          <time dateTime={sermon.date}>{formatSermonDate(sermon)}</time> ·{" "}
-          {formatLocation(sermon)}
-        </Typography>
+        <SermonOccasion sermon={sermon} />
       </Stack>
-      {recording ? (
-        <YouTubePlayer videoId={recording.videoId} title={sermon.title} />
-      ) : null}
+      <YouTubePlayer videoId={recording.videoId} title={sermon.title} />
     </Stack>
   );
 }

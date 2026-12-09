@@ -3,7 +3,7 @@ import { z } from "zod";
 /** One content file as read from disk: its repository path and parsed JSON. */
 export type ContentFile = { path: string; data: unknown };
 
-/** Every content file, grouped by kind. Later kinds join this shape. */
+/** Every content file, grouped by kind. */
 export type ContentSource = {
   locations: ContentFile[];
   sermons: ContentFile[];
@@ -20,8 +20,14 @@ const locationSchema = z.object({
   state: z.string().min(1),
 });
 
+/** Platforms a Recording may be hosted on, most preferred first. */
+const platformsByPreference = ["youtube"] as const;
+
+/** The language a Primary Recording is chosen in when the Sermon has one. */
+const primaryLanguage = "en";
+
 const recordingSchema = z.object({
-  platform: z.literal("youtube"),
+  platform: z.enum(platformsByPreference),
   videoId: z.string().min(1),
   language: z.string().min(2),
 });
@@ -45,6 +51,9 @@ export type Catalogue = {
   sermons(): Sermon[];
   /** The Sermon with this slug, if there is one. */
   sermon(slug: string): Sermon | undefined;
+  /** The Recording to show first: English if there is one, then by
+   * platform preference (YouTube, then Vimeo, then Facebook). */
+  primaryRecording(sermon: Sermon): Recording;
 };
 
 /** Invalid content. The message lists every problem, one per line, each
@@ -56,6 +65,9 @@ export class ContentError extends Error {
   }
 }
 
+/** A content file that passed validation, with the path it came from. */
+type ParsedFile<T> = { path: string; value: T };
+
 /** Validates each file against its kind's schema and checks that slugs are
  * unique within the kind. Problems are collected rather than thrown so one
  * build reports every mistake. */
@@ -63,8 +75,8 @@ function parseFiles<T extends { slug: string }>(
   files: ContentFile[],
   schema: z.ZodType<T>,
   problems: string[],
-): { path: string; value: T }[] {
-  const parsed: { path: string; value: T }[] = [];
+): ParsedFile<T>[] {
+  const parsed: ParsedFile<T>[] = [];
   const pathsBySlug = new Map<string, string>();
   for (const file of files) {
     const result = schema.safeParse(file.data);
@@ -87,6 +99,19 @@ function parseFiles<T extends { slug: string }>(
     }
   }
   return parsed;
+}
+
+function primaryRecording({ recordings }: Sermon): Recording {
+  const languageRank = (recording: Recording) =>
+    recording.language === primaryLanguage ? 0 : 1;
+  const platformRank = (recording: Recording) =>
+    platformsByPreference.indexOf(recording.platform);
+  const [primary] = [...recordings].sort(
+    (a, b) =>
+      languageRank(a) - languageRank(b) || platformRank(a) - platformRank(b),
+  );
+  if (!primary) throw new Error("A Sermon has at least one Recording");
+  return primary;
 }
 
 export function createCatalogue(source: ContentSource): Catalogue {
@@ -122,5 +147,6 @@ export function createCatalogue(source: ContentSource): Catalogue {
   return {
     sermons: () => [...sermons],
     sermon: (slug) => sermons.find((sermon) => sermon.slug === slug),
+    primaryRecording,
   };
 }

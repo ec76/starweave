@@ -3,14 +3,12 @@ import NextLink from "next/link";
 import { Box, Stack, Typography } from "@mui/material";
 import { SiteAnchor } from "@repo/ui/site-anchor";
 import { loadCatalogue } from "../../catalogue/load-catalogue";
-import {
-  formatLocation,
-  formatSermonDate,
-} from "../../components/sermon-details";
+import { SermonOccasion } from "../../components/sermon-occasion";
+import { preacherName } from "../../site";
 
 export const metadata: Metadata = {
   title: "Watch",
-  description: "Sermons preached by Dr. Heather Ripley Crews.",
+  description: `Sermons preached by ${preacherName}.`,
 };
 
 export default function WatchPage() {
@@ -44,9 +42,7 @@ export default function WatchPage() {
               >
                 {sermon.title}
               </SiteAnchor>
-              <Typography variant="body2" color="text.secondary">
-                {formatSermonDate(sermon)} · {formatLocation(sermon)}
-              </Typography>
+              <SermonOccasion sermon={sermon} variant="body2" />
             </Box>
           ))}
         </Stack>

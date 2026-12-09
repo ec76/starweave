@@ -77,6 +77,34 @@ describe("content catalogue", () => {
     });
   });
 
+  describe("chooses a Sermon's Primary Recording", () => {
+    function primaryOf(recordings: unknown[]) {
+      const catalogue = createCatalogue(
+        source({ sermons: [sermonFile("keeping-hope-alive", { recordings })] }),
+      );
+      const sermon = catalogue.sermon("keeping-hope-alive");
+      if (!sermon) throw new Error("Sermon missing");
+      return catalogue.primaryRecording(sermon);
+    }
+
+    it("prefers the English recording", () => {
+      expect(
+        primaryOf([
+          { platform: "youtube", videoId: "spanish-id", language: "es" },
+          { platform: "youtube", videoId: "english-id", language: "en" },
+        ]),
+      ).toMatchObject({ videoId: "english-id", language: "en" });
+    });
+
+    it("falls back to another language when there is no English recording", () => {
+      expect(
+        primaryOf([
+          { platform: "youtube", videoId: "spanish-id", language: "es" },
+        ]),
+      ).toMatchObject({ videoId: "spanish-id", language: "es" });
+    });
+  });
+
   describe("rejects invalid content, naming the file", () => {
     it("a Sermon without a Location", () => {
       const withoutLocation = sermonFile("keeping-hope-alive-lawai");

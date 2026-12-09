@@ -12,11 +12,12 @@ export type YouTubePlayerProps = {
 /**
  * A click-to-load facade: shows the video's thumbnail and a play button, and
  * only loads YouTube's privacy-enhanced (no-cookie) player once the visitor
- * presses play.
+ * presses play. The play button is a link to the video on YouTube, so it
+ * still works without JavaScript.
  */
 export function YouTubePlayer({ videoId, title }: YouTubePlayerProps) {
   const [playing, setPlaying] = useState(false);
-  const id = encodeURIComponent(videoId);
+  const encodedVideoId = encodeURIComponent(videoId);
 
   return (
     <Box
@@ -32,7 +33,7 @@ export function YouTubePlayer({ videoId, title }: YouTubePlayerProps) {
       {playing ? (
         <Box
           component="iframe"
-          src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1`}
+          src={`https://www.youtube-nocookie.com/embed/${encodedVideoId}?autoplay=1`}
           title={title}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
@@ -46,12 +47,16 @@ export function YouTubePlayer({ videoId, title }: YouTubePlayerProps) {
         />
       ) : (
         <ButtonBase
+          href={`https://www.youtube.com/watch?v=${encodedVideoId}`}
           aria-label={`Play ${title}`}
-          onClick={() => setPlaying(true)}
+          onClick={(event: React.MouseEvent) => {
+            event.preventDefault();
+            setPlaying(true);
+          }}
           sx={{
             position: "absolute",
             inset: 0,
-            backgroundImage: `url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)`,
+            backgroundImage: `url(https://i.ytimg.com/vi/${encodedVideoId}/hqdefault.jpg)`,
             backgroundSize: "cover",
             backgroundPosition: "center",
             "&:focus-visible": {

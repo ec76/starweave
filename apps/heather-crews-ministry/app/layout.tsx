@@ -4,14 +4,14 @@ import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import { Box, Container, Stack } from "@mui/material";
 import { SiteAnchor } from "@repo/ui/site-anchor";
 import { ThemeProvider } from "@repo/ui/theme-provider";
+import { siteDescription, siteName } from "../site";
 
 export const metadata: Metadata = {
   title: {
-    default: "Pastoral Pointers",
-    template: "%s | Pastoral Pointers",
+    default: siteName,
+    template: `%s | ${siteName}`,
   },
-  description:
-    "The preaching, teaching and writing of Dr. Heather Ripley Crews.",
+  description: siteDescription,
 };
 
 export default function RootLayout({
@@ -42,7 +42,7 @@ export default function RootLayout({
                     underline="none"
                     sx={{ fontWeight: 700, mr: "auto" }}
                   >
-                    Pastoral Pointers
+                    {siteName}
                   </SiteAnchor>
                   <SiteAnchor href="/watch" LinkComponent={NextLink}>
                     Watch
