@@ -17,6 +17,7 @@
     "dev:test": "turbo run dev --filter=web",
     "dev:heather-crews-ministry": "turbo run dev --filter=heather-crews-ministry",
     "build:heather-crews-ministry": "turbo run build --filter=heather-crews-ministry...",
+    "verify:heather-crews-ministry": "node scripts/verify-heather-crews-ministry.mjs",
     "dev:called-together": "turbo run dev --filter=called-together",
     "build:called-together": "turbo run build --filter=called-together...",
     "package:called-together": "npm run build:called-together && node scripts/package-called-together.mjs",
