@@ -272,11 +272,13 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
 `apps/heather-crews-ministry/GLOSSARY.md`; content leads in
 `docs/recording-candidates.md`; approved text in `docs/approved-copy.md`.
 
-- [ ] **P1 `[claude]` v1 spec and tickets.** Write the spec as a GitHub issue
-      (pages: Home, Watch, Read, About, Invite with Press Kit; static export,
-      `@repo/ui`, content files), then split it into tickets. Scaffold the
-      workspace with Next.js static export and a Cloudflare worker like
-      `apps/web`. Depends on #116.
+- [x] **P1 `[claude]` v1 spec and tickets.** Spec #117, tickets #118–#130;
+      #118 scaffold and first Sermon merged in #131.
+- [ ] **P7 `[claude]` v1 tickets #119–#130.** Run
+      `/mattpocock-skills:implement-spec #117` for the open frontier (#119 deploy,
+      #120 visual identity first). #119: check Cloudflare serves `watch.html` at
+      `/watch`; add `build:`/`verify:heather-crews-ministry` to CI. #129: SEO
+      additions in its comments (JSON-LD, canonicals).
 - [ ] **P2 `[owner]` Confirm recording candidates.** Tick rows in
       `docs/recording-candidates.md`, starting with the Courthouse Road services
       marked unclear; ask Heather about "To Be Content" (2016) and her final Keene
@@ -284,7 +286,7 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
 - [ ] **P3 `[owner]` Keep the chosen photos.** They are in the owner's Downloads
       (IMG_7688.jpg, IMG_7570.HEIC, IMG_3009.jpg, IMG_3363.jpg,
       "HCrews NADEI Headshot.jpg", "Heather HQ.jpg", "Photos (4)–(8).zip"); copy
-      them into the app when P1 scaffolds it. Ask for originals of the
+      them into the app for #126 (photos and About). Ask for originals of the
       "Effective Communication" stage photo and the Keene sermon photo.
 - [ ] **P4 `[either]` Find missing recordings.** Coleman/Santa Anna SDA (TX);
       Cultivate "interview 1" (WeCultivate.org, Vimeo); the Vimeo ID of the 2019
