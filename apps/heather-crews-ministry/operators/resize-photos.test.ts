@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { photoSources } from "../photos/photo-sizes";
+import { photoDownloadPath, photoSources } from "../photos/photo-sizes";
 import { resizePhotos } from "./resize-photos";
 
 // sharp's cache keeps files open, which stops Windows deleting the folder.
@@ -69,6 +69,25 @@ describe("resizePhotos", () => {
       expect(url).toContain(`-${width}.`);
     }
     expect(readdirSync(path.join(output, "photos")).length).toBe(urls.length);
+  });
+
+  it("publishes the original of a photo offered for download, at full size", async () => {
+    await addPhoto(
+      "headshot",
+      { width: 1200, height: 1800 },
+      { width: 1200, height: 1800, download: true },
+    );
+
+    await resizePhotos(content, output);
+
+    const { width, height, format } = await sharp(
+      path.join(output, photoDownloadPath("headshot")),
+    ).metadata();
+    expect({ width, height, format }).toEqual({
+      width: 1200,
+      height: 1800,
+      format: "jpeg",
+    });
   });
 
   it("fails, naming the file, when the recorded size is not the image's", async () => {

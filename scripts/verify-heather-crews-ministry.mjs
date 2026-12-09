@@ -41,6 +41,7 @@ const expectedPages = [
   "watch.html",
   "read.html",
   "about.html",
+  "invite.html",
   ...sermonSlugs.map((slug) => `sermons/${slug}.html`),
   ...presentationSlugs.map((slug) => `presentations/${slug}.html`),
   ...seriesSlugs.map((slug) => `series/${slug}.html`),
@@ -49,6 +50,10 @@ const expectedPages = [
   ...(await readContent("photos")).map(
     ({ slug, width }) => `photos/${slug}-${width}.webp`,
   ),
+  // Each photo offered for download, published unchanged at full size.
+  ...(await readContent("photos"))
+    .filter(({ download }) => download === true)
+    .map(({ slug }) => `photos/${slug}.jpg`),
 ];
 
 const missing = [];

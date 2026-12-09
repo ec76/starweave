@@ -30,6 +30,8 @@ export type ContentSource = {
   copyTexts: TextFile[];
   /** The About page's pull quote, naming the Coverage it comes from. */
   pullQuote?: ContentFile;
+  /** The Sermons the Invite page highlights: a list of Sermon slugs. */
+  highlightedSermons?: ContentFile;
 };
 
 const slugSchema = z
@@ -186,6 +188,8 @@ const photoSchema = z.strictObject({
   credit: z.string().min(1).optional(),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
+  /** Offers the original file for download, such as a Press Kit headshot. */
+  download: z.boolean().optional(),
 });
 
 /** The kinds of Position, in the order the About page shows them. */
@@ -243,6 +247,9 @@ const pullQuoteSchema = z.strictObject({
   /** The Coverage the quote comes from, by slug. */
   coverage: slugSchema,
 });
+
+/** The Invite page's highlighted Sermons, by slug, in the order shown. */
+const highlightedSermonsSchema = z.array(slugSchema);
 
 /** The pieces of approved copy, each a Markdown file in `content/copy/`. */
 export type CopyName = "ministry-vision" | "short-bio" | "long-bio";
@@ -372,6 +379,14 @@ export type Catalogue = {
   /** A piece of approved copy as Markdown. Throws, naming the file, if it is
    * missing. */
   copy(name: CopyName): string;
+  /** The Events and Locations of Heather's Sermons and Presentations, each
+   * once, by name. */
+  spokenAt(): { events: Event[]; locations: Location[] };
+  /** The Topics of Heather's Sermons and Presentations, in Topic list
+   * order. */
+  speakingTopics(): Topic[];
+  /** The Sermons the Invite page highlights, in the order listed. */
+  highlightedSermons(): Sermon[];
 };
 
 /** Invalid content. The message lists every problem, one per line, each
@@ -716,6 +731,22 @@ export function createCatalogue(source: ContentSource): Catalogue {
     }
   }
 
+  const highlightedSermons: Sermon[] = [];
+  if (source.highlightedSermons) {
+    const { path, data } = source.highlightedSermons;
+    const result = highlightedSermonsSchema.safeParse(data);
+    if (!result.success) {
+      reportIssues(path, result.error, problems);
+    } else {
+      result.data.forEach((slug, index) => {
+        const sermon = sermons.find((candidate) => candidate.slug === slug);
+        if (sermon) highlightedSermons.push(sermon);
+        else
+          problems.push(`${path}: ${index}: no Sermon has the slug "${slug}"`);
+      });
+    }
+  }
+
   const copyByPath = new Map(
     source.copyTexts.map(({ path, text }) => [path, text]),
   );
@@ -729,6 +760,22 @@ export function createCatalogue(source: ContentSource): Catalogue {
   allSeries.sort((a, b) => a.title.localeCompare(b.title));
   positions.sort(byRecency);
   coverage.sort((a, b) => b.date.localeCompare(a.date));
+
+  const spoken = [...sermons, ...presentations];
+  const byName = (a: { name: string }, b: { name: string }) =>
+    a.name.localeCompare(b.name);
+  const distinct = <T extends { slug: string }>(items: (T | undefined)[]) => [
+    ...new Map(
+      items.flatMap((item) => (item ? [[item.slug, item] as const] : [])),
+    ).values(),
+  ];
+  const spokenAt = {
+    events: distinct(spoken.map(({ event }) => event)).sort(byName),
+    locations: distinct(spoken.map(({ location }) => location)).sort(byName),
+  };
+  const speakingTopicSlugs = new Set(
+    spoken.flatMap(({ topics }) => topics.map(({ slug }) => slug)),
+  );
 
   return {
     sermons: () => [...sermons],
@@ -785,6 +832,13 @@ export function createCatalogue(source: ContentSource): Catalogue {
         .filter(({ positions }) => positions.length > 0),
     coverage: () => [...coverage],
     pullQuote: () => pullQuote,
+    spokenAt: () => ({
+      events: [...spokenAt.events],
+      locations: [...spokenAt.locations],
+    }),
+    speakingTopics: () =>
+      topics.filter(({ slug }) => speakingTopicSlugs.has(slug)),
+    highlightedSermons: () => [...highlightedSermons],
     copy: (name) => {
       const path = `${copyFolder}/${name}.md`;
       const text = copyByPath.get(path);

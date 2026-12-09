@@ -9,9 +9,12 @@
  * other metadata are validated by the content catalogue during the build;
  * this step checks only that the image exists and that the width and height
  * recorded for it are its own, since pages rely on them. Files already
- * written and newer than their source are kept.
+ * written and newer than their source are kept. A photo whose metadata has
+ * `"download": true` is also published unchanged, at its full size, for
+ * visitors to download.
  */
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -21,14 +24,23 @@ import {
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import sharp from "sharp";
-import { photoPath, photoWidths } from "../photos/photo-sizes.ts";
+import {
+  photoDownloadPath,
+  photoPath,
+  photoWidths,
+} from "../photos/photo-sizes.ts";
 
 /** What this step reads from a photo's metadata. */
-type PhotoMetadata = { slug: string; width: number; height: number };
+type PhotoMetadata = {
+  slug: string;
+  width: number;
+  height: number;
+  download?: boolean;
+};
 
 function readMetadata(file: string): PhotoMetadata {
   const data = JSON.parse(readFileSync(file, "utf8")) as Partial<PhotoMetadata>;
-  const { slug, width, height } = data;
+  const { slug, width, height, download } = data;
   if (
     typeof slug !== "string" ||
     typeof width !== "number" ||
@@ -36,7 +48,7 @@ function readMetadata(file: string): PhotoMetadata {
   ) {
     throw new Error(`${file}: needs a slug, width and height`);
   }
-  return { slug, width, height };
+  return { slug, width, height, download: download === true };
 }
 
 function isFresh(output: string, source: string): boolean {
@@ -58,7 +70,7 @@ export async function resizePhotos(
     .filter((n) => n.endsWith(".json"))
     .sort()) {
     const metadataFile = path.join(contentFolder, name);
-    const { slug, width, height } = readMetadata(metadataFile);
+    const { slug, width, height, download } = readMetadata(metadataFile);
     const image = path.join(contentFolder, `${slug}.jpg`);
     if (!existsSync(image)) {
       throw new Error(`${metadataFile}: no image ${image}`);
@@ -77,6 +89,12 @@ export async function resizePhotos(
         .resize({ width: targetWidth })
         .webp({ quality: 80 })
         .toFile(output);
+      written += 1;
+    }
+    const original = path.join(publicFolder, photoDownloadPath(slug));
+    if (download && !isFresh(original, image)) {
+      mkdirSync(path.dirname(original), { recursive: true });
+      copyFileSync(image, original);
       written += 1;
     }
   }

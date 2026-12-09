@@ -8,6 +8,7 @@ export default defineConfig({
       "catalogue/**/*.test.ts",
       "components/**/*.test.tsx",
       "operators/**/*.test.ts",
+      "invite/**/*.test.ts",
     ],
     setupFiles: ["./test/setup.ts"],
   },

@@ -22,6 +22,12 @@ export function photoPath(slug: string, width: number): string {
   return `/photos/${slug}-${width}.webp`;
 }
 
+/** The public path of a photo's original file, published unchanged for
+ * photos offered for download (such as the Press Kit headshot). */
+export function photoDownloadPath(slug: string): string {
+  return `/photos/${slug}.jpg`;
+}
+
 /** The `src` (the largest file) and `srcset` of a photo. */
 export function photoSources({ slug, width }: PhotoSize): {
   src: string;
