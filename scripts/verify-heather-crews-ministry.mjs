@@ -1,6 +1,12 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+// The app's own photo naming rules (Node strips the types; the module
+// imports nothing), so this check cannot drift from the pages.
+import {
+  photoDownloadPath,
+  photoPath,
+} from "../apps/heather-crews-ministry/photos/photo-sizes.ts";
 
 const application = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -8,15 +14,20 @@ const application = path.resolve(
 );
 const out = path.join(application, "out");
 
-/** The parsed JSON content files of a kind, such as `sermons`; none when
+async function exists(file) {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The parsed JSON content files of a kind, such as `photos`; none when
  * the kind has no folder yet. */
 async function readContent(kind) {
   const folder = path.join(application, "content", kind);
-  try {
-    await access(folder);
-  } catch {
-    return [];
-  }
+  if (!(await exists(folder))) return [];
   return Promise.all(
     (await readdir(folder))
       .filter((name) => name.endsWith(".json"))
@@ -25,56 +36,6 @@ async function readContent(kind) {
       ),
   );
 }
-
-const sermonSlugs = (await readContent("sermons")).map(({ slug }) => slug);
-const presentationSlugs = (await readContent("presentations")).map(
-  ({ slug }) => slug,
-);
-const seriesSlugs = (await readContent("series")).map(({ slug }) => slug);
-/** Only republished Works (those with their own text) have a page. */
-const republishedWorkSlugs = (await readContent("works"))
-  .filter((work) => work.text !== undefined)
-  .map(({ slug }) => slug);
-
-const expectedPages = [
-  "index.html",
-  "watch.html",
-  "read.html",
-  "about.html",
-  "invite.html",
-  ...sermonSlugs.map((slug) => `sermons/${slug}.html`),
-  ...presentationSlugs.map((slug) => `presentations/${slug}.html`),
-  ...seriesSlugs.map((slug) => `series/${slug}.html`),
-  ...republishedWorkSlugs.map((slug) => `read/${slug}.html`),
-  // Each photo's full-width file, resized before the build.
-  ...(await readContent("photos")).map(
-    ({ slug, width }) => `photos/${slug}-${width}.webp`,
-  ),
-  // Each photo offered for download, published unchanged at full size.
-  ...(await readContent("photos"))
-    .filter(({ download }) => download === true)
-    .map(({ slug }) => `photos/${slug}.jpg`),
-];
-
-const missing = [];
-for (const page of expectedPages) {
-  try {
-    await access(path.join(out, page));
-  } catch {
-    missing.push(page);
-  }
-}
-
-if (missing.length > 0) {
-  console.error(
-    `Static export is missing pages (run npm run build:heather-crews-ministry):\n${missing
-      .map((page) => `  out/${page}`)
-      .join("\n")}`,
-  );
-  process.exit(1);
-}
-
-console.log(`Static export has all ${expectedPages.length} expected pages.`);
 
 /** Every HTML file in the export, relative to it with `/` separators. */
 async function htmlFiles(folder = out) {
@@ -88,6 +49,49 @@ async function htmlFiles(folder = out) {
   }
   return files;
 }
+
+/** A clean page address (`/`, `/watch`) as its exported HTML file. */
+const pageFile = (page) =>
+  page === "/" ? "index.html" : `${page.slice(1)}.html`;
+
+// The sitemap is built from the catalogue (seo/page-paths.ts), so it names
+// every page the content calls for; each must be exported, and the checks
+// further down hold the sitemap to exactly the exported pages.
+const sitemap = (await exists(path.join(out, "sitemap.xml")))
+  ? await readFile(path.join(out, "sitemap.xml"), "utf8")
+  : undefined;
+const listed = [...(sitemap ?? "").matchAll(/<loc>([^<]+)<\/loc>/g)]
+  .map(([, url]) => new URL(url).pathname)
+  .toSorted();
+
+const photos = await readContent("photos");
+const expectedFiles = [
+  "sitemap.xml",
+  "robots.txt",
+  ...listed.map(pageFile),
+  // Each photo's full-width file, resized before the build.
+  ...photos.map(({ slug, width }) => photoPath(slug, width).slice(1)),
+  // Each photo offered for download, published unchanged at full size.
+  ...photos
+    .filter(({ download }) => download === true)
+    .map(({ slug }) => photoDownloadPath(slug).slice(1)),
+];
+
+const missing = [];
+for (const file of expectedFiles) {
+  if (!(await exists(path.join(out, file)))) missing.push(file);
+}
+
+if (missing.length > 0) {
+  console.error(
+    `Static export is missing pages (run npm run build:heather-crews-ministry):\n${missing
+      .map((file) => `  out/${file}`)
+      .join("\n")}`,
+  );
+  process.exit(1);
+}
+
+console.log(`Static export has all ${expectedFiles.length} expected files.`);
 
 const exported = await htmlFiles();
 const problems = [];
@@ -113,25 +117,11 @@ const pagePaths = exported
     file === "index.html" ? "/" : `/${file.replace(/\.html$/, "")}`,
   )
   .toSorted();
-let sitemap = "";
-try {
-  sitemap = await readFile(path.join(out, "sitemap.xml"), "utf8");
-} catch {
-  problems.push("out/sitemap.xml is missing");
-}
-const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
-  .map(([, url]) => new URL(url).pathname)
-  .toSorted();
 for (const page of pagePaths.filter((page) => !listed.includes(page))) {
   problems.push(`sitemap.xml does not list ${page}`);
 }
 for (const page of listed.filter((page) => !pagePaths.includes(page))) {
   problems.push(`sitemap.xml lists ${page}, which is not an exported page`);
-}
-try {
-  await access(path.join(out, "robots.txt"));
-} catch {
-  problems.push("out/robots.txt is missing");
 }
 
 if (problems.length > 0) {
