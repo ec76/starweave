@@ -49,7 +49,8 @@ The previous Azure hosting was retired ([ADR 0002](docs/adr/0002-retire-azure-ho
   server; `app/` routes, `server/` server-only logic (SQL in `server/database.ts`),
   `domain/` pure logic, `operators/` CLIs (migrate, bootstrap), `database/migrations/`
   T-SQL. `apps/heather-crews-ministry`: Pastoral Pointers static export; `content/`
-  JSON, `catalogue/` schema and queries, `app/` pages. `packages/ui`: shared MUI components. `scripts/`: packaging and CI deploy selection.
+  JSON, `catalogue/` schema and queries, `app/` pages, `components/` UI, `seo/`
+  metadata and sitemap, `photos/` sizes, `invite/` email helpers, `operators/` maintainer CLIs. `packages/ui`: shared MUI components. `scripts/`: packaging and CI deploy selection.
 - Long-form reference: `docs/development-guide.md`. Read only the section you need.
 
 ## AI workflow (Claude Code and Codex)

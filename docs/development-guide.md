@@ -512,6 +512,22 @@ Validate runs `npm run build:heather-crews-ministry` and
 `npm run verify:heather-crews-ministry` before uploading the artifact. Force a
 deployment with `deploy_target` `pastoral-pointers`.
 
+### Pastoral Pointers operators
+
+Both live in `apps/heather-crews-ministry/operators/` and run with Node's type
+stripping (no build step).
+
+- `resize-photos.ts` writes each photo in `content/photos/` at the widths in
+  `photos/photo-sizes.ts` to `public/photos/` (untracked), and copies photos
+  marked `"download": true` unchanged. It runs automatically before `dev` and
+  `build`, checks each image's recorded width and height, and keeps files
+  newer than their source.
+- `import-devotionals.ts` adds new videos from the Daily Devotional YouTube
+  playlist as `content/devotionals/*.json`. Run it by hand on a maintainer's
+  machine with `npm run import-devotionals:heather-crews-ministry`, then review
+  and commit the new files. It needs no API key and skips videos already
+  imported, so running it again only adds new ones.
+
 ## Continuous integration
 
 The workflow in `.github/workflows/validate-deploy.yml` runs on pushes to
