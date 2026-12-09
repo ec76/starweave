@@ -3,7 +3,12 @@
   "title": "The Journey with Jesus",
   "date": "2022-09-17",
   "location": "petersburg-sda",
+  "topics": ["discipleship"],
   "recordings": [
-    { "platform": "youtube", "videoId": "glMxv1DzNTA", "language": "en" }
+    {
+      "platform": "youtube",
+      "videoId": "glMxv1DzNTA",
+      "language": "en"
+    }
   ]
 }

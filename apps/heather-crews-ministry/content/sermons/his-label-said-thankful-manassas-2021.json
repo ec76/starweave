@@ -5,6 +5,10 @@
   "location": "manassas-sda",
   "topics": ["gratitude"],
   "recordings": [
-    { "platform": "youtube", "videoId": "R-pQ-tqsu18", "language": "en" }
+    {
+      "platform": "youtube",
+      "videoId": "R-pQ-tqsu18",
+      "language": "en"
+    }
   ]
 }

@@ -5,6 +5,10 @@
   "location": "fredericksburg-sda",
   "topics": ["gratitude"],
   "recordings": [
-    { "platform": "youtube", "videoId": "Dne71qWU0_E", "language": "en" }
+    {
+      "platform": "youtube",
+      "videoId": "Dne71qWU0_E",
+      "language": "en"
+    }
   ]
 }

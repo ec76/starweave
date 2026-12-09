@@ -2,7 +2,12 @@
   "slug": "creative-community-connections",
   "title": "Creative Community Connections",
   "date": "2023-06-29",
+  "topics": ["evangelism", "compassion-service"],
   "recordings": [
-    { "platform": "youtube", "videoId": "vNbgdLnc9nc", "language": "en" }
+    {
+      "platform": "youtube",
+      "videoId": "vNbgdLnc9nc",
+      "language": "en"
+    }
   ]
 }

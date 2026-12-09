@@ -3,7 +3,12 @@
   "title": "How to Manage Time",
   "date": "2022-06-19",
   "event": "awl-virtual-mentor-series",
+  "topics": ["pastoral-leadership"],
   "recordings": [
-    { "platform": "vimeo", "videoId": "722023834", "language": "en" }
+    {
+      "platform": "vimeo",
+      "videoId": "722023834",
+      "language": "en"
+    }
   ]
 }

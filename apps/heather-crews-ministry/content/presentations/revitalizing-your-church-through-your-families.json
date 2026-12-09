@@ -2,8 +2,17 @@
   "slug": "revitalizing-your-church-through-your-families",
   "title": "Revitalizing Your Church through Your Families",
   "date": "2026-01-18",
+  "topics": ["church-revitalization", "families"],
   "recordings": [
-    { "platform": "youtube", "videoId": "2c-Dx-UrF_E", "language": "en" },
-    { "platform": "youtube", "videoId": "C6s5jqIYHFs", "language": "es" }
+    {
+      "platform": "youtube",
+      "videoId": "2c-Dx-UrF_E",
+      "language": "en"
+    },
+    {
+      "platform": "youtube",
+      "videoId": "C6s5jqIYHFs",
+      "language": "es"
+    }
   ]
 }

@@ -3,8 +3,17 @@
   "title": "Pray and Do Not Lose Heart",
   "date": "2023-07-29",
   "location": "patterson-avenue-sda",
+  "topics": ["prayer", "hope"],
   "recordings": [
-    { "platform": "youtube", "videoId": "ISbhCX7sLTc", "language": "en" },
-    { "platform": "vimeo", "videoId": "847597024", "language": "en" }
+    {
+      "platform": "youtube",
+      "videoId": "ISbhCX7sLTc",
+      "language": "en"
+    },
+    {
+      "platform": "vimeo",
+      "videoId": "847597024",
+      "language": "en"
+    }
   ]
 }

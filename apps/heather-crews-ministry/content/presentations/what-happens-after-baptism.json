@@ -2,7 +2,12 @@
   "slug": "what-happens-after-baptism",
   "title": "What Happens After Baptism",
   "date": "2026-03-19",
+  "topics": ["discipleship", "evangelism"],
   "recordings": [
-    { "platform": "youtube", "videoId": "JA1ONmeaVmU", "language": "en" }
+    {
+      "platform": "youtube",
+      "videoId": "JA1ONmeaVmU",
+      "language": "en"
+    }
   ]
 }
