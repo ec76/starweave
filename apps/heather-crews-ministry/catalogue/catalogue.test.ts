@@ -60,9 +60,28 @@ function devotionalFile(
   };
 }
 
+const campMeeting = {
+  path: "content/events/manitoba-saskatchewan-camp-meeting-2019.json",
+  data: {
+    slug: "manitoba-saskatchewan-camp-meeting-2019",
+    name: "Manitoba-Saskatchewan Camp Meeting 2019",
+  },
+};
+
+const topics = {
+  path: "content/topics.json",
+  data: [
+    { slug: "hope", name: "Hope" },
+    { slug: "prayer", name: "Prayer" },
+    { slug: "gratitude", name: "Gratitude" },
+  ],
+};
+
 function source(overrides: Partial<ContentSource> = {}): ContentSource {
   return {
+    topics,
     locations: [lawai, petersburg],
+    events: [campMeeting],
     sermons: [],
     devotionals: [],
     ...overrides,
@@ -96,6 +115,112 @@ describe("content catalogue", () => {
       city: "Lawai",
       state: "HI",
     });
+  });
+
+  it("gives a Sermon its Event, defined once and referred to by slug", () => {
+    const catalogue = createCatalogue(
+      source({
+        sermons: [
+          sermonFile("early-adventists-1", {
+            event: "manitoba-saskatchewan-camp-meeting-2019",
+          }),
+          sermonFile("keeping-hope-alive-lawai"),
+        ],
+      }),
+    );
+
+    expect(catalogue.sermon("early-adventists-1")?.event).toEqual({
+      slug: "manitoba-saskatchewan-camp-meeting-2019",
+      name: "Manitoba-Saskatchewan Camp Meeting 2019",
+    });
+    expect(catalogue.sermon("keeping-hope-alive-lawai")?.event).toBeUndefined();
+  });
+
+  describe("filters Watch items by Topic", () => {
+    const catalogue = () =>
+      createCatalogue(
+        source({
+          sermons: [
+            sermonFile("keeping-hope-alive", { topics: ["hope"] }),
+            sermonFile("pray-and-do-not-lose-heart", {
+              title: "Pray and Do Not Lose Heart",
+              date: "2023-07-29",
+              topics: ["prayer", "hope"],
+            }),
+            sermonFile("his-label-said-thankful", {
+              title: "His Label Said Thankful",
+              date: "2022-05-28",
+              topics: ["gratitude"],
+            }),
+          ],
+          devotionals: [devotionalFile("stand-firm", { date: "2022-12-01" })],
+        }),
+      );
+
+    it("lists every Watch item, newest first, without a Topic", () => {
+      expect(
+        catalogue()
+          .watchItems()
+          .map((item) => item.slug),
+      ).toEqual([
+        "keeping-hope-alive",
+        "pray-and-do-not-lose-heart",
+        "stand-firm",
+        "his-label-said-thankful",
+      ]);
+    });
+
+    it("keeps only the items with the chosen Topic", () => {
+      expect(
+        catalogue()
+          .watchItems("hope")
+          .map((item) => item.slug),
+      ).toEqual(["keeping-hope-alive", "pray-and-do-not-lose-heart"]);
+    });
+
+    it("resolves a Sermon's Topics to their names", () => {
+      expect(catalogue().sermon("pray-and-do-not-lose-heart")?.topics).toEqual([
+        { slug: "prayer", name: "Prayer" },
+        { slug: "hope", name: "Hope" },
+      ]);
+    });
+  });
+
+  it("links a Sermon to other occasions with the same title, ignoring case and punctuation", () => {
+    const catalogue = createCatalogue(
+      source({
+        sermons: [
+          sermonFile("his-label-said-thankful-fredericksburg", {
+            title: "His Label Said Thankful",
+            date: "2022-05-28",
+          }),
+          sermonFile("his-label-said-thankful-manassas", {
+            title: "His label said: thankful!",
+            date: "2021-05-29",
+            location: "petersburg-sda",
+          }),
+          sermonFile("his-label-said-thankful-again", {
+            title: "His Label Said  Thankful",
+            date: "2023-01-07",
+          }),
+          sermonFile("his-label-said-grateful", {
+            title: "His Label Said Grateful",
+          }),
+        ],
+      }),
+    );
+
+    const fredericksburg = catalogue.sermon(
+      "his-label-said-thankful-fredericksburg",
+    );
+    if (!fredericksburg) throw new Error("Sermon missing");
+
+    expect(
+      catalogue.alsoPreachedAt(fredericksburg).map((sermon) => sermon.slug),
+    ).toEqual([
+      "his-label-said-thankful-again",
+      "his-label-said-thankful-manassas",
+    ]);
   });
 
   describe("chooses a Sermon's Primary Recording", () => {
@@ -193,6 +318,38 @@ describe("content catalogue", () => {
         ),
       ).toThrow(
         /content\/sermons\/keeping-hope-alive-lawai\.json: location: .*"lawai-sda"/,
+      );
+    });
+
+    it("a Sermon with a Topic missing from the Topic list", () => {
+      expect(() =>
+        createCatalogue(
+          source({
+            sermons: [
+              sermonFile("keeping-hope-alive-lawai", {
+                topics: ["hope", "tithing"],
+              }),
+            ],
+          }),
+        ),
+      ).toThrow(
+        /content\/sermons\/keeping-hope-alive-lawai\.json: topics\.1: .*"tithing"/,
+      );
+    });
+
+    it("a Sermon referring to an unknown Event", () => {
+      expect(() =>
+        createCatalogue(
+          source({
+            sermons: [
+              sermonFile("early-adventists-1", {
+                event: "camp-meeting-2019",
+              }),
+            ],
+          }),
+        ),
+      ).toThrow(
+        /content\/sermons\/early-adventists-1\.json: event: .*"camp-meeting-2019"/,
       );
     });
 

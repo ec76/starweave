@@ -12,6 +12,20 @@ export const applications = {
     target: "called-together",
     jobs: ["Deploy Called Together Demo to Render"],
   },
+  "pastoral-pointers-cloudflare": {
+    package: "heather-crews-ministry",
+    target: "pastoral-pointers",
+    jobs: ["Deploy Pastoral Pointers to Cloudflare"],
+  },
+};
+
+// Root scripts that build, package or verify exactly one application's
+// deployment, keyed by script name and mapped to that application's workspace.
+const applicationScripts = {
+  "package-called-together": "called-together",
+  "verify-called-together": "called-together",
+  "called-together-artifact": "called-together",
+  "verify-heather-crews-ministry": "heather-crews-ministry",
 };
 
 // Ignore conventional documentation and local AI-agent configuration.
@@ -71,12 +85,9 @@ export function affectedApplication(
       )
     )
       continue;
-    if (
-      /^scripts\/(?:package-called-together|verify-called-together|called-together-artifact)\.mjs$/.test(
-        file,
-      )
-    ) {
-      if (apps[app].package === "called-together")
+    const script = file.match(/^scripts\/([^/]+)\.mjs$/)?.[1];
+    if (Object.hasOwn(applicationScripts, script)) {
+      if (apps[app].package === applicationScripts[script])
         return {
           deploy: true,
           reason: `Changed application deployment script: ${file}`,
