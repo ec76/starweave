@@ -2,6 +2,7 @@ import { Container } from "@mui/material";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ThemeProvider } from "../../theme-provider";
 import type { ArticleReview, PendingArticle } from "../../../domain/articles";
+import { ArticleBody } from "../../articles/article-body";
 import { ArticleReviewDetail, PendingArticles } from "./article-review";
 
 // Fictional content used only to review the Approver's article pages.
@@ -134,12 +135,22 @@ export const NothingPending: Story = {
 };
 export const Review: Story = {
   render: () => (
-    <ArticleReviewDetail review={review} selfReview={false} canDecide />
+    <ArticleReviewDetail
+      review={review}
+      body={<ArticleBody body={review.submittedVersion!.body!} />}
+      selfReview={false}
+      canDecide
+    />
   ),
 };
 export const OwnArticle: Story = {
   render: () => (
-    <ArticleReviewDetail review={review} selfReview canDecide={false} />
+    <ArticleReviewDetail
+      review={review}
+      body={<ArticleBody body={review.submittedVersion!.body!} />}
+      selfReview
+      canDecide={false}
+    />
   ),
 };
 export const HistoryOnly: Story = {

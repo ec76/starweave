@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Alert,
   Box,
@@ -23,7 +23,6 @@ import {
   type PendingArticle,
 } from "../../../domain/articles";
 import type { ArticleLanguage } from "../../../domain/editorial";
-import { ArticleBody } from "../../articles/article-body";
 import { sendAdminAction } from "../admin-action";
 import { ActivityTime } from "../activity-time";
 import { AdminPageHeader } from "../admin-shell";
@@ -178,10 +177,16 @@ function Detail({ label, children }: { label: string; children: string }) {
  */
 export function ArticleReviewDetail({
   review,
+  body,
   selfReview,
   canDecide,
 }: {
   review: ArticleReview;
+  /**
+   * The Submitted Version's body, rendered on the server by the shared
+   * `ArticleBody` (app ADR 0001) so the renderer stays out of the client bundle.
+   */
+  body?: ReactNode;
   selfReview: boolean;
   canDecide: boolean;
 }) {
@@ -286,7 +291,7 @@ export function ArticleReviewDetail({
             <Typography sx={{ mb: 2, fontWeight: 500 }}>
               {submitted.summary}
             </Typography>
-            {submitted.body && <ArticleBody body={submitted.body} />}
+            {body}
           </Box>
         </Stack>
       </Paper>

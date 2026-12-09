@@ -6,6 +6,7 @@ import { adminAttention } from "../../../server/admin/attention";
 import { articles } from "../../../server/articles/repository";
 import { articleService } from "../../../server/articles/service";
 import { logProfileFailure } from "../../../server/profiles/log";
+import { ArticleBody } from "../../articles/article-body";
 import { AdminShell } from "../admin-shell";
 import { AuthControls } from "../auth-controls";
 import {
@@ -55,6 +56,11 @@ export default async function ArticleReviewsPage({
           <ArticleReviewDetail
             key={`${review.id}:${review.openSubmissionId ?? "none"}`}
             review={review}
+            body={
+              review.submittedVersion?.body ? (
+                <ArticleBody body={review.submittedVersion.body} />
+              ) : null
+            }
             selfReview={selfApproval}
             canDecide={allowed}
           />

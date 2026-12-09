@@ -84,11 +84,12 @@ export interface ArticleReviewDecision {
   feedbackLanguage: ArticleLanguage;
 }
 
-const articleIdFrom = (value: unknown) => {
+/** A UUID from the request; the error names what it should refer to. */
+const idFrom = (value: unknown, what = "article") => {
   try {
     return accountId(value);
   } catch {
-    throw new ArticleError("Invalid article reference.", 400);
+    throw new ArticleError(`Invalid ${what} reference.`, 400);
   }
 };
 const rowVersionFrom = (value: unknown) => {
@@ -195,13 +196,13 @@ export function articleService(repository: ArticleRepository) {
       return repository.create(
         current.id,
         language,
-        author ? articleIdFrom(author) : null,
+        author ? idFrom(author, "author") : null,
       );
     },
     /** The Draft for its editor page, which reads it on the server. */
     async read(session: AdminSession | null, id: unknown) {
       const current = requireRoles(session, ["Writer"]);
-      return repository.read(current.id, articleIdFrom(id));
+      return repository.read(current.id, idFrom(id));
     },
     /**
      * Saves the Draft as typed. A slug that is refused (invalid here, taken in
@@ -212,7 +213,7 @@ export function articleService(repository: ArticleRepository) {
       form: FormData,
     ): Promise<ArticleDraftSave> {
       const current = requireRoles(session, ["Writer"]);
-      const id = articleIdFrom(form.get("articleId"));
+      const id = idFrom(form.get("articleId"));
       const expected = rowVersionFrom(form.get("expectedRowVersion"));
       const content = draftContent(form);
       const slug = await slugChange(current.id, id, form, content.title);
@@ -235,7 +236,7 @@ export function articleService(repository: ArticleRepository) {
       form: FormData,
     ): Promise<ArticleDraftSubmit> {
       const current = requireRoles(session, ["Writer"]);
-      const id = articleIdFrom(form.get("articleId"));
+      const id = idFrom(form.get("articleId"));
       const expected = rowVersionFrom(form.get("expectedRowVersion"));
       const draft = await repository.read(current.id, id);
       if (!draft || draft.rowVersion.toLowerCase() !== expected)
@@ -254,7 +255,7 @@ export function articleService(repository: ArticleRepository) {
     },
     async readForReview(session: AdminSession | null, id: unknown) {
       const current = requireRoles(session, ["Approver"]);
-      return repository.readForReview(current.id, articleIdFrom(id));
+      return repository.readForReview(current.id, idFrom(id));
     },
     /**
      * Sends the Draft back with feedback, in either language. Only the open
@@ -264,12 +265,16 @@ export function articleService(repository: ArticleRepository) {
      */
     async requestChanges(session: AdminSession | null, form: FormData) {
       const current = requireRoles(session, ["Approver"]);
-      const articleId = articleIdFrom(form.get("articleId"));
+      const articleId = idFrom(form.get("articleId"));
       // SQL returns identifiers in capitals; compare them case-blind.
-      const submissionId = articleIdFrom(
+      const submissionId = idFrom(
         form.get("submissionId"),
+        "submission",
       ).toLowerCase();
-      const versionId = articleIdFrom(form.get("versionId")).toLowerCase();
+      const versionId = idFrom(
+        form.get("versionId"),
+        "Submitted Version",
+      ).toLowerCase();
       const feedbackLanguage = form.get("feedbackLanguage");
       if (!isArticleLanguage(feedbackLanguage))
         throw new ArticleError(

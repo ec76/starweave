@@ -129,9 +129,15 @@ it("shows the Submitted Version and requests changes on exactly it, without an A
   );
   const user = userEvent.setup();
   renderWithProviders(
-    <ArticleReviewDetail review={review} selfReview={false} canDecide />,
+    <ArticleReviewDetail
+      review={review}
+      body={<p>Rendered on the server</p>}
+      selfReview={false}
+      canDecide
+    />,
   );
-  expect(screen.getByText("Texto del artículo")).toBeTruthy();
+  // The page renders the body on the server (app ADR 0001) and passes it in.
+  expect(screen.getByText("Rendered on the server")).toBeTruthy();
   expect(screen.getByText("/articles/llamado-de-primavera")).toBeTruthy();
   expect(screen.getByText(/Withdrawn by an edit/)).toBeTruthy();
   expect(screen.queryByText(/Revision/)).toBeNull();

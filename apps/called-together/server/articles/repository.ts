@@ -62,25 +62,29 @@ async function operation(
         sql.NVarChar(articleSearchQueryMaxLength),
         input.query ?? null,
       )
-      .input("Page", sql.Int, input.page ?? null)
-      .input("SubmissionId", sql.UniqueIdentifier, input.submissionId ?? null)
-      // The procedure keeps its storage names (ArticleRevisions) until the
-      // rename that follows #28.
-      .input(
-        "ExpectedRevisionId",
-        sql.UniqueIdentifier,
-        input.versionId ?? null,
-      )
-      .input(
-        "Feedback",
-        sql.NVarChar(articleFeedbackMaxLength),
-        input.feedback ?? null,
-      )
-      .input(
-        "FeedbackLanguage",
-        sql.VarChar(2),
-        input.feedbackLanguage ?? null,
-      );
+      .input("Page", sql.Int, input.page ?? null);
+    // Review parameters (0019) go only with the review actions, so draft
+    // actions still run against 0018 while the app deploys before the migration.
+    if (input.submissionId !== undefined)
+      request
+        .input("SubmissionId", sql.UniqueIdentifier, input.submissionId)
+        // The procedure keeps its storage names (ArticleRevisions) until the
+        // rename that follows #28.
+        .input(
+          "ExpectedRevisionId",
+          sql.UniqueIdentifier,
+          input.versionId ?? null,
+        )
+        .input(
+          "Feedback",
+          sql.NVarChar(articleFeedbackMaxLength),
+          input.feedback ?? null,
+        )
+        .input(
+          "FeedbackLanguage",
+          sql.VarChar(2),
+          input.feedbackLanguage ?? null,
+        );
     const content = input.content;
     if (content)
       request

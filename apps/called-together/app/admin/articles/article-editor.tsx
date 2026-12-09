@@ -167,7 +167,12 @@ export function ArticleEditor({ article }: { article: ArticleEditorView }) {
   const ready =
     !csrf.pending && !csrf.error && autosave.state !== "conflict" && !busy;
   const errors = autosave.fieldErrors;
-  const problem = articleSubmitProblem(draft);
+  // A refused address stays in the field while the server keeps the previous
+  // one: submitting then would send an address the writer is not shown.
+  const problem =
+    slugError || errors.slug
+      ? "Fix the address before submitting."
+      : articleSubmitProblem(draft);
 
   const save = (next: ArticleDraftForm) => autosave.schedule(next);
   const edit = <K extends keyof ArticleDraftForm>(

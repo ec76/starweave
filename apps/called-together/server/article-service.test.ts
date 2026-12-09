@@ -388,6 +388,16 @@ describe("requesting changes", () => {
       expect(requestChanges).not.toHaveBeenCalled();
     },
   );
+  it.each([
+    ["submissionId", "Invalid submission reference."],
+    ["versionId", "Invalid Submitted Version reference."],
+  ])("names a malformed %s in its error", async (key, message) => {
+    const value = form();
+    value.set(key, "not-an-id");
+    await expect(
+      articleService(fake()).requestChanges(session(["Approver"]), value),
+    ).rejects.toMatchObject({ status: 400, message });
+  });
   it("refuses a Submission that is no longer open", async () => {
     const requestChanges = vi.fn();
     const readForReview = vi.fn(async () =>

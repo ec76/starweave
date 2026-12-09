@@ -241,3 +241,30 @@ it("records requested changes for an independent Approver", async () => {
   expect(await response.json()).toEqual({ reviewed: "request_changes" });
   expect(execute).toHaveBeenCalledTimes(2);
 });
+
+it.each([
+  ["submit", ["Approver"], { expectedRowVersion: "0x00000000000007d1" }],
+  [
+    "request_changes",
+    ["Writer"],
+    {
+      submissionId: id,
+      versionId: id,
+      feedback: "Mine",
+      feedbackLanguage: "en",
+    },
+  ],
+] as const)(
+  "refuses a direct %s POST without the role, touching no data",
+  async (action, roles, fields) => {
+    vi.mocked(requestAdminSession).mockResolvedValue({
+      id: "session",
+      actorId: "actor",
+      roles,
+    } as unknown as AdminSession);
+    const execute = vi.spyOn(sql.Request.prototype, "execute");
+    const response = await post({ action, articleId: id, ...fields });
+    expect(response.status).toBe(403);
+    expect(execute).not.toHaveBeenCalled();
+  },
+);

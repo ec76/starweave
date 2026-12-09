@@ -66,6 +66,24 @@ describe("article repository", () => {
     expect(input).toHaveBeenCalledWith("BodyJson", expect.anything(), null);
   });
 
+  it("sends only the parameters 0018 knows for draft actions, so the app can deploy before 0019", async () => {
+    const input = vi.spyOn(sql.Request.prototype, "input");
+    vi.spyOn(sql.Request.prototype, "execute").mockResolvedValue({
+      recordset: [{ id, rowVersion, slug: "", slugError: null }],
+    } as never);
+    await articles.autosave("session", id, "0x00000000000007d0", content, {
+      mode: "keep",
+    });
+    const names = input.mock.calls.map(([name]) => name);
+    for (const added of [
+      "SubmissionId",
+      "ExpectedRevisionId",
+      "Feedback",
+      "FeedbackLanguage",
+    ])
+      expect(names).not.toContain(added);
+  });
+
   it("reports a taken slug while keeping the previous one", async () => {
     vi.spyOn(sql.Request.prototype, "execute").mockResolvedValue({
       recordset: [{ id, rowVersion, slug: "old", slugError: "taken" }],

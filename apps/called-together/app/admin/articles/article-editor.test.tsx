@@ -368,3 +368,26 @@ it("keeps the Approver's feedback through edits, in its language, until the Draf
     expect(screen.queryByText(/Changes requested by/)).toBeNull(),
   );
 });
+
+it("holds Submit while the address shown is not the one saved", async () => {
+  const posts = stubServer((_, n) =>
+    saved(n + 1, "spring-appeal", {
+      slugError: "taken",
+      field: "slug",
+      error: "Another article already uses this address.",
+    }),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ArticleEditor article={complete()} />);
+  await ready();
+  await user.clear(field(/Address/));
+  await user.type(field(/Address/), "taken-address");
+  await user.tab();
+  expect(
+    await screen.findByText("Another article already uses this address."),
+  ).toBeTruthy();
+  // Submitting now would send the previous address, not the one shown.
+  expect(submitButton().disabled).toBe(true);
+  expect(screen.getByText("Fix the address before submitting.")).toBeTruthy();
+  expect(posts.every((form) => form.get("action") === "autosave")).toBe(true);
+});
