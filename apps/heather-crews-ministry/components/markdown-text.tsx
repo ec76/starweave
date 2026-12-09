@@ -1,10 +1,6 @@
 import type { ReactNode } from "react";
 import { Box, Link, Stack, Typography } from "@mui/material";
 
-/** The Markdown a republished Work is written in: blocks separated by blank
- * lines, `#` headings, `>` quotes, `-` lists and paragraphs; inline
- * `**strong**`, `*emphasis*` and `[links](https://…)`. Anything else shows
- * as plain text. Rendered as React elements, never as raw HTML. */
 export type MarkdownTextProps = { markdown: string };
 
 const inlinePattern =
@@ -84,6 +80,10 @@ function renderBlock(block: string, key: number): ReactNode {
   return <Typography key={key}>{renderInline(joinLines(lines))}</Typography>;
 }
 
+/** The Markdown a republished Work is written in: blocks separated by blank
+ * lines, `#` headings, `>` quotes, `-` lists and paragraphs; inline
+ * `**strong**`, `*emphasis*` and `[links](https://…)`. Anything else shows
+ * as plain text. Rendered as React elements, never as raw HTML. */
 export function MarkdownText({ markdown }: MarkdownTextProps) {
   const blocks = markdown
     .replace(/\r\n/g, "\n")
