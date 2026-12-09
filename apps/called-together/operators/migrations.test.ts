@@ -80,6 +80,7 @@ describe("migration files and history", () => {
       "0016_unique_author_names.sql",
       "0017_add_guest_author.sql",
       "0018_article_drafts.sql",
+      "0019_article_submissions.sql",
     ]);
     expect(new Set(files.map((file) => file.checksum)).size).toBe(files.length);
   });

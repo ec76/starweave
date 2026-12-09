@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { articleService, type ArticleRepository } from "./articles/service";
 import type { AdminSession } from "../domain/admin-auth";
-import type { ArticleDraftSave, ArticleEditorView } from "../domain/articles";
+import type {
+  ArticleDraftSave,
+  ArticleEditorView,
+  ArticleReview,
+} from "../domain/articles";
 import { AdminAccessError } from "../domain/accounts";
 import { ArticleError } from "../domain/articles";
 
@@ -22,6 +26,10 @@ const fake = (
   read: vi.fn(),
   autosave: vi.fn(),
   search: vi.fn(),
+  submit: vi.fn(),
+  reviewQueue: vi.fn(),
+  readForReview: vi.fn(),
+  requestChanges: vi.fn(),
   ...overrides,
 });
 const articleId = "11111111-1111-4111-8111-111111111111";
@@ -227,5 +235,207 @@ describe("searching articles", () => {
     await expect(
       articleService(fake()).search(session(), "", "0"),
     ).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe("submitting a draft", () => {
+  const complete = editor({
+    title: "Spring appeal",
+    summary: "A summary",
+    body: body as ArticleEditorView["body"],
+    slug: "spring-appeal",
+    rowVersion: token,
+  });
+  const form = () => {
+    const value = new FormData();
+    value.set("articleId", articleId);
+    value.set("expectedRowVersion", token.toUpperCase().replace("0X", "0x"));
+    return value;
+  };
+  it("submits exactly the Draft the writer last saw", async () => {
+    const submit = vi.fn(async () => ({
+      submissionId: "s",
+      versionId: "r",
+      rowVersion: token,
+    }));
+    const read = vi.fn(async () => complete);
+    expect(
+      await articleService(fake({ read, submit })).submit(session(), form()),
+    ).toEqual({ submissionId: "s", versionId: "r", rowVersion: token });
+    expect(submit).toHaveBeenCalledWith("session", articleId, token);
+  });
+  it("asks for a reload when the Draft changed since the writer saw it", async () => {
+    const submit = vi.fn();
+    const read = vi.fn(async () =>
+      editor({ ...complete, rowVersion: "0x00000000000007d2" }),
+    );
+    await expect(
+      articleService(fake({ read, submit })).submit(session(), form()),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(submit).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["title", { title: " " }, "Add a title."],
+    ["summary", { summary: "" }, "Add a summary."],
+    [
+      "body",
+      {
+        body: {
+          version: 1,
+          format: "called-together.rich-text",
+          content: { type: "doc", content: [{ type: "paragraph" }] },
+        },
+      },
+      "Write the article's body.",
+    ],
+    ["address", { slug: "" }, "Add an address."],
+  ] as const)("refuses a Draft without a %s", async (_, change, message) => {
+    const submit = vi.fn();
+    const read = vi.fn(async () =>
+      editor({ ...complete, ...change } as Partial<ArticleEditorView>),
+    );
+    await expect(
+      articleService(fake({ read, submit })).submit(session(), form()),
+    ).rejects.toMatchObject({ status: 400, message });
+    expect(submit).not.toHaveBeenCalled();
+  });
+  it("needs the Writer role", async () => {
+    await expect(
+      articleService(fake()).submit(session(["Approver"]), form()),
+    ).rejects.toBeInstanceOf(AdminAccessError);
+  });
+});
+
+describe("requesting changes", () => {
+  const submissionId = "2222aaaa-2222-4222-8222-22222222bbbb";
+  const versionId = "3333cccc-3333-4333-8333-33333333dddd";
+  const review = (overrides: Partial<ArticleReview> = {}) =>
+    ({
+      id: articleId,
+      ownerActorId: "owner",
+      openSubmissionId: submissionId,
+      submittedVersion: {
+        submissionId,
+        versionId,
+        submittedByActorId: "submitter",
+      },
+      contributors: [{ actorId: "contributor", name: "Contributor" }],
+      ...overrides,
+    }) as ArticleReview;
+  const form = (feedback = "  Add a closing paragraph. ") => {
+    const value = new FormData();
+    value.set("articleId", articleId);
+    value.set("submissionId", submissionId);
+    value.set("versionId", versionId);
+    value.set("feedback", feedback);
+    value.set("feedbackLanguage", "en");
+    return value;
+  };
+  it("records trimmed feedback, in its language, on exactly the Submitted Version the Approver read", async () => {
+    const requestChanges = vi.fn(async () => undefined);
+    const readForReview = vi.fn(async () => review());
+    await articleService(
+      fake({ readForReview, requestChanges }),
+    ).requestChanges(session(["Approver"]), form());
+    expect(requestChanges).toHaveBeenCalledWith("session", {
+      articleId,
+      submissionId,
+      versionId,
+      feedback: "Add a closing paragraph.",
+      feedbackLanguage: "en",
+    });
+  });
+  it("matches identifiers whatever their case, as SQL returns them in capitals", async () => {
+    const requestChanges = vi.fn(async () => undefined);
+    const readForReview = vi.fn(async () =>
+      review({
+        openSubmissionId: submissionId.toUpperCase(),
+        submittedVersion: {
+          submissionId: submissionId.toUpperCase(),
+          versionId: versionId.toUpperCase(),
+          submittedByActorId: "submitter",
+        } as ArticleReview["submittedVersion"],
+      }),
+    );
+    const value = form();
+    value.set("submissionId", submissionId.toUpperCase());
+    value.set("versionId", versionId.toUpperCase());
+    await articleService(
+      fake({ readForReview, requestChanges }),
+    ).requestChanges(session(["Approver"]), value);
+    expect(requestChanges).toHaveBeenCalled();
+  });
+  it("needs feedback", async () => {
+    const requestChanges = vi.fn();
+    await expect(
+      articleService(
+        fake({ readForReview: vi.fn(async () => review()), requestChanges }),
+      ).requestChanges(session(["Approver"]), form("   ")),
+    ).rejects.toMatchObject({ status: 400, field: "feedback" });
+    expect(requestChanges).not.toHaveBeenCalled();
+  });
+  it.each(["", "fr"])(
+    "needs the feedback's language (%j refused)",
+    async (language) => {
+      const requestChanges = vi.fn();
+      const value = form();
+      value.set("feedbackLanguage", language);
+      await expect(
+        articleService(
+          fake({ readForReview: vi.fn(async () => review()), requestChanges }),
+        ).requestChanges(session(["Approver"]), value),
+      ).rejects.toMatchObject({ status: 400, field: "feedbackLanguage" });
+      expect(requestChanges).not.toHaveBeenCalled();
+    },
+  );
+  it.each([
+    ["submissionId", "Invalid submission reference."],
+    ["versionId", "Invalid Submitted Version reference."],
+  ])("names a malformed %s in its error", async (key, message) => {
+    const value = form();
+    value.set(key, "not-an-id");
+    await expect(
+      articleService(fake()).requestChanges(session(["Approver"]), value),
+    ).rejects.toMatchObject({ status: 400, message });
+  });
+  it("refuses a Submission that is no longer open", async () => {
+    const requestChanges = vi.fn();
+    const readForReview = vi.fn(async () =>
+      review({ openSubmissionId: null, submittedVersion: null }),
+    );
+    await expect(
+      articleService(fake({ readForReview, requestChanges })).requestChanges(
+        session(["Approver"]),
+        form(),
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(requestChanges).not.toHaveBeenCalled();
+  });
+  it.each(["owner", "submitter", "contributor"])(
+    "refuses an Approver who is the %s without Administrator and Writer",
+    async (actorId) => {
+      const requestChanges = vi.fn();
+      await expect(
+        articleService(
+          fake({ readForReview: vi.fn(async () => review()), requestChanges }),
+        ).requestChanges({ ...session(["Approver"]), actorId }, form()),
+      ).rejects.toBeInstanceOf(AdminAccessError);
+      expect(requestChanges).not.toHaveBeenCalled();
+    },
+  );
+  it("lets an Administrator who is also a Writer review their own work", async () => {
+    const requestChanges = vi.fn(async () => undefined);
+    await articleService(
+      fake({ readForReview: vi.fn(async () => review()), requestChanges }),
+    ).requestChanges(
+      { ...session(["Approver", "Administrator", "Writer"]), actorId: "owner" },
+      form(),
+    );
+    expect(requestChanges).toHaveBeenCalled();
+  });
+  it("needs the Approver role", async () => {
+    await expect(
+      articleService(fake()).requestChanges(session(["Writer"]), form()),
+    ).rejects.toBeInstanceOf(AdminAccessError);
   });
 });

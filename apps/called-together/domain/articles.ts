@@ -1,4 +1,10 @@
-import type { ArticleBodyV1, ArticleLanguage, RowVersion } from "./editorial";
+import type {
+  ArticleBodyV1,
+  ArticleLanguage,
+  JsonValue,
+  RowVersion,
+} from "./editorial";
+import type { ReviewSubject } from "./accounts";
 import { FieldError } from "./field-error";
 import type { DraftStatus } from "./profiles";
 
@@ -69,8 +75,137 @@ export interface ArticleEditorView extends ArticleDraftContent {
   rowVersion: RowVersion;
   updatedAt: string;
   /** Null until first publication. */
-  published: { slug: string; title: string; publishedAt: string } | null;
+  published: ArticlePublication | null;
+  /** The Submission awaiting review; an edit withdraws it. */
+  openSubmissionId: string | null;
+  /**
+   * The Approver's feedback on the latest Submission when changes were
+   * requested; it stays through edits until the writer submits again.
+   */
+  feedback: ArticleFeedback | null;
 }
+/** What visitors see now: the Published Version's address, title and time. */
+export interface ArticlePublication {
+  slug: string;
+  title: string;
+  publishedAt: string;
+}
+export interface ArticleFeedback {
+  text: string;
+  /** The Approver may write in either language. */
+  language: ArticleLanguage;
+  reviewedBy: string;
+  decidedAt: string;
+}
+
+/** A body with text or an image; an emptied editor still holds a blank paragraph. */
+function hasContent(node: JsonValue): boolean {
+  if (Array.isArray(node)) return node.some(hasContent);
+  if (node === null || typeof node !== "object") return false;
+  if (node.type === "image") return true;
+  if (node.type === "text")
+    return typeof node.text === "string" && node.text.trim() !== "";
+  return node.content !== undefined && hasContent(node.content);
+}
+
+/**
+ * Why the Draft cannot be submitted yet, or null. A published article needs a
+ * title, summary, body (text or an image) and address; `dbo.ArticleOperation`
+ * repeats the check.
+ */
+export function articleSubmitProblem(
+  draft: Pick<ArticleDraftContent, "title" | "summary" | "body"> & {
+    slug: string;
+  },
+): string | null {
+  if (!draft.title.trim()) return "Add a title.";
+  if (!draft.summary.trim()) return "Add a summary.";
+  if (!draft.body || !hasContent(draft.body.content))
+    return "Write the article's body.";
+  if (!draft.slug.trim()) return "Add an address.";
+  return null;
+}
+
+/** After submit: the new Submission, its Submitted Version, and the Draft's new token. */
+export interface ArticleDraftSubmit {
+  submissionId: string;
+  versionId: string;
+  rowVersion: RowVersion;
+}
+
+/** An Article Submission awaiting review, as the Approvers' list shows it. */
+export interface PendingArticle {
+  id: string;
+  language: ArticleLanguage;
+  /** The Submitted Version's title. */
+  title: string;
+  authorName: string;
+  guestAuthor: boolean;
+  submissionId: string;
+  submittedBy: string;
+  submittedAt: string;
+  /** A Published Version exists, so approval (#29) would replace it. */
+  published: boolean;
+}
+
+/** The Submitted Version: the unchangeable copy of the Draft taken at submit. */
+export interface SubmittedArticleVersion extends ArticleDraftContent {
+  submissionId: string;
+  versionId: string;
+  slug: string;
+  submittedByActorId: string;
+  submittedBy: string;
+  submittedAt: string;
+}
+
+/** One Submission of an Article and what became of it. */
+export interface ArticleSubmissionRecord {
+  id: string;
+  submittedBy: string;
+  submittedAt: string;
+  decision: "approved" | "changes_requested" | null;
+  feedback: string | null;
+  feedbackLanguage: ArticleLanguage | null;
+  reviewedBy: string | null;
+  decidedAt: string | null;
+  selfReview: boolean;
+  withdrawnAt: string | null;
+}
+
+/** An Article as an Approver reviews it. */
+export interface ArticleReview {
+  id: string;
+  language: ArticleLanguage;
+  authorName: string;
+  guestAuthor: boolean;
+  /** The owning Writer's actor; null for a Guest Author. */
+  ownerActorId: string | null;
+  openSubmissionId: string | null;
+  /** The open Submission's Submitted Version; null when nothing awaits review. */
+  submittedVersion: SubmittedArticleVersion | null;
+  /** Who shaped the Submitted Version: they count as its authors (Self-approval rule). */
+  contributors: { actorId: string; name: string }[];
+  /** Newest first. */
+  submissions: ArticleSubmissionRecord[];
+  published: ArticlePublication | null;
+}
+
+/**
+ * Who authored what is under review, for `reviewIndependence`: the owner, the
+ * submitter and everyone who shaped the Submitted Version (app ADR 0002).
+ */
+export function articleReviewSubject(review: ArticleReview): ReviewSubject {
+  return {
+    ownerActorId: review.ownerActorId,
+    authorActorIds: [
+      review.submittedVersion?.submittedByActorId ?? null,
+      ...review.contributors.map((contributor) => contributor.actorId),
+    ],
+  };
+}
+
+/** Longest feedback an Approver can send (`ArticleReviewDecisions.Feedback`). */
+export const articleFeedbackMaxLength = 4000;
 
 /** After an autosave: the Draft's new token and the slug it now holds. */
 export interface ArticleDraftSave {
@@ -107,6 +242,8 @@ export type ArticleField =
   | "slug"
   | "seoDescription"
   | "sharingImageUrl"
-  | "sharingImageAlt";
+  | "sharingImageAlt"
+  | "feedback"
+  | "feedbackLanguage";
 
 export class ArticleError extends FieldError<ArticleField> {}

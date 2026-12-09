@@ -6,13 +6,17 @@ import { parseArticleBody } from "../../domain/article-body";
 import { slugMaxLength } from "../../domain/article-slugs";
 import {
   ArticleError,
+  articleFeedbackMaxLength,
   articleFieldMaxLength,
   articleSearchQueryMaxLength,
   slugErrorMessages,
   type ArticleDraftContent,
   type ArticleDraftSave,
   type ArticleEditorView,
+  type ArticleReview,
   type ArticleSearchPage,
+  type ArticleSubmissionRecord,
+  type PendingArticle,
   type SlugChange,
   type SlugError,
 } from "../../domain/articles";
@@ -29,6 +33,10 @@ interface OperationInput {
   slug?: SlugChange;
   query?: string;
   page?: number;
+  submissionId?: string;
+  versionId?: string;
+  feedback?: string;
+  feedbackLanguage?: ArticleLanguage;
 }
 const limit = articleFieldMaxLength;
 async function operation(
@@ -55,6 +63,28 @@ async function operation(
         input.query ?? null,
       )
       .input("Page", sql.Int, input.page ?? null);
+    // Review parameters (0019) go only with the review actions, so draft
+    // actions still run against 0018 while the app deploys before the migration.
+    if (input.submissionId !== undefined)
+      request
+        .input("SubmissionId", sql.UniqueIdentifier, input.submissionId)
+        // The procedure keeps its storage names (ArticleRevisions) until the
+        // rename that follows #28.
+        .input(
+          "ExpectedRevisionId",
+          sql.UniqueIdentifier,
+          input.versionId ?? null,
+        )
+        .input(
+          "Feedback",
+          sql.NVarChar(articleFeedbackMaxLength),
+          input.feedback ?? null,
+        )
+        .input(
+          "FeedbackLanguage",
+          sql.VarChar(2),
+          input.feedbackLanguage ?? null,
+        );
     const content = input.content;
     if (content)
       request
@@ -141,6 +171,16 @@ function storedBody(value: unknown) {
   }
 }
 
+const publishedOf = (row: Row) =>
+  row.publishedAt == null
+    ? null
+    : {
+        slug: textOrEmpty(row.publishedSlug),
+        title: textOrEmpty(row.publishedTitle),
+        publishedAt: isoTime(row.publishedAt),
+      };
+const timeOrNull = (value: unknown) => (value == null ? null : isoTime(value));
+
 export const articles: ArticleRepository = {
   async create(sessionId, language, authorId) {
     const result = await operation(sessionId, "create", { language, authorId });
@@ -169,13 +209,16 @@ export const articles: ArticleRepository = {
       status: row.status as DraftStatus,
       rowVersion: rowVersionOf(row.rowVersion),
       updatedAt: isoTime(row.updatedAt),
-      published:
-        row.publishedAt == null
+      published: publishedOf(row),
+      openSubmissionId: textOrNull(row.openSubmissionId),
+      feedback:
+        row.feedback == null
           ? null
           : {
-              slug: textOrEmpty(row.publishedSlug),
-              title: textOrEmpty(row.publishedTitle),
-              publishedAt: isoTime(row.publishedAt),
+              text: String(row.feedback),
+              language: row.feedbackLanguage as ArticleLanguage,
+              reviewedBy: textOrEmpty(row.feedbackBy),
+              decidedAt: isoTime(row.feedbackAt),
             },
     };
     return view;
@@ -208,5 +251,84 @@ export const articles: ArticleRepository = {
       })),
       hasMore: rows.some((row) => Boolean(row.hasMore)),
     };
+  },
+  async submit(sessionId, articleId, rowVersion) {
+    const row: Row = (
+      await operation(sessionId, "submit", { articleId, rowVersion })
+    ).recordset[0];
+    return {
+      submissionId: String(row.id),
+      versionId: String(row.versionId),
+      rowVersion: rowVersionOf(row.rowVersion),
+    };
+  },
+  async reviewQueue(sessionId): Promise<PendingArticle[]> {
+    const rows: Row[] = (await operation(sessionId, "review_list")).recordset;
+    return rows.map((row) => ({
+      id: String(row.id),
+      language: row.language as ArticleLanguage,
+      title: textOrEmpty(row.title),
+      authorName: textOrEmpty(row.authorName),
+      guestAuthor: Boolean(row.guest),
+      submissionId: String(row.submissionId),
+      submittedBy: textOrEmpty(row.submittedBy),
+      submittedAt: isoTime(row.submittedAt),
+      published: Boolean(row.published),
+    }));
+  },
+  /**
+   * Result sets: 1) the Article, 2) the open Submission's Submitted Version (empty when
+   * nothing awaits review), 3) who shaped it, 4) every Submission, newest first.
+   */
+  async readForReview(sessionId, articleId): Promise<ArticleReview | null> {
+    const sets = (await operation(sessionId, "review_read", { articleId }))
+      .recordsets as Row[][];
+    const header = sets[0]?.[0];
+    if (!header) return null;
+    const submitted = sets[1]?.[0];
+    return {
+      id: String(header.id),
+      language: header.language as ArticleLanguage,
+      authorName: textOrEmpty(header.authorName),
+      guestAuthor: Boolean(header.guest),
+      ownerActorId: textOrNull(header.ownerActorId),
+      openSubmissionId: textOrNull(header.openSubmissionId),
+      published: publishedOf(header),
+      submittedVersion: submitted
+        ? {
+            submissionId: String(submitted.submissionId),
+            versionId: String(submitted.versionId),
+            title: textOrEmpty(submitted.title),
+            summary: textOrEmpty(submitted.summary),
+            body: storedBody(submitted.bodyJson),
+            slug: textOrEmpty(submitted.slug),
+            seoDescription: textOrEmpty(submitted.seoDescription),
+            sharingImageUrl: textOrEmpty(submitted.sharingImageUrl),
+            sharingImageAlt: textOrEmpty(submitted.sharingImageAlt),
+            submittedByActorId: String(submitted.submittedByActorId),
+            submittedBy: textOrEmpty(submitted.submittedBy),
+            submittedAt: isoTime(submitted.submittedAt),
+          }
+        : null,
+      contributors: (sets[2] ?? []).map((row) => ({
+        actorId: String(row.actorId),
+        name: textOrEmpty(row.name),
+      })),
+      submissions: (sets[3] ?? []).map((row): ArticleSubmissionRecord => ({
+        id: String(row.id),
+        submittedBy: textOrEmpty(row.submittedBy),
+        submittedAt: isoTime(row.submittedAt),
+        decision: (row.decision as ArticleSubmissionRecord["decision"]) ?? null,
+        feedback: textOrNull(row.feedback),
+        feedbackLanguage: (row.feedbackLanguage as ArticleLanguage) ?? null,
+        reviewedBy: textOrNull(row.reviewedBy),
+        decidedAt: timeOrNull(row.decidedAt),
+        selfReview: Boolean(row.selfReview),
+        withdrawnAt: timeOrNull(row.withdrawnAt),
+      })),
+    };
+  },
+  async requestChanges(sessionId, decision) {
+    await operation(sessionId, "request_changes", decision);
   },
 };

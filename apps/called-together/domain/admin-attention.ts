@@ -6,9 +6,12 @@ export interface AdminAttention {
   /** The Writer's own draft has Changes requested. */
   changesRequested: boolean;
   /** Profiles with a submission awaiting review, for Approvers. */
-  awaitingReview: number;
+  profileReviews: number;
+  /** Articles with a Submission awaiting review, for Approvers (#28). */
+  articleReviews: number;
 }
 export const noAttention: AdminAttention = {
   changesRequested: false,
-  awaitingReview: 0,
+  profileReviews: 0,
+  articleReviews: 0,
 };

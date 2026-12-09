@@ -53,6 +53,8 @@ const draft: ArticleEditorView = {
   rowVersion: "0x0000000000000001",
   updatedAt: "2026-12-08T10:00:00.000Z",
   published: null,
+  openSubmissionId: null,
+  feedback: null,
 };
 const render = async () =>
   renderToStaticMarkup(await PreviewPage({ params: Promise.resolve({ id }) }));

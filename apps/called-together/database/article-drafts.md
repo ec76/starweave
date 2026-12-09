@@ -27,7 +27,9 @@ Draft.
 ## `dbo.ArticleOperation`
 
 One procedure for every article action, with the same session, role and lock
-checks as `dbo.AuthorProfileOperation`. Every action needs the Writer role.
+checks as `dbo.AuthorProfileOperation`. Every action here needs the Writer role.
+Migration 0019 adds submission and review actions: see
+[article-submissions.md](article-submissions.md).
 
 | Action     | Who                                                                           | Notes                                                                                                                                                                                  |
 | ---------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

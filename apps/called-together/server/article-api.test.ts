@@ -129,3 +129,142 @@ it("refuses anonymous search", async () => {
   const response = await GET(new Request(`${url}?q=appeal`));
   expect(response.status).toBe(401);
 });
+
+const body =
+  '{"version":1,"format":"called-together.rich-text","content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hi"}]}]}}';
+const draftRow = {
+  id,
+  language: "en",
+  authorId: id,
+  authorName: "María López",
+  guest: 0,
+  ownArticle: 1,
+  createdYear: 2027,
+  title: "Spring appeal",
+  summary: "A summary",
+  bodyJson: body,
+  slug: "spring-appeal",
+  status: "editing",
+  rowVersion,
+  updatedAt: new Date("2027-03-01T10:00:00Z"),
+};
+
+it("submits the Draft last seen and answers with the new token", async () => {
+  const submission = "22222222-2222-4222-8222-222222222222";
+  vi.spyOn(sql.Request.prototype, "execute")
+    .mockResolvedValueOnce({ recordset: [draftRow] } as never)
+    .mockResolvedValueOnce({
+      recordset: [
+        {
+          id: submission,
+          versionId: id,
+          rowVersion: Buffer.from("00000000000007d2", "hex"),
+        },
+      ],
+    } as never);
+  const response = await post({
+    action: "submit",
+    articleId: id,
+    expectedRowVersion: "0x00000000000007d1",
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    submitted: true,
+    submissionId: submission,
+    rowVersion: "0x00000000000007d2",
+  });
+});
+
+it("relays why the database refused a submission", async () => {
+  vi.spyOn(sql.Request.prototype, "execute")
+    .mockResolvedValueOnce({ recordset: [draftRow] } as never)
+    .mockRejectedValueOnce(
+      Object.assign(
+        new sql.RequestError(
+          "Nothing to submit: the draft matches the published article.",
+        ),
+        { number: 53300 },
+      ),
+    );
+  const response = await post({
+    action: "submit",
+    articleId: id,
+    expectedRowVersion: "0x00000000000007d1",
+  });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({
+    error: "Nothing to submit: the draft matches the published article.",
+  });
+});
+
+it("records requested changes for an independent Approver", async () => {
+  vi.mocked(requestAdminSession).mockResolvedValue({
+    id: "session",
+    actorId: "reviewer",
+    roles: ["Approver"],
+  } as unknown as AdminSession);
+  const submission = "22222222-2222-4222-8222-222222222222";
+  const execute = vi
+    .spyOn(sql.Request.prototype, "execute")
+    .mockResolvedValueOnce({
+      recordsets: [
+        [
+          {
+            id,
+            language: "en",
+            ownerActorId: "owner",
+            openSubmissionId: submission,
+          },
+        ],
+        [
+          {
+            submissionId: submission,
+            versionId: id,
+            submittedByActorId: "owner",
+            submittedAt: new Date("2027-03-01T10:00:00Z"),
+          },
+        ],
+        [],
+        [],
+      ],
+    } as never)
+    .mockResolvedValueOnce({ recordset: [{ id: submission }] } as never);
+  const response = await post({
+    action: "request_changes",
+    articleId: id,
+    submissionId: submission,
+    versionId: id,
+    feedback: "Add a closing paragraph.",
+    feedbackLanguage: "es",
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ reviewed: "request_changes" });
+  expect(execute).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  ["submit", ["Approver"], { expectedRowVersion: "0x00000000000007d1" }],
+  [
+    "request_changes",
+    ["Writer"],
+    {
+      submissionId: id,
+      versionId: id,
+      feedback: "Mine",
+      feedbackLanguage: "en",
+    },
+  ],
+] as const)(
+  "refuses a direct %s POST without the role, touching no data",
+  async (action, roles, fields) => {
+    vi.mocked(requestAdminSession).mockResolvedValue({
+      id: "session",
+      actorId: "actor",
+      roles,
+    } as unknown as AdminSession);
+    const execute = vi.spyOn(sql.Request.prototype, "execute");
+    const response = await post({ action, articleId: id, ...fields });
+    expect(response.status).toBe(403);
+    expect(execute).not.toHaveBeenCalled();
+  },
+);

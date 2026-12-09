@@ -81,9 +81,16 @@ _Avoid_: State, stage
 Automatically saving edits to the **Draft**. Autosaves are not kept as history.
 _Avoid_: Save (as a writer action)
 
+**Submitted Version**:
+The unchangeable copy of the **Draft** captured when a writer submits it: what
+the **Approver** reads and decides on. Shown by when it was submitted, not by
+number. The database still stores it in `ArticleRevisions` and
+`AuthorProfileRevisions` until those are renamed.
+_Avoid_: Revision, snapshot
+
 **Approved Version**:
-The unchangeable copy of the **Draft** captured in a **Submission**, once an
-**Approver** approves it. **Approved Versions** are the only history shown.
+A **Submitted Version** once an **Approver** approves it. **Approved Versions**
+are the only history shown to visitors.
 _Avoid_: Revision
 
 ## Workflow

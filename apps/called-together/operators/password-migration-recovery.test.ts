@@ -64,7 +64,7 @@ describe("read-only recovery inspection for failed password migrations", () => {
     expect(source.sql).not.toMatch(/\baccountId\s*=\s*userId\b/);
     expect(
       pendingMigrations(files, files.slice(0, 5)).map((file) => file.version),
-    ).toEqual([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    ).toEqual([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
     const batch = authApplySql("ct_password_auth_test", files);
     const executable = batch
       .slice(batch.indexOf("WHERE version = 6)"))

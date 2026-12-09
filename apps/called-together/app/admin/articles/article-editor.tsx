@@ -14,6 +14,7 @@ import {
 import {
   articleFieldMaxLength,
   articleLanguageLabel,
+  articleSubmitProblem,
   type ArticleEditorView,
   type ArticleField,
 } from "../../../domain/articles";
@@ -108,6 +109,14 @@ export function ArticleEditor({ article }: { article: ArticleEditorView }) {
   const [draft, setDraft] = useState(() => formFrom(article));
   const [status, setStatus] = useState(article.status);
   const [slugError, setSlugError] = useState("");
+  // An edit to a submitted Draft withdraws it only once the save is confirmed.
+  const [withdrawPending, setWithdrawPending] = useState(false);
+  const [withdrawn, setWithdrawn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [notice, setNotice] = useState("");
+  // Stays through edits until the writer submits again (app ADR 0002).
+  const [feedback, setFeedback] = useState(article.feedback);
   // The address the server holds now, and the writer's latest address intent.
   const serverSlug = useRef(article.slug);
   const slugIntent = useRef<{ mode: SlugMode; edit: number }>({
@@ -134,7 +143,10 @@ export function ArticleEditor({ article }: { article: ArticleEditorView }) {
       return sendArticleSave(next, mode, article.id, rowVersion);
     },
     onSaved: (body) => {
-      // Any saved edit returns Changes requested to Editing (app ADR 0002).
+      // Any saved edit withdraws an open Submission and returns Changes
+      // requested to Editing (app ADR 0002).
+      if (status === "submitted") setWithdrawn(true);
+      setWithdrawPending(false);
       setStatus("editing");
       serverSlug.current = String(body.slug ?? "");
       const { mode, edit } = sent.current;
@@ -152,8 +164,15 @@ export function ArticleEditor({ article }: { article: ArticleEditorView }) {
         setDraft((current) => ({ ...current, slug: serverSlug.current }));
     },
   });
-  const ready = !csrf.pending && !csrf.error && autosave.state !== "conflict";
+  const ready =
+    !csrf.pending && !csrf.error && autosave.state !== "conflict" && !busy;
   const errors = autosave.fieldErrors;
+  // A refused address stays in the field while the server keeps the previous
+  // one: submitting then would send an address the writer is not shown.
+  const problem =
+    slugError || errors.slug
+      ? "Fix the address before submitting."
+      : articleSubmitProblem(draft);
 
   const save = (next: ArticleDraftForm) => autosave.schedule(next);
   const edit = <K extends keyof ArticleDraftForm>(
@@ -161,6 +180,9 @@ export function ArticleEditor({ article }: { article: ArticleEditorView }) {
     value: ArticleDraftForm[K],
   ) => {
     const next = { ...draft, [key]: value };
+    setNotice("");
+    setSubmitError("");
+    if (status === "submitted") setWithdrawPending(true);
     if (key === "slug") {
       slugIntent.current = { mode: "set", edit: slugIntent.current.edit + 1 };
       setSlugError("");
@@ -178,6 +200,46 @@ export function ArticleEditor({ article }: { article: ArticleEditorView }) {
     void autosave.flush();
   };
   const flush = () => void autosave.flush();
+  /** Submits exactly what was last saved: any pending autosave goes first. */
+  const submit = async () => {
+    setBusy(true);
+    setSubmitError("");
+    setNotice("");
+    if (!(await autosave.flush())) {
+      setBusy(false);
+      setSubmitError(
+        "Your latest edits are not saved yet, so nothing was submitted.",
+      );
+      return;
+    }
+    const { rowVersion } = autosave.current();
+    const result = await sendAdminAction(
+      "/api/admin/articles",
+      {
+        action: "submit",
+        articleId: article.id,
+        expectedRowVersion: rowVersion ?? "",
+      },
+      "Article could not be submitted. Try again.",
+    );
+    setBusy(false);
+    if ("error" in result) {
+      // A stale Draft is handled like a stale autosave: reload to continue.
+      if (result.status === 409) autosave.stop(result.error);
+      else setSubmitError(result.error);
+      return;
+    }
+    autosave.adopt({
+      id: article.id,
+      rowVersion: result.body.rowVersion as RowVersion,
+    });
+    setStatus("submitted");
+    setFeedback(null);
+    setWithdrawn(false);
+    setNotice(
+      "Submitted for review. Editing again will withdraw the submission.",
+    );
+  };
   const previewHref = `/admin/articles/${article.id}/preview`;
 
   const text = (
@@ -238,6 +300,19 @@ export function ArticleEditor({ article }: { article: ArticleEditorView }) {
             <Box component="span" sx={visuallyHiddenSx}>
               Draft status: {statusLabel[status]}
             </Box>
+            {notice && <Typography>{notice}</Typography>}
+            {withdrawPending && (
+              <Typography>
+                Your edit will withdraw the submission from review once it is
+                saved.
+              </Typography>
+            )}
+            {withdrawn && status === "editing" && (
+              <Typography>
+                Your edit withdrew the submission from review. Submit again when
+                ready.
+              </Typography>
+            )}
             <SaveIndicator
               state={autosave.state}
               error={autosave.error}
@@ -245,13 +320,48 @@ export function ArticleEditor({ article }: { article: ArticleEditorView }) {
               onRetry={() => void autosave.retry()}
             />
           </Stack>
+          {status === "submitted" && !notice && !withdrawPending && (
+            <Typography>
+              An Approver will review it. Editing withdraws it from review.
+            </Typography>
+          )}
+          {feedback && status !== "submitted" && (
+            <Alert severity="warning">
+              Changes requested by {feedback.reviewedBy}:{" "}
+              <Typography
+                component="span"
+                lang={feedback.language}
+                sx={{ whiteSpace: "pre-wrap" }}
+              >
+                {feedback.text}
+              </Typography>
+            </Alert>
+          )}
           <Typography variant="body2">
             {article.published
               ? "Visitors see the published version until a new one is approved."
-              : "Visitors see nothing until a version is approved."}{" "}
-            Submitting articles for review arrives in a later update.
+              : "Visitors see nothing until a version is approved."}
           </Typography>
-          <Box>
+          {submitError && <Alert severity="error">{submitError}</Alert>}
+          {status !== "submitted" && problem && (
+            <Typography id="article-submit-help" variant="body2">
+              {problem}
+            </Typography>
+          )}
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+            <Button
+              variant="contained"
+              sx={{ minHeight: 44 }}
+              aria-describedby={
+                status !== "submitted" && problem
+                  ? "article-submit-help"
+                  : undefined
+              }
+              disabled={!ready || status === "submitted" || !!problem}
+              onClick={() => void submit()}
+            >
+              Submit for review
+            </Button>
             <Button
               variant="outlined"
               href={previewHref}
@@ -264,7 +374,7 @@ export function ArticleEditor({ article }: { article: ArticleEditorView }) {
             >
               Preview draft
             </Button>
-          </Box>
+          </Stack>
         </Stack>
       </Paper>
       {csrf.error && (

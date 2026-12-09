@@ -312,7 +312,11 @@ it("names what needs attention in the navigation links, not by colour alone", ()
         section="dashboard"
         roles={["Writer", "Approver"]}
         accountName="Ada Admin"
-        attention={{ changesRequested: true, awaitingReview: 3 }}
+        attention={{
+          changesRequested: true,
+          profileReviews: 3,
+          articleReviews: 2,
+        }}
       >
         {null}
       </AdminShell>
@@ -327,6 +331,9 @@ it("names what needs attention in the navigation links, not by colour alone", ()
   expect(
     within(nav).getByRole("link", { name: "Profile reviews, 3 awaiting" }),
   ).toBeTruthy();
+  expect(
+    within(nav).getByRole("link", { name: "Article reviews, 2 awaiting" }),
+  ).toBeTruthy();
 });
 
 it("keeps plain link names when nothing needs attention", () => {
@@ -336,7 +343,11 @@ it("keeps plain link names when nothing needs attention", () => {
         section="dashboard"
         roles={["Writer", "Approver"]}
         accountName="Ada Admin"
-        attention={{ changesRequested: false, awaitingReview: 0 }}
+        attention={{
+          changesRequested: false,
+          profileReviews: 0,
+          articleReviews: 0,
+        }}
       >
         {null}
       </AdminShell>
@@ -348,5 +359,8 @@ it("keeps plain link names when nothing needs attention", () => {
   ).toBeTruthy();
   expect(
     within(nav).getByRole("link", { name: "Profile reviews" }),
+  ).toBeTruthy();
+  expect(
+    within(nav).getByRole("link", { name: "Article reviews" }),
   ).toBeTruthy();
 });

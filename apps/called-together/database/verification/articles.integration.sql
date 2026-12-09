@@ -1,4 +1,4 @@
--- OPT-IN ONLY (#27). Run on a dedicated, migrated disposable database with no
+-- OPT-IN ONLY (#27, #28). Run on a dedicated, migrated disposable database with no
 -- Article Drafts yet: an empty one, or one where only profiles.integration.sql
 -- has run. This fixture COMMITS fictional accounts/content so rejected
 -- operations can roll back independently. Retain the database for inspection;
@@ -176,7 +176,7 @@ SELECT @profileSubmission=OpenProfileSubmissionId,@profileRevision=LatestProfile
 EXEC dbo.AuthorProfileOperation @SessionId=@approverSession,@Action='approve',@ProfileId=@writerAuthor,@SubmissionId=@profileSubmission,@ExpectedRevisionId=@profileRevision;
 DECLARE @revision uniqueidentifier=NEWID();
 INSERT dbo.ArticleRevisions(Id,ArticleId,RevisionNumber,Title,Summary,BodyJson,CreatedByActorId,Status,SubmittedByActorId,SubmittedAt)
- VALUES(@revision,@article,1,N'Published spring appeal',N'A summary',N'{"version":1,"format":"called-together.rich-text","content":{"type":"doc","content":[]}}',
+ VALUES(@revision,@article,1,N'Published spring appeal',N'A summary',N'{"version":1,"format":"called-together.rich-text","content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Spring"}]}]}}',
   CONVERT(uniqueidentifier,@writer),'approved',CONVERT(uniqueidentifier,@writer),SYSUTCDATETIME());
 UPDATE dbo.Articles SET Slug='spring-appeal',PublishedRevisionId=@revision,FirstPublishedAt=SYSUTCDATETIME(),PublishedAt=SYSUTCDATETIME() WHERE Id=@article;
 INSERT @saved(id,rowVersion,slug,slugError) EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='autosave',@ArticleId=@article,
@@ -231,4 +231,217 @@ BEGIN TRY
  EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='read',@ArticleId=@second;
  THROW 53625,'An archived Article was opened.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
-PRINT 'Article draft verification passed.';
+
+-- #28: Submissions and review. @article is published ('spring-appeal'); its
+-- Draft holds only a title.
+DECLARE @allSession nvarchar(36),@all nvarchar(36),@body nvarchar(max)=N'{"version":1,"format":"called-together.rich-text","content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Spring"}]}]}}',
+ @submission uniqueidentifier,@snapshot uniqueidentifier,@firstSubmission uniqueidentifier,@firstSnapshot uniqueidentifier,@own uniqueidentifier,@ownToken binary(8);
+DECLARE @submitted TABLE(n int IDENTITY,id uniqueidentifier,versionId uniqueidentifier,rowVersion binary(8));
+DECLARE @pending TABLE(id uniqueidentifier,language varchar(2),title nvarchar(300),authorName nvarchar(200),guest bit,
+ submissionId uniqueidentifier,submittedBy nvarchar(200),submittedAt datetime2(3),published bit);
+DECLARE @opened TABLE(id uniqueidentifier,language varchar(2),authorId uniqueidentifier,authorName nvarchar(200),guest bit,ownArticle bit,createdYear int,
+ title nvarchar(300),summary nvarchar(2000),bodyJson nvarchar(max),slug varchar(160),seoDescription nvarchar(500),sharingImageUrl nvarchar(2048),
+ sharingImageAlt nvarchar(500),status varchar(20),rowVersion binary(8),updatedAt datetime2(3),publishedSlug varchar(160),publishedTitle nvarchar(300),
+ publishedAt datetime2(3),openSubmissionId uniqueidentifier,feedback nvarchar(4000),feedbackLanguage varchar(2),feedbackBy nvarchar(200),
+ feedbackAt datetime2(3));
+SELECT @all=id,@allSession=sessionId FROM @people WHERE mask=7;
+
+-- Submit needs a title, summary, body and address, and the Draft last seen.
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='submit',@ArticleId=@article,@ExpectedRowVersion=@token;
+ THROW 53628,'An incomplete Draft was submitted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53300 THROW; END CATCH;
+-- An emptied editor's blank paragraph is not a body.
+INSERT @saved(id,rowVersion,slug,slugError) EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='autosave',@ArticleId=@article,
+ @ExpectedRowVersion=@token,@Title=N'Blank body',@Summary=N'A summary',@SlugMode='set',@Slug='spring-appeal',
+ @BodyJson=N'{"version":1,"format":"called-together.rich-text","content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":" "}]}]}}';
+SELECT TOP(1) @token=rowVersion FROM @saved ORDER BY n DESC;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='submit',@ArticleId=@article,@ExpectedRowVersion=@token;
+ THROW 53646,'A blank body was submitted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53300 THROW; END CATCH;
+-- A Draft identical to the Published Version has nothing to submit.
+INSERT @saved(id,rowVersion,slug,slugError) EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='autosave',@ArticleId=@article,
+ @ExpectedRowVersion=@token,@Title=N'Published spring appeal',@Summary=N'A summary',@BodyJson=@body,@SlugMode='set',@Slug='spring-appeal';
+SELECT TOP(1) @token=rowVersion FROM @saved ORDER BY n DESC;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='submit',@ArticleId=@article,@ExpectedRowVersion=@token;
+ THROW 53630,'A Draft identical to the Published Version was submitted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53300 THROW; END CATCH;
+-- The Administrator with every role edits too, so becomes a Draft Contributor.
+INSERT @saved(id,rowVersion,slug,slugError) EXEC dbo.ArticleOperation @SessionId=@allSession,@Action='autosave',@ArticleId=@article,
+ @ExpectedRowVersion=@token,@Title=N'Spring appeal, revised',@Summary=N'A summary',@BodyJson=@body,@SlugMode='keep';
+SELECT TOP(1) @token=rowVersion FROM @saved ORDER BY n DESC;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='submit',@ArticleId=@article,@ExpectedRowVersion=@stale;
+ THROW 53629,'A stale Draft was submitted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53309 THROW; END CATCH;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@approverSession,@Action='submit',@ArticleId=@article,@ExpectedRowVersion=@token;
+ THROW 53631,'An Approver without Writer submitted an Article.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+
+-- Submit: an unchangeable snapshot (slug included), a Submission with the
+-- Draft Contributors, the Draft in Submitted and an article_submitted event.
+INSERT @submitted(id,versionId,rowVersion) EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='submit',@ArticleId=@article,@ExpectedRowVersion=@token;
+SELECT @firstSubmission=id,@firstSnapshot=versionId,@token=rowVersion FROM @submitted WHERE n=1;
+IF NOT EXISTS(SELECT 1 FROM dbo.ArticleRevisions WHERE Id=@firstSnapshot AND ArticleId=@article AND RevisionNumber=2 AND Status='submitted'
+  AND Title=N'Spring appeal, revised' AND Summary=N'A summary' AND BodyJson=@body AND Slug='spring-appeal'
+  AND SubmittedByActorId=CONVERT(uniqueidentifier,@writer))
+ OR NOT EXISTS(SELECT 1 FROM dbo.ArticleSubmissions WHERE Id=@firstSubmission AND ArticleId=@article AND RevisionId=@firstSnapshot)
+ OR (SELECT COUNT(*) FROM dbo.ArticleSubmissionContributors WHERE SubmissionId=@firstSubmission
+   AND ActorId IN (CONVERT(uniqueidentifier,@writer),CONVERT(uniqueidentifier,@all)))<>2
+ OR NOT EXISTS(SELECT 1 FROM dbo.Articles WHERE Id=@article AND OpenSubmissionId=@firstSubmission AND PublishedRevisionId=@revision)
+ OR NOT EXISTS(SELECT 1 FROM dbo.ArticleDrafts WHERE ArticleId=@article AND Status='submitted' AND RowVersion=@token)
+ OR NOT EXISTS(SELECT 1 FROM dbo.ActivityEvents WHERE EventType='article_submitted' AND ArticleId=@article AND RevisionId=@firstSnapshot
+   AND CorrelationId=@firstSubmission AND ActingAccountId=@writer)
+ THROW 53633,'Submit did not snapshot the Draft into an open Submission.',1;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='submit',@ArticleId=@article,@ExpectedRowVersion=@token;
+ THROW 53634,'An Article was submitted twice.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53309 THROW; END CATCH;
+
+-- Approvers list open Submissions; Writers cannot.
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='review_list';
+ THROW 53632,'A Writer without Approver listed Submissions.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='review_read',@ArticleId=@article;
+ THROW 53632,'A Writer without Approver read a Submission for review.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+INSERT @pending EXEC dbo.ArticleOperation @SessionId=@approverSession,@Action='review_list';
+IF (SELECT COUNT(*) FROM @pending)<>1 OR NOT EXISTS(SELECT 1 FROM @pending WHERE id=@article AND submissionId=@firstSubmission
+  AND title=N'Spring appeal, revised' AND authorName=N'María López' AND published=1 AND guest=0)
+ THROW 53635,'The review list did not show exactly the open Submission.',1;
+EXEC dbo.ArticleOperation @SessionId=@approverSession,@Action='review_read',@ArticleId=@article;
+
+-- Any edit withdraws the open Submission, which then cannot be decided.
+INSERT @saved(id,rowVersion,slug,slugError) EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='autosave',@ArticleId=@article,
+ @ExpectedRowVersion=@token,@Title=N'Spring appeal, revised again',@Summary=N'A summary',@BodyJson=@body,@SlugMode='keep';
+SELECT TOP(1) @token=rowVersion FROM @saved ORDER BY n DESC;
+IF NOT EXISTS(SELECT 1 FROM dbo.ArticleSubmissionWithdrawals WHERE SubmissionId=@firstSubmission AND ArticleId=@article AND Reason='edited'
+  AND WithdrawnByActorId=CONVERT(uniqueidentifier,@writer))
+ OR NOT EXISTS(SELECT 1 FROM dbo.Articles WHERE Id=@article AND OpenSubmissionId IS NULL)
+ OR NOT EXISTS(SELECT 1 FROM dbo.ArticleDrafts WHERE ArticleId=@article AND Status='editing')
+ OR NOT EXISTS(SELECT 1 FROM dbo.ActivityEvents WHERE EventType='article_withdrawn' AND ArticleId=@article AND RevisionId=@firstSnapshot AND CorrelationId=@firstSubmission)
+ OR NOT EXISTS(SELECT 1 FROM dbo.ArticleRevisions WHERE Id=@firstSnapshot AND Title=N'Spring appeal, revised')
+ THROW 53640,'An edit did not withdraw the open Submission.',1;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@approverSession,@Action='request_changes',@ArticleId=@article,@SubmissionId=@firstSubmission,
+  @ExpectedRevisionId=@firstSnapshot,@Feedback=N'Too late';
+ THROW 53641,'A withdrawn Submission was decided.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53309 THROW; END CATCH;
+
+-- Resubmit takes a new snapshot; only it can be decided, with feedback, by an Approver.
+DELETE @submitted;
+INSERT @submitted(id,versionId,rowVersion) EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='submit',@ArticleId=@article,@ExpectedRowVersion=@token;
+SELECT @submission=id,@snapshot=versionId,@token=rowVersion FROM @submitted;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@adminWriterSession,@Action='request_changes',@ArticleId=@article,@SubmissionId=@submission,
+  @ExpectedRevisionId=@snapshot,@Feedback=N'Not an Approver';
+ THROW 53639,'A non-Approver requested changes.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@approverSession,@Action='request_changes',@ArticleId=@article,@SubmissionId=@submission,
+  @ExpectedRevisionId=@firstSnapshot,@Feedback=N'Wrong version';
+ THROW 53638,'Changes were requested on a version the Approver did not read.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53309 THROW; END CATCH;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@approverSession,@Action='request_changes',@ArticleId=@article,@SubmissionId=@submission,
+  @ExpectedRevisionId=@snapshot,@Feedback=N'   ';
+ THROW 53637,'Changes were requested without feedback.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53300 THROW; END CATCH;
+EXEC dbo.ArticleOperation @SessionId=@approverSession,@Action='request_changes',@ArticleId=@article,@SubmissionId=@submission,
+ @ExpectedRevisionId=@snapshot,@Feedback=N'  Add a closing paragraph. ';
+IF NOT EXISTS(SELECT 1 FROM dbo.ArticleReviewDecisions WHERE SubmissionId=@submission AND Decision='changes_requested'
+  AND Feedback=N'Add a closing paragraph.' AND FeedbackLanguage='es' AND SelfReview=0)
+ OR NOT EXISTS(SELECT 1 FROM dbo.Articles WHERE Id=@article AND OpenSubmissionId IS NULL)
+ OR NOT EXISTS(SELECT 1 FROM dbo.ArticleDrafts WHERE ArticleId=@article AND Status='changes_requested' AND RowVersion<>@token)
+ OR NOT EXISTS(SELECT 1 FROM dbo.ActivityEvents WHERE EventType='changes_requested' AND ArticleId=@article AND RevisionId=@snapshot AND CorrelationId=@submission)
+ THROW 53642,'Request changes did not close the Submission with feedback.',1;
+-- The writer reads the feedback (in the article's language by default) with
+-- the Draft, through edits, until they submit again. The decision changed the
+-- Draft's status, so an open editor reloads first.
+INSERT @opened EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='read',@ArticleId=@article;
+SELECT @token=rowVersion FROM @opened;
+IF NOT EXISTS(SELECT 1 FROM @opened WHERE status='changes_requested' AND feedback=N'Add a closing paragraph.' AND feedbackLanguage='es'
+  AND openSubmissionId IS NULL AND feedbackAt IS NOT NULL)
+ THROW 53643,'The writer did not see the requested changes.',1;
+INSERT @saved(id,rowVersion,slug,slugError) EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='autosave',@ArticleId=@article,
+ @ExpectedRowVersion=@token,@Title=N'Spring appeal, final',@Summary=N'A summary',@BodyJson=@body,@SlugMode='keep';
+SELECT TOP(1) @token=rowVersion FROM @saved ORDER BY n DESC;
+DELETE @opened;
+INSERT @opened EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='read',@ArticleId=@article;
+IF NOT EXISTS(SELECT 1 FROM @opened WHERE status='editing' AND feedback=N'Add a closing paragraph.')
+ OR EXISTS(SELECT 1 FROM dbo.ArticleSubmissionWithdrawals WHERE SubmissionId=@submission)
+ THROW 53643,'Feedback disappeared when the Draft was edited.',1;
+
+-- Self-review: a Draft Contributor needs Administrator and Writer and is
+-- recorded; an owner who is only Writer and Approver is refused.
+DELETE @submitted;
+INSERT @submitted(id,versionId,rowVersion) EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='submit',@ArticleId=@article,@ExpectedRowVersion=@token;
+SELECT @submission=id,@snapshot=versionId,@token=rowVersion FROM @submitted;
+DELETE @opened;
+INSERT @opened EXEC dbo.ArticleOperation @SessionId=@writerSession,@Action='read',@ArticleId=@article;
+IF NOT EXISTS(SELECT 1 FROM @opened WHERE status='submitted' AND feedback IS NULL)
+ THROW 53643,'Feedback stayed after the Draft was submitted again.',1;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@allSession,@Action='request_changes',@ArticleId=@article,@SubmissionId=@submission,
+  @ExpectedRevisionId=@snapshot,@Feedback=N'Shorter title',@FeedbackLanguage='fr';
+ THROW 53647,'Feedback in an unsupported language was accepted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53300 THROW; END CATCH;
+EXEC dbo.ArticleOperation @SessionId=@allSession,@Action='request_changes',@ArticleId=@article,@SubmissionId=@submission,
+ @ExpectedRevisionId=@snapshot,@Feedback=N'Shorter title',@FeedbackLanguage='en';
+IF NOT EXISTS(SELECT 1 FROM dbo.ArticleReviewDecisions WHERE SubmissionId=@submission AND SelfReview=1 AND FeedbackLanguage='en')
+ THROW 53636,'A contributing Administrator''s review was not recorded as Self-review.',1;
+DELETE @created;
+INSERT @created EXEC dbo.ArticleOperation @SessionId=@otherSession,@Action='create',@Language='en';
+SELECT @own=id,@ownToken=rowVersion FROM @created;
+DELETE @saved;
+INSERT @saved(id,rowVersion,slug,slugError) EXEC dbo.ArticleOperation @SessionId=@otherSession,@Action='autosave',@ArticleId=@own,
+ @ExpectedRowVersion=@ownToken,@Title=N'Own appeal',@Summary=N'A summary',@BodyJson=@body,@SlugMode='set',@Slug='own-appeal';
+SELECT @ownToken=rowVersion FROM @saved;
+DELETE @submitted;
+INSERT @submitted(id,versionId,rowVersion) EXEC dbo.ArticleOperation @SessionId=@otherSession,@Action='submit',@ArticleId=@own,@ExpectedRowVersion=@ownToken;
+SELECT @submission=id,@snapshot=versionId FROM @submitted;
+BEGIN TRY
+ EXEC dbo.ArticleOperation @SessionId=@otherSession,@Action='request_changes',@ArticleId=@own,@SubmissionId=@submission,
+  @ExpectedRevisionId=@snapshot,@Feedback=N'My own';
+ THROW 53636,'An owner without Administrator reviewed their own Article.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
+
+-- History is append-only; a submitted snapshot keeps its content (only its
+-- Status may change, at approval).
+BEGIN TRY
+ UPDATE dbo.ArticleRevisions SET Title=N'Rewritten' WHERE Id=@firstSnapshot;
+ THROW 53644,'Submitted content was overwritten.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53320 THROW; END CATCH;
+BEGIN TRY
+ UPDATE dbo.ArticleRevisions SET Slug='rewritten' WHERE Id=@firstSnapshot;
+ THROW 53644,'A submitted address was overwritten.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53320 THROW; END CATCH;
+BEGIN TRANSACTION;
+UPDATE dbo.ArticleRevisions SET Status='approved' WHERE Id=@firstSnapshot;
+ROLLBACK;
+BEGIN TRY
+ UPDATE dbo.ArticleSubmissions SET SubmittedByName=N'Rewritten' WHERE Id=@firstSubmission;
+ THROW 53644,'A Submission was changed.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53320 THROW; END CATCH;
+BEGIN TRY
+ DELETE dbo.ArticleSubmissionWithdrawals WHERE SubmissionId=@firstSubmission;
+ THROW 53644,'A withdrawal was deleted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53320 THROW; END CATCH;
+BEGIN TRY
+ DELETE dbo.ArticleSubmissionContributors WHERE SubmissionId=@firstSubmission;
+ THROW 53644,'Submission contributors were deleted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53320 THROW; END CATCH;
+BEGIN TRY
+ UPDATE dbo.ArticleReviewDecisions SET Feedback=N'Rewritten';
+ THROW 53644,'A review decision was changed.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>53320 THROW; END CATCH;
+-- Submitting and reviewing publish nothing.
+IF NOT EXISTS(SELECT 1 FROM dbo.PublicArticles WHERE ArticleId=@article AND Title=N'Published spring appeal')
+ OR EXISTS(SELECT 1 FROM dbo.PublicArticles p JOIN dbo.ArticleDrafts d ON d.ArticleId=p.ArticleId WHERE p.ArticleId<>@article)
+ THROW 53645,'A Submission reached the public view.',1;
+PRINT 'Article draft and submission verification passed.';
