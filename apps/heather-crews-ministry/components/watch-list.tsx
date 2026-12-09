@@ -10,7 +10,7 @@ import {
   Typography,
 } from "@mui/material";
 import { SiteAnchor } from "@repo/ui/site-anchor";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Recording, Series, WatchItem } from "../catalogue/catalogue";
 import { filterByTopic, type Topic } from "../catalogue/topic-filter";
 import {
@@ -20,6 +20,7 @@ import {
 } from "../formatting/formatting";
 import { GivenAtLine } from "./given-at";
 import { PlayGlyph, RecordingPlayer } from "./recording-player";
+import { useHydrated } from "./use-hydrated";
 
 /** A Watch item or a Series, with its Recording's self-hosted still if it
  * has one (a Series shows its first part's); Devotionals and Interviews show
@@ -60,18 +61,6 @@ function seriesTopics(series: Series): Topic[] {
 
 /** How many cards a collapsed category shows: one row on a wide screen. */
 const collapsedCount = 3;
-
-const noSubscription = () => () => {};
-
-/** True once React runs in the browser; false while rendering the static
- * page, so the controls (which need JavaScript) are left out of the HTML. */
-function useHydrated() {
-  return useSyncExternalStore(
-    noSubscription,
-    () => true,
-    () => false,
-  );
-}
 
 /**
  * Watch items as cards in their categories, under one Topic filter. Each
