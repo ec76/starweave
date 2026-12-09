@@ -21,4 +21,18 @@ describe("loadCatalogue", () => {
       "his-label-said-thankful-fredericksburg-2022",
     ]);
   });
+
+  it("follows the 2019 camp meeting Series through its five Presentations in order", () => {
+    const series = loadCatalogue().series(
+      "devotional-life-of-early-adventists",
+    );
+
+    expect(series?.parts.map(({ kind, date }) => `${kind} ${date}`)).toEqual([
+      "presentation 2019-07-08",
+      "presentation 2019-07-09",
+      "presentation 2019-07-10",
+      "presentation 2019-07-11",
+      "presentation 2019-07-12",
+    ]);
+  });
 });

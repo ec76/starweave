@@ -70,6 +70,8 @@ export function loadCatalogue(): Catalogue {
     works: readKind("works"),
     workTexts: readTexts("works"),
     devotionals: readKind("devotionals"),
+    presentations: readKind("presentations"),
+    series: readKind("series"),
     photos: readKind("photos"),
     positions: readKind("positions"),
     coverage: readKind("coverage"),

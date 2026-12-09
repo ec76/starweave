@@ -8,9 +8,15 @@ const application = path.resolve(
 );
 const out = path.join(application, "out");
 
-/** The parsed JSON content files of a kind, such as `sermons`. */
+/** The parsed JSON content files of a kind, such as `sermons`; none when
+ * the kind has no folder yet. */
 async function readContent(kind) {
   const folder = path.join(application, "content", kind);
+  try {
+    await access(folder);
+  } catch {
+    return [];
+  }
   return Promise.all(
     (await readdir(folder))
       .filter((name) => name.endsWith(".json"))
@@ -21,6 +27,10 @@ async function readContent(kind) {
 }
 
 const sermonSlugs = (await readContent("sermons")).map(({ slug }) => slug);
+const presentationSlugs = (await readContent("presentations")).map(
+  ({ slug }) => slug,
+);
+const seriesSlugs = (await readContent("series")).map(({ slug }) => slug);
 /** Only republished Works (those with their own text) have a page. */
 const republishedWorkSlugs = (await readContent("works"))
   .filter((work) => work.text !== undefined)
@@ -32,6 +42,8 @@ const expectedPages = [
   "read.html",
   "about.html",
   ...sermonSlugs.map((slug) => `sermons/${slug}.html`),
+  ...presentationSlugs.map((slug) => `presentations/${slug}.html`),
+  ...seriesSlugs.map((slug) => `series/${slug}.html`),
   ...republishedWorkSlugs.map((slug) => `read/${slug}.html`),
   // Each photo's full-width file, resized before the build.
   ...(await readContent("photos")).map(
