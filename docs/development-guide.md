@@ -686,6 +686,8 @@ own navigation and copyright in `apps/called-together/app/site-layout.tsx`.
 
 - Add experimentation/test pages, layouts, and app-specific UI in `apps/web/app`.
 - Add ministry pages, content, components, and theme in `apps/called-together/app`.
+- Add Pastoral Pointers pages in `apps/heather-crews-ministry/app`, content JSON in
+  `content/<kind>/`, its schema and queries in `catalogue/`, and UI in `components/`.
 - Add reusable React components, the shared Material UI theme, and its provider
   in `packages/ui/src`.
 - Add component stories beside their components in `packages/ui/src` using the
