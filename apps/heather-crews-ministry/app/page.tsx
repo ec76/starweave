@@ -6,7 +6,7 @@ import type { Photo } from "../catalogue/catalogue";
 import { loadCatalogue } from "../catalogue/load-catalogue";
 import { ButtonLink } from "../components/button-link";
 import { MarkdownText } from "../components/markdown-text";
-import { SermonOccasion } from "../components/sermon-occasion";
+import { GivenAtLine } from "../components/given-at";
 import { SitePhoto } from "../components/site-photo";
 import { navy } from "../components/site-theme";
 import { JsonLd } from "../components/json-ld";
@@ -224,7 +224,7 @@ export default function Home() {
                 >
                   {sermon.title}
                 </SiteAnchor>
-                <SermonOccasion sermon={sermon} variant="body2" />
+                <GivenAtLine given={sermon} variant="body2" />
               </Box>
             ))}
           </Stack>

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Box, Stack, Typography } from "@mui/material";
 import { SiteAnchor } from "@repo/ui/site-anchor";
 import { loadCatalogue } from "../../../catalogue/load-catalogue";
-import { SermonOccasion } from "../../../components/sermon-occasion";
+import { GivenAtLine } from "../../../components/given-at";
 import { seriesPartPath } from "../../../components/series-navigation";
 import { pageMetadata, recordingShareImage } from "../../../seo/page-metadata";
 import { preacherName } from "../../../site";
@@ -61,7 +61,7 @@ export default async function SeriesPage({ params }: SeriesPageProps) {
             >
               {part.title}
             </SiteAnchor>
-            <SermonOccasion sermon={part} variant="body2" />
+            <GivenAtLine given={part} variant="body2" />
           </Box>
         ))}
       </Stack>

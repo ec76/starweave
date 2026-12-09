@@ -6,7 +6,7 @@ import type { CopyName, Photo } from "../../catalogue/catalogue";
 import { loadCatalogue } from "../../catalogue/load-catalogue";
 import { formatLocation } from "../../formatting/formatting";
 import { MarkdownText } from "../../components/markdown-text";
-import { SermonOccasion } from "../../components/sermon-occasion";
+import { GivenAtLine } from "../../components/given-at";
 import { SitePhoto } from "../../components/site-photo";
 import { red } from "../../components/site-theme";
 import { inviteAddress, inviteMailto } from "../../invite/invite-email";
@@ -184,7 +184,7 @@ export default function InvitePage() {
                 >
                   {sermon.title}
                 </SiteAnchor>
-                <SermonOccasion sermon={sermon} variant="body2" />
+                <GivenAtLine given={sermon} variant="body2" />
               </Box>
             ))}
           </Stack>

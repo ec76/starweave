@@ -12,7 +12,7 @@ import {
   recordingShareImage,
 } from "../../../seo/page-metadata";
 import { videoObject } from "../../../seo/structured-data";
-import { SermonOccasion } from "../../../components/sermon-occasion";
+import { GivenAtLine } from "../../../components/given-at";
 import { OtherRecordings } from "../../../components/other-recordings";
 import { RecordingPlayer } from "../../../components/recording-player";
 import { SeriesNavigation } from "../../../components/series-navigation";
@@ -55,7 +55,7 @@ export default async function SermonPage({ params }: SermonPageProps) {
   const sermon = catalogue.sermon((await params).slug);
   if (!sermon) notFound();
   const recording = catalogue.primaryRecording(sermon);
-  const otherOccasions = catalogue.alsoPreachedAt(sermon);
+  const otherDeliveries = catalogue.alsoPreachedAt(sermon);
   const place = catalogue.seriesPlace({ kind: "sermon", slug: sermon.slug });
 
   return (
@@ -73,7 +73,7 @@ export default async function SermonPage({ params }: SermonPageProps) {
         <Typography component="h1" variant="h3">
           {sermon.title}
         </Typography>
-        <SermonOccasion sermon={sermon} />
+        <GivenAtLine given={sermon} />
         {sermon.scripturePassages.length > 0 && (
           <Typography>
             <Box component="span" sx={{ fontWeight: 600 }}>
@@ -99,7 +99,7 @@ export default async function SermonPage({ params }: SermonPageProps) {
           primaryLanguage={recording.language}
         />
       </Stack>
-      {otherOccasions.length > 0 && (
+      {otherDeliveries.length > 0 && (
         <Box component="section" aria-labelledby="also-preached-at-heading">
           <Typography
             id="also-preached-at-heading"
@@ -114,7 +114,7 @@ export default async function SermonPage({ params }: SermonPageProps) {
             spacing={1}
             sx={{ listStyle: "none", p: 0, m: 0 }}
           >
-            {otherOccasions.map((other) => (
+            {otherDeliveries.map((other) => (
               <Box component="li" key={other.slug}>
                 <SiteAnchor
                   href={`/sermons/${other.slug}`}
@@ -122,7 +122,7 @@ export default async function SermonPage({ params }: SermonPageProps) {
                 >
                   {other.event?.name ?? other.location.name}
                 </SiteAnchor>
-                <SermonOccasion sermon={other} variant="body2" />
+                <GivenAtLine given={other} variant="body2" />
               </Box>
             ))}
           </Stack>

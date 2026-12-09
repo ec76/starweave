@@ -13,7 +13,7 @@ import { useState, useSyncExternalStore } from "react";
 import type { WatchItem } from "../catalogue/catalogue";
 import { filterByTopic, type Topic } from "../catalogue/topic-filter";
 import { formatDate } from "../formatting/formatting";
-import { SermonOccasion } from "./sermon-occasion";
+import { GivenAtLine } from "./given-at";
 import { RecordingPlayer } from "./recording-player";
 
 export type WatchListProps = {
@@ -129,7 +129,7 @@ function WatchItemSummary({ item }: { item: WatchItem }) {
           >
             {item.title}
           </SiteAnchor>
-          <SermonOccasion sermon={item} variant="body2" />
+          <GivenAtLine given={item} variant="body2" />
         </>
       );
     case "devotional":

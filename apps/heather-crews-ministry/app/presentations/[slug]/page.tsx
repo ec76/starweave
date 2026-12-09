@@ -10,7 +10,7 @@ import {
   recordingShareImage,
 } from "../../../seo/page-metadata";
 import { videoObject } from "../../../seo/structured-data";
-import { SermonOccasion } from "../../../components/sermon-occasion";
+import { GivenAtLine } from "../../../components/given-at";
 import { OtherRecordings } from "../../../components/other-recordings";
 import { RecordingPlayer } from "../../../components/recording-player";
 import { SeriesNavigation } from "../../../components/series-navigation";
@@ -76,7 +76,7 @@ export default async function PresentationPage({
         <Typography component="h1" variant="h3">
           {presentation.title}
         </Typography>
-        <SermonOccasion sermon={presentation} />
+        <GivenAtLine given={presentation} />
         {presentation.topics.length > 0 && (
           <Typography>
             <Box component="span" sx={{ fontWeight: 600 }}>

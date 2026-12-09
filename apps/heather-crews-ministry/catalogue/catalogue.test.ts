@@ -212,7 +212,7 @@ describe("content catalogue", () => {
     });
   });
 
-  it("links a Sermon to other occasions with the same title, ignoring case and punctuation", () => {
+  it("links a Sermon to the other times it was preached under the same title, ignoring case and punctuation", () => {
     const catalogue = createCatalogue(
       source({
         sermons: [
