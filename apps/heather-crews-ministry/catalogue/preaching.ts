@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   parseFiles,
+  partialDateSchema,
   reportIssues,
   slugSchema,
   type ContentFile,
@@ -8,7 +9,7 @@ import {
 import type { Photo } from "./about";
 import type { Topic } from "./topic-filter";
 
-/** Sermons, Presentations, Series and Devotionals: what Watch lists, with
+/** Sermons, Presentations, Series, Devotionals and Interviews: what Watch lists, with
  * the Topics, Locations, Events and Recordings they refer to. */
 
 const topicSchema = z.object({ slug: slugSchema, name: z.string().min(1) });
@@ -109,6 +110,16 @@ const devotionalSchema = z.strictObject({
   recording: recordingSchema,
 });
 
+/** An Interview is hosted by someone else (its outlet), so it has no
+ * Location or Topics, and its date may be partial like a Work's. */
+const interviewSchema = z.strictObject({
+  slug: slugSchema,
+  title: z.string().min(1),
+  date: partialDateSchema,
+  outlet: z.string().min(1),
+  recordings: z.array(recordingSchema).min(1),
+});
+
 export type Location = z.infer<typeof locationSchema>;
 export type Event = z.infer<typeof eventSchema>;
 export type Recording = z.infer<typeof recordingSchema>;
@@ -152,6 +163,7 @@ export type SeriesPlace = {
 };
 
 export type Devotional = z.infer<typeof devotionalSchema>;
+export type Interview = z.infer<typeof interviewSchema>;
 
 /** Anything with Recordings: a Sermon or a Presentation. */
 export type Recorded = { recordings: Recording[] };
@@ -261,6 +273,16 @@ export function parseDevotionals(
   problems: string[],
 ): Devotional[] {
   return parseFiles(files, devotionalSchema, problems)
+    .map(({ value }) => value)
+    .sort(newestFirst);
+}
+
+/** Parses Interviews, newest first. */
+export function parseInterviews(
+  files: ContentFile[],
+  problems: string[],
+): Interview[] {
+  return parseFiles(files, interviewSchema, problems)
     .map(({ value }) => value)
     .sort(newestFirst);
 }

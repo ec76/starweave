@@ -11,7 +11,7 @@ import { recordingThumbnail } from "../../thumbnails/recording-thumbnail";
 export const metadata: Metadata = pageMetadata({
   path: "/watch",
   title: "Watch",
-  description: `Sermons, Presentations and Devotionals by ${preacherName}.`,
+  description: `Sermons, Presentations, Devotionals and interviews with ${preacherName}.`,
 });
 
 export default function WatchPage() {
@@ -53,13 +53,20 @@ export default function WatchPage() {
       )}
       <WatchList
         topics={topics}
-        items={catalogue
-          .watchItems()
-          .map((item) =>
-            item.kind === "devotional"
-              ? { ...item, thumbnail: recordingThumbnail(item.recording) }
-              : item,
-          )}
+        items={catalogue.watchItems().map((item) => {
+          if (item.kind === "devotional") {
+            return { ...item, thumbnail: recordingThumbnail(item.recording) };
+          }
+          if (item.kind === "interview") {
+            const recording = catalogue.primaryRecording(item);
+            return {
+              ...item,
+              recording,
+              thumbnail: recordingThumbnail(recording),
+            };
+          }
+          return item;
+        })}
       />
     </Stack>
   );

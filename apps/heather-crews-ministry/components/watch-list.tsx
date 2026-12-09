@@ -10,15 +10,19 @@ import {
 } from "@mui/material";
 import { SiteAnchor } from "@repo/ui/site-anchor";
 import { useState, useSyncExternalStore } from "react";
-import type { WatchItem } from "../catalogue/catalogue";
+import type { Recording, WatchItem } from "../catalogue/catalogue";
 import { filterByTopic, type Topic } from "../catalogue/topic-filter";
-import { formatDate } from "../formatting/formatting";
+import { formatDate, formatWorkDate } from "../formatting/formatting";
 import { GivenAtLine } from "./given-at";
 import { RecordingPlayer } from "./recording-player";
 
 /** A Watch item with its Recording's self-hosted still, if it has one;
- * Devotionals show their player in the list. */
-export type WatchListItem = WatchItem & { thumbnail?: string };
+ * Devotionals and Interviews show their player in the list, an Interview
+ * its Primary Recording. */
+export type WatchListItem = (
+  | Exclude<WatchItem, { kind: "interview" }>
+  | (Extract<WatchItem, { kind: "interview" }> & { recording: Recording })
+) & { thumbnail?: string };
 
 export type WatchListProps = {
   /** The Topics to offer, in display order. */
@@ -37,6 +41,7 @@ const sections: {
   { kind: "sermon", heading: "Sermons" },
   { kind: "presentation", heading: "Presentations" },
   { kind: "devotional", heading: "Devotionals", grid: true },
+  { kind: "interview", heading: "Interviews & appearances", grid: true },
 ];
 
 const noSubscription = () => () => {};
@@ -153,6 +158,27 @@ function WatchItemSummary({ item }: { item: WatchListItem }) {
           </Typography>
           <Typography variant="body2" color="text.secondary">
             <time dateTime={item.date}>{formatDate(item.date)}</time>
+          </Typography>
+        </>
+      );
+    case "interview":
+      return (
+        <>
+          <RecordingPlayer
+            recording={item.recording}
+            title={item.title}
+            thumbnail={item.thumbnail}
+          />
+          <Typography
+            component="h3"
+            variant="subtitle1"
+            sx={{ mt: 1, fontWeight: 600 }}
+          >
+            {item.title}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {item.outlet},{" "}
+            <time dateTime={item.date}>{formatWorkDate(item.date)}</time>
           </Typography>
         </>
       );

@@ -63,7 +63,7 @@ function published(videoId: string) {
 }
 
 describe("fetchThumbnails", () => {
-  it("self-hosts a still for every YouTube Recording of Sermons, Presentations and Devotionals", async () => {
+  it("self-hosts a still for every YouTube Recording of Sermons, Presentations, Devotionals and Interviews", async () => {
     addContent("sermons", "keeping-hope-alive", {
       recordings: [
         youtube("sermon-en"),
@@ -75,17 +75,26 @@ describe("fetchThumbnails", () => {
       recordings: [youtube("presentation")],
     });
     addContent("devotionals", "a-chorus", { recording: youtube("devotional") });
+    addContent("interviews", "next-step", {
+      recordings: [youtube("interview")],
+    });
     const download = vi.fn(still);
 
     await fetchThumbnails({ ...folders, download, warn: () => {} });
 
-    for (const id of ["sermon-en", "sermon-es", "presentation", "devotional"]) {
+    for (const id of [
+      "sermon-en",
+      "sermon-es",
+      "presentation",
+      "devotional",
+      "interview",
+    ]) {
       expect(published(id)).toBe(true);
     }
     expect(download).toHaveBeenCalledWith(
       "https://i.ytimg.com/vi/sermon-en/hqdefault.jpg",
     );
-    expect(download).toHaveBeenCalledTimes(4);
+    expect(download).toHaveBeenCalledTimes(5);
   });
 
   it("writes a small 16:9 WebP", async () => {
