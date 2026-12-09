@@ -1,23 +1,32 @@
 "use client";
 
-import { Box, ButtonBase } from "@mui/material";
+import { Box, ButtonBase, Typography } from "@mui/material";
 import { useState } from "react";
+import type { Recording } from "../catalogue/catalogue";
+import {
+  embedUrl,
+  platformNames,
+  thumbnailUrl,
+  watchUrl,
+} from "./recording-urls";
 
-export type YouTubePlayerProps = {
-  videoId: string;
+export type RecordingPlayerProps = {
+  recording: Recording;
   /** Names the player for assistive technology, such as the Sermon title. */
   title: string;
 };
 
 /**
- * A click-to-load facade: shows the video's thumbnail and a play button, and
- * only loads YouTube's privacy-enhanced (no-cookie) player once the visitor
- * presses play. The play button is a link to the video on YouTube, so it
- * still works without JavaScript.
+ * A click-to-load facade: shows a thumbnail (where the platform has one) and
+ * a play button, and only loads the platform's player once the visitor
+ * presses play, at the Recording's start time. YouTube plays from its
+ * privacy-enhanced (no-cookie) domain and Vimeo with tracking off. The play
+ * button is a link to the video on its platform, so it still works without
+ * JavaScript.
  */
-export function YouTubePlayer({ videoId, title }: YouTubePlayerProps) {
+export function RecordingPlayer({ recording, title }: RecordingPlayerProps) {
   const [playing, setPlaying] = useState(false);
-  const encodedVideoId = encodeURIComponent(videoId);
+  const thumbnail = thumbnailUrl(recording);
 
   return (
     <Box
@@ -33,7 +42,7 @@ export function YouTubePlayer({ videoId, title }: YouTubePlayerProps) {
       {playing ? (
         <Box
           component="iframe"
-          src={`https://www.youtube-nocookie.com/embed/${encodedVideoId}?autoplay=1`}
+          src={embedUrl(recording)}
           title={title}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
@@ -47,7 +56,7 @@ export function YouTubePlayer({ videoId, title }: YouTubePlayerProps) {
         />
       ) : (
         <ButtonBase
-          href={`https://www.youtube.com/watch?v=${encodedVideoId}`}
+          href={watchUrl(recording)}
           aria-label={`Play ${title}`}
           onClick={(event: React.MouseEvent) => {
             event.preventDefault();
@@ -56,7 +65,9 @@ export function YouTubePlayer({ videoId, title }: YouTubePlayerProps) {
           sx={{
             position: "absolute",
             inset: 0,
-            backgroundImage: `url(https://i.ytimg.com/vi/${encodedVideoId}/hqdefault.jpg)`,
+            flexDirection: "column",
+            gap: 1.5,
+            backgroundImage: thumbnail ? `url(${thumbnail})` : undefined,
             backgroundSize: "cover",
             backgroundPosition: "center",
             "&:focus-visible": {
@@ -84,6 +95,11 @@ export function YouTubePlayer({ videoId, title }: YouTubePlayerProps) {
               },
             }}
           />
+          {thumbnail ? null : (
+            <Typography variant="body2" sx={{ color: "common.white" }}>
+              Play on {platformNames[recording.platform]}
+            </Typography>
+          )}
         </ButtonBase>
       )}
     </Box>

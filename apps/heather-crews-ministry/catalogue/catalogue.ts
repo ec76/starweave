@@ -21,16 +21,41 @@ const locationSchema = z.object({
 });
 
 /** Platforms a Recording may be hosted on, most preferred first. */
-const platformsByPreference = ["youtube"] as const;
+const platformsByPreference = ["youtube", "vimeo", "facebook"] as const;
 
 /** The language a Primary Recording is chosen in when the Sermon has one. */
 const primaryLanguage = "en";
 
-const recordingSchema = z.object({
-  platform: z.enum(platformsByPreference),
-  videoId: z.string().min(1),
+/** Fields every Recording has, whatever its platform. Sermons and
+ * Presentations share the Recording schema. */
+const recordingFields = {
+  /** BCP 47 language tag, such as "en", "es" or "pt". */
   language: z.string().min(2),
-});
+  /** Where the sermon starts in a full-service Recording, in seconds. */
+  startSeconds: z.number().int().positive().optional(),
+};
+
+export const recordingSchema = z.discriminatedUnion("platform", [
+  z.object({
+    platform: z.literal("youtube"),
+    videoId: z.string().min(1),
+    ...recordingFields,
+  }),
+  z.object({
+    platform: z.literal("vimeo"),
+    videoId: z.string().regex(/^\d+$/, "must be a numeric Vimeo ID"),
+    ...recordingFields,
+  }),
+  z.object({
+    /** Facebook has no stable video ID, so the Recording keeps the video's
+     * address on facebook.com. */
+    platform: z.literal("facebook"),
+    url: z.url({ protocol: /^https$/, hostname: /^(www\.)?facebook\.com$/ }),
+    ...recordingFields,
+  }),
+]);
+
+export type Platform = (typeof platformsByPreference)[number];
 
 const sermonSchema = z.object({
   slug: slugSchema,
@@ -54,6 +79,8 @@ export type Catalogue = {
   /** The Recording to show first: English if there is one, then by
    * platform preference (YouTube, then Vimeo, then Facebook). */
   primaryRecording(sermon: Sermon): Recording;
+  /** Every Recording but the Primary one, in the same order of preference. */
+  otherRecordings(sermon: Sermon): Recording[];
 };
 
 /** Invalid content. The message lists every problem, one per line, each
@@ -101,17 +128,30 @@ function parseFiles<T extends { slug: string }>(
   return parsed;
 }
 
-function primaryRecording({ recordings }: Sermon): Recording {
+/** Anything with Recordings: a Sermon now, a Presentation later. */
+type Recorded = { recordings: Recording[] };
+
+/** Recordings in the order they are offered: English first, then by
+ * platform preference. The sort is stable, so ties keep the content order. */
+function recordingsByPreference({ recordings }: Recorded): Recording[] {
   const languageRank = (recording: Recording) =>
     recording.language === primaryLanguage ? 0 : 1;
   const platformRank = (recording: Recording) =>
     platformsByPreference.indexOf(recording.platform);
-  const [primary] = [...recordings].sort(
+  return [...recordings].sort(
     (a, b) =>
       languageRank(a) - languageRank(b) || platformRank(a) - platformRank(b),
   );
-  if (!primary) throw new Error("A Sermon has at least one Recording");
+}
+
+function primaryRecording(recorded: Recorded): Recording {
+  const [primary] = recordingsByPreference(recorded);
+  if (!primary) throw new Error("Every Recorded work has a Recording");
   return primary;
+}
+
+function otherRecordings(recorded: Recorded): Recording[] {
+  return recordingsByPreference(recorded).slice(1);
 }
 
 export function createCatalogue(source: ContentSource): Catalogue {
@@ -148,5 +188,6 @@ export function createCatalogue(source: ContentSource): Catalogue {
     sermons: () => [...sermons],
     sermon: (slug) => sermons.find((sermon) => sermon.slug === slug),
     primaryRecording,
+    otherRecordings,
   };
 }

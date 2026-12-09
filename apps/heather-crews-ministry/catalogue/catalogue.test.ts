@@ -103,6 +103,86 @@ describe("content catalogue", () => {
         ]),
       ).toMatchObject({ videoId: "spanish-id", language: "es" });
     });
+
+    it("prefers YouTube, then Vimeo, then Facebook", () => {
+      const facebook = {
+        platform: "facebook",
+        url: "https://www.facebook.com/PattersonAveSDA/videos/123456789/",
+        language: "en",
+      };
+      const vimeo = { platform: "vimeo", videoId: "847597024", language: "en" };
+      const youtube = {
+        platform: "youtube",
+        videoId: "ISbhCX7sLTc",
+        language: "en",
+      };
+
+      expect(primaryOf([facebook, vimeo, youtube])).toMatchObject({
+        platform: "youtube",
+      });
+      expect(primaryOf([facebook, vimeo])).toMatchObject({
+        platform: "vimeo",
+      });
+      expect(primaryOf([facebook])).toMatchObject({ platform: "facebook" });
+    });
+
+    it("prefers English over the platform order", () => {
+      expect(
+        primaryOf([
+          { platform: "youtube", videoId: "spanish-id", language: "es" },
+          { platform: "vimeo", videoId: "847597024", language: "en" },
+        ]),
+      ).toMatchObject({ platform: "vimeo", language: "en" });
+    });
+  });
+
+  it("lists a Sermon's other Recordings after the Primary Recording, in the same order", () => {
+    const catalogue = createCatalogue(
+      source({
+        sermons: [
+          sermonFile("pray-and-do-not-lose-heart", {
+            recordings: [
+              { platform: "youtube", videoId: "spanish-id", language: "es" },
+              { platform: "vimeo", videoId: "847597024", language: "en" },
+              { platform: "youtube", videoId: "ISbhCX7sLTc", language: "en" },
+            ],
+          }),
+        ],
+      }),
+    );
+    const sermon = catalogue.sermon("pray-and-do-not-lose-heart");
+    if (!sermon) throw new Error("Sermon missing");
+
+    expect(catalogue.primaryRecording(sermon)).toMatchObject({
+      videoId: "ISbhCX7sLTc",
+    });
+    expect(catalogue.otherRecordings(sermon)).toEqual([
+      { platform: "vimeo", videoId: "847597024", language: "en" },
+      { platform: "youtube", videoId: "spanish-id", language: "es" },
+    ]);
+  });
+
+  it("keeps a Recording's start time", () => {
+    const catalogue = createCatalogue(
+      source({
+        sermons: [
+          sermonFile("pray-and-do-not-lose-heart", {
+            recordings: [
+              {
+                platform: "youtube",
+                videoId: "ISbhCX7sLTc",
+                language: "en",
+                startSeconds: 2700,
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+    const sermon = catalogue.sermon("pray-and-do-not-lose-heart");
+    if (!sermon) throw new Error("Sermon missing");
+
+    expect(catalogue.primaryRecording(sermon).startSeconds).toBe(2700);
   });
 
   describe("rejects invalid content, naming the file", () => {
@@ -130,6 +210,28 @@ describe("content catalogue", () => {
         ),
       ).toThrow(
         /content\/sermons\/keeping-hope-alive-lawai\.json: location: .*"lawai-sda"/,
+      );
+    });
+
+    it("a Facebook Recording whose address is not on facebook.com", () => {
+      expect(() =>
+        createCatalogue(
+          source({
+            sermons: [
+              sermonFile("keeping-hope-alive-lawai", {
+                recordings: [
+                  {
+                    platform: "facebook",
+                    url: "https://example.com/videos/1/",
+                    language: "en",
+                  },
+                ],
+              }),
+            ],
+          }),
+        ),
+      ).toThrow(
+        /content\/sermons\/keeping-hope-alive-lawai\.json: recordings\.0\.url: .+/,
       );
     });
 

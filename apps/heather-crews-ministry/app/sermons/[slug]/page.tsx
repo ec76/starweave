@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Stack, Typography } from "@mui/material";
 import { loadCatalogue } from "../../../catalogue/load-catalogue";
 import { SermonOccasion } from "../../../components/sermon-occasion";
-import { YouTubePlayer } from "../../../components/youtube-player";
+import { OtherRecordings } from "../../../components/other-recordings";
+import { RecordingPlayer } from "../../../components/recording-player";
 import { formatDate, formatLocation } from "../../../formatting/formatting";
 import { preacherName } from "../../../site";
 
@@ -42,7 +43,13 @@ export default async function SermonPage({ params }: SermonPageProps) {
         </Typography>
         <SermonOccasion sermon={sermon} />
       </Stack>
-      <YouTubePlayer videoId={recording.videoId} title={sermon.title} />
+      <Stack spacing={1}>
+        <RecordingPlayer recording={recording} title={sermon.title} />
+        <OtherRecordings
+          recordings={catalogue.otherRecordings(sermon)}
+          primaryLanguage={recording.language}
+        />
+      </Stack>
     </Stack>
   );
 }
