@@ -245,13 +245,23 @@ Work in this order; one issue per branch.
       `logProfileFailure` (`server/profiles/log.ts`) and `panelSx`
       (`app/admin/profiles/profile-revision.tsx`) to shared admin modules; delete
       the unused `isArticleBody` from `domain/editorial.ts` and its tests.
-- [ ] **E3 `[claude]` #28 Submit articles and request revisions.** Follows the
-      E1b profile pattern: submit by token snapshots the draft, an edit
-      withdraws an open submission, Changes requested status. Codex reviews (SQL)
-      when it has tokens again (reassigned 2026-12-08).
+- [x] **E3 `[claude]` #28 Submit articles and request revisions.** Done in #114
+      (0019 applied locally and on the demo 2026-12-09; Codex reviewed, findings
+      fixed in `a0f176e`). Submitted Version, withdraw on edit, Request changes
+      with feedback language, `/admin/article-reviews`.
 - [ ] **E4 `[claude]` #29 Approve and immediately publish articles.** Atomic
       approval of the submitted snapshot and publication, full body on
       `/articles/[slug]`, sharing metadata. Self-approval counts submitter and
-      draft contributors.
+      draft contributors. From #114: allow only `submitted → approved` on a
+      Submitted Version's Status (`ArticleRevisions_Submitted` trigger in 0019
+      allows any); `ArticleReviewDecisions` already accepts `approved`; add the
+      Approve control to `app/admin/article-reviews/article-review.tsx`.
+- [ ] **E6 `[claude]` Rename "Revision" storage to "Version" (owner decision
+      2026-12-09).** The glossary says Submitted Version / Approved Version; the
+      database still says `ArticleRevisions`, `AuthorProfileRevisions`,
+      `RevisionId`, `RevisionNumber`, `@ExpectedRevisionId`. New migration renaming
+      tables, columns and procedure parameters for articles and profiles, plus
+      `server/profiles/*`, `domain/profiles.ts` and `app/admin/profiles/*` names.
+      Its own PR, after E4 (#29) to avoid conflicts; Codex reviews the SQL.
 - [ ] **E5 `[codex]` #30 Revise published articles without changing live content.**
       Approved-versions history with Copy into draft. Claude reviews (SQL).
