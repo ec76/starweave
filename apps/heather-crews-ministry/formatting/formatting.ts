@@ -10,6 +10,14 @@ export function formatDate(isoDate: string): string {
   return dateFormat.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+/** "July 8 – 12, 2019" for two ISO dates; a single date when they match. */
+export function formatDateRange(firstIsoDate: string, lastIsoDate: string) {
+  return dateFormat.formatRange(
+    new Date(`${firstIsoDate}T00:00:00Z`),
+    new Date(`${lastIsoDate}T00:00:00Z`),
+  );
+}
+
 const monthFormat = new Intl.DateTimeFormat("en-US", {
   month: "long",
   year: "numeric",

@@ -11,19 +11,26 @@ import {
 } from "@mui/material";
 import { SiteAnchor } from "@repo/ui/site-anchor";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import type { Recording, WatchItem } from "../catalogue/catalogue";
+import type { Recording, Series, WatchItem } from "../catalogue/catalogue";
 import { filterByTopic, type Topic } from "../catalogue/topic-filter";
-import { formatDate, formatWorkDate } from "../formatting/formatting";
+import {
+  formatDate,
+  formatDateRange,
+  formatWorkDate,
+} from "../formatting/formatting";
 import { GivenAtLine } from "./given-at";
 import { PlayGlyph, RecordingPlayer } from "./recording-player";
 
-/** A Watch item with its Recording's self-hosted still, if it has one;
- * Devotionals and Interviews show their player in the list, an Interview
- * its Primary Recording. */
+/** A Watch item or a Series, with its Recording's self-hosted still if it
+ * has one (a Series shows its first part's); Devotionals and Interviews show
+ * their player in the list, an Interview its Primary Recording. */
 export type WatchListItem = (
   | Exclude<WatchItem, { kind: "interview" }>
   | (Extract<WatchItem, { kind: "interview" }> & { recording: Recording })
+  | ({ kind: "series" } & Series)
 ) & { thumbnail?: string };
+
+type Kind = WatchListItem["kind"];
 
 export type WatchListProps = {
   /** The Topics to offer, in display order. */
@@ -33,12 +40,23 @@ export type WatchListProps = {
 };
 
 /** Watch's parts, in page order. */
-const sections: { kind: WatchItem["kind"]; heading: string }[] = [
+const sections: { kind: Kind; heading: string }[] = [
+  { kind: "series", heading: "Series" },
   { kind: "sermon", heading: "Sermons" },
   { kind: "presentation", heading: "Presentations" },
   { kind: "devotional", heading: "Devotionals" },
   { kind: "interview", heading: "Interviews & appearances" },
 ];
+
+/** The Topics any of a Series' parts carry, so a Topic shows the Series
+ * when it shows one of its parts. */
+function seriesTopics(series: Series): Topic[] {
+  const topics = new Map<string, Topic>();
+  for (const part of series.parts) {
+    for (const topic of part.topics) topics.set(topic.slug, topic);
+  }
+  return [...topics.values()];
+}
 
 /** How many cards a collapsed category shows: one row on a wide screen. */
 const collapsedCount = 3;
@@ -65,12 +83,15 @@ function useHydrated() {
 export function WatchList({ topics, items }: WatchListProps) {
   const hydrated = useHydrated();
   const [topicSlug, setTopicSlug] = useState("");
-  const [expanded, setExpanded] = useState<ReadonlySet<WatchItem["kind"]>>(
-    () => new Set(),
+  const [expanded, setExpanded] = useState<ReadonlySet<Kind>>(() => new Set());
+  const shown = filterByTopic(
+    items.map((item) =>
+      item.kind === "series" ? { ...item, topics: seriesTopics(item) } : item,
+    ),
+    topicSlug,
   );
-  const shown = filterByTopic(items, topicSlug);
 
-  function toggle(kind: WatchItem["kind"]) {
+  function toggle(kind: Kind) {
     setExpanded((current) => {
       const next = new Set(current);
       if (!next.delete(kind)) next.add(kind);
@@ -197,6 +218,33 @@ function Still({ thumbnail }: { thumbnail?: string }) {
   );
 }
 
+/** A card's title as its one link, stretched over the whole card and
+ * named by the title. */
+function CardLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <SiteAnchor
+      href={href}
+      LinkComponent={NextLink}
+      sx={{
+        "&::after": {
+          content: '""',
+          position: "absolute",
+          inset: 0,
+          borderRadius: 1,
+        },
+        "&:focus-visible": { outline: "none" },
+        "&:focus-visible::after": {
+          outline: "3px solid",
+          outlineColor: "primary.main",
+          outlineOffset: -3,
+        },
+      }}
+    >
+      {children}
+    </SiteAnchor>
+  );
+}
+
 /** A card's title and the line under it. */
 function CardText({
   title,
@@ -217,6 +265,25 @@ function CardText({
 
 function WatchCard({ item }: { item: WatchListItem }) {
   switch (item.kind) {
+    case "series": {
+      const dates = item.parts.map((part) => part.date).sort();
+      return (
+        <Card>
+          <Still thumbnail={item.thumbnail} />
+          <CardText
+            title={
+              <CardLink href={`/series/${item.slug}`}>{item.title}</CardLink>
+            }
+          >
+            <Typography variant="body2" color="text.secondary">
+              {item.parts.length} parts
+              {dates.length > 0 &&
+                ` · ${formatDateRange(dates[0]!, dates.at(-1)!)}`}
+            </Typography>
+          </CardText>
+        </Card>
+      );
+    }
     case "sermon":
     case "presentation":
       return (
@@ -224,28 +291,9 @@ function WatchCard({ item }: { item: WatchListItem }) {
           <Still thumbnail={item.thumbnail} />
           <CardText
             title={
-              // The title's link stretches over the whole card: one link per
-              // card, named by its title.
-              <SiteAnchor
-                href={`/${item.kind}s/${item.slug}`}
-                LinkComponent={NextLink}
-                sx={{
-                  "&::after": {
-                    content: '""',
-                    position: "absolute",
-                    inset: 0,
-                    borderRadius: 1,
-                  },
-                  "&:focus-visible": { outline: "none" },
-                  "&:focus-visible::after": {
-                    outline: "3px solid",
-                    outlineColor: "primary.main",
-                    outlineOffset: -3,
-                  },
-                }}
-              >
+              <CardLink href={`/${item.kind}s/${item.slug}`}>
                 {item.title}
-              </SiteAnchor>
+              </CardLink>
             }
           >
             <GivenAtLine given={item} variant="body2" />
