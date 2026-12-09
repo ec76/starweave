@@ -3,30 +3,32 @@
 import { Box, ButtonBase, Typography } from "@mui/material";
 import { useState } from "react";
 import type { Recording } from "../catalogue/catalogue";
-import {
-  embedUrl,
-  platformNames,
-  thumbnailUrl,
-  watchUrl,
-} from "./recording-urls";
+import { embedUrl, platformNames, watchUrl } from "./recording-urls";
 
 export type RecordingPlayerProps = {
   recording: Recording;
   /** Names the player for assistive technology, such as the Sermon title. */
   title: string;
+  /** The public path of the Recording's self-hosted still, if it has one
+   * (see `recordingThumbnail`); without one the player shows a plain play
+   * panel. */
+  thumbnail?: string;
 };
 
 /**
- * A click-to-load facade: shows a thumbnail (where the platform has one) and
+ * A click-to-load facade: shows a self-hosted still (where there is one) and
  * a play button, and only loads the platform's player once the visitor
  * presses play, at the Recording's start time. YouTube plays from its
  * privacy-enhanced (no-cookie) domain and Vimeo with tracking off. The play
  * button is a link to the video on its platform, so it still works without
  * JavaScript.
  */
-export function RecordingPlayer({ recording, title }: RecordingPlayerProps) {
+export function RecordingPlayer({
+  recording,
+  title,
+  thumbnail,
+}: RecordingPlayerProps) {
   const [playing, setPlaying] = useState(false);
-  const thumbnail = thumbnailUrl(recording);
 
   return (
     <Box

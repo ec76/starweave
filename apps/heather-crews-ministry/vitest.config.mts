@@ -10,6 +10,7 @@ export default defineConfig({
       "operators/**/*.test.ts",
       "invite/**/*.test.ts",
       "seo/**/*.test.ts",
+      "thumbnails/**/*.test.ts",
     ],
     setupFiles: ["./test/setup.ts"],
   },

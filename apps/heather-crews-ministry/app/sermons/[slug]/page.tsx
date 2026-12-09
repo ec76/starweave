@@ -19,6 +19,7 @@ import { SeriesNavigation } from "../../../components/series-navigation";
 import { SitePhoto } from "../../../components/site-photo";
 import { formatDate, formatLocation } from "../../../formatting/formatting";
 import { preacherName } from "../../../site";
+import { recordingThumbnail } from "../../../thumbnails/recording-thumbnail";
 
 type SermonPageProps = { params: Promise<{ slug: string }> };
 
@@ -56,6 +57,7 @@ export default async function SermonPage({ params }: SermonPageProps) {
   const sermon = catalogue.sermon((await params).slug);
   if (!sermon) notFound();
   const recording = catalogue.primaryRecording(sermon);
+  const thumbnail = recordingThumbnail(recording);
   const otherDeliveries = catalogue.alsoPreachedAt(sermon);
   const place = catalogue.seriesPlace({ kind: "sermon", slug: sermon.slug });
 
@@ -67,6 +69,7 @@ export default async function SermonPage({ params }: SermonPageProps) {
           description: describe(sermon),
           uploadDate: sermon.date,
           recording,
+          thumbnail,
           fallbackThumbnailUrl: defaultShareImage().url,
         })}
       />
@@ -105,7 +108,11 @@ export default async function SermonPage({ params }: SermonPageProps) {
         }}
       >
         <Stack spacing={1}>
-          <RecordingPlayer recording={recording} title={sermon.title} />
+          <RecordingPlayer
+            recording={recording}
+            title={sermon.title}
+            thumbnail={thumbnail}
+          />
           <OtherRecordings
             recordings={catalogue.otherRecordings(sermon)}
             primaryLanguage={recording.language}

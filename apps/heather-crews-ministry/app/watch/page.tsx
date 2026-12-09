@@ -6,6 +6,7 @@ import { loadCatalogue } from "../../catalogue/load-catalogue";
 import { WatchList } from "../../components/watch-list";
 import { pageMetadata } from "../../seo/page-metadata";
 import { preacherName } from "../../site";
+import { recordingThumbnail } from "../../thumbnails/recording-thumbnail";
 
 export const metadata: Metadata = pageMetadata({
   path: "/watch",
@@ -50,7 +51,16 @@ export default function WatchPage() {
           </Stack>
         </Stack>
       )}
-      <WatchList topics={topics} items={catalogue.watchItems()} />
+      <WatchList
+        topics={topics}
+        items={catalogue
+          .watchItems()
+          .map((item) =>
+            item.kind === "devotional"
+              ? { ...item, thumbnail: recordingThumbnail(item.recording) }
+              : item,
+          )}
+      />
     </Stack>
   );
 }

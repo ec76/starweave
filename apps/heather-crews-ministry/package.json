@@ -4,9 +4,9 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "predev": "node operators/resize-photos.ts",
+    "predev": "node operators/resize-photos.ts && node operators/fetch-thumbnails.ts",
     "dev": "next dev --port 3002",
-    "prebuild": "node operators/resize-photos.ts",
+    "prebuild": "node operators/resize-photos.ts && node operators/fetch-thumbnails.ts",
     "build": "next build",
     "lint": "eslint --max-warnings 0",
     "check-types": "next typegen && tsc --noEmit",

@@ -3,7 +3,8 @@
  * player shows crawlers no video, so recorded pages describe theirs here.
  */
 import type { Recording } from "../catalogue/catalogue";
-import { embedUrl, thumbnailUrl, watchUrl } from "../components/recording-urls";
+import { embedUrl, watchUrl } from "../components/recording-urls";
+import { siteOrigin } from "../site";
 
 export type VideoPage = {
   name: string;
@@ -11,7 +12,9 @@ export type VideoPage = {
   /** The day it was preached or presented, as `YYYY-MM-DD`. */
   uploadDate: string;
   recording: Recording;
-  /** An absolute image address, for platforms that serve no still. */
+  /** The public path of the Recording's self-hosted still, if it has one. */
+  thumbnail?: string;
+  /** An absolute image address, for Recordings without a still. */
   fallbackThumbnailUrl: string;
 };
 
@@ -21,6 +24,7 @@ export function videoObject({
   description,
   uploadDate,
   recording,
+  thumbnail,
   fallbackThumbnailUrl,
 }: VideoPage) {
   // The embedded player, without the autoplay the click-to-load player adds.
@@ -33,7 +37,9 @@ export function videoObject({
     description,
     uploadDate,
     inLanguage: recording.language,
-    thumbnailUrl: thumbnailUrl(recording) ?? fallbackThumbnailUrl,
+    thumbnailUrl: thumbnail
+      ? new URL(thumbnail, siteOrigin).href
+      : fallbackThumbnailUrl,
     contentUrl: watchUrl(recording),
     embedUrl: player.href,
   };

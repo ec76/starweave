@@ -16,11 +16,15 @@ import { formatDate } from "../formatting/formatting";
 import { GivenAtLine } from "./given-at";
 import { RecordingPlayer } from "./recording-player";
 
+/** A Watch item with its Recording's self-hosted still, if it has one;
+ * Devotionals show their player in the list. */
+export type WatchListItem = WatchItem & { thumbnail?: string };
+
 export type WatchListProps = {
   /** The Topics to offer, in display order. */
   topics: Topic[];
   /** Every Watch item, in display order. */
-  items: WatchItem[];
+  items: WatchListItem[];
 };
 
 /** Watch's parts, in page order. A grid suits
@@ -116,7 +120,7 @@ export function WatchList({ topics, items }: WatchListProps) {
   );
 }
 
-function WatchItemSummary({ item }: { item: WatchItem }) {
+function WatchItemSummary({ item }: { item: WatchListItem }) {
   switch (item.kind) {
     case "sermon":
     case "presentation":
@@ -135,7 +139,11 @@ function WatchItemSummary({ item }: { item: WatchItem }) {
     case "devotional":
       return (
         <>
-          <RecordingPlayer recording={item.recording} title={item.title} />
+          <RecordingPlayer
+            recording={item.recording}
+            title={item.title}
+            thumbnail={item.thumbnail}
+          />
           <Typography
             component="h3"
             variant="subtitle1"

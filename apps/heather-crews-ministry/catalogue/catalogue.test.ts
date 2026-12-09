@@ -694,6 +694,28 @@ describe("content catalogue", () => {
       );
     });
 
+    it("a YouTube Recording whose video ID is not one", () => {
+      expect(() =>
+        createCatalogue(
+          source({
+            sermons: [
+              sermonFile("keeping-hope-alive-lawai", {
+                recordings: [
+                  {
+                    platform: "youtube",
+                    videoId: "https://youtu.be/YQGoSahNHH0",
+                    language: "en",
+                  },
+                ],
+              }),
+            ],
+          }),
+        ),
+      ).toThrow(
+        /content\/sermons\/keeping-hope-alive-lawai\.json: recordings\.0\.videoId: /,
+      );
+    });
+
     it("a Facebook Recording whose address is not on facebook.com", () => {
       expect(() =>
         createCatalogue(

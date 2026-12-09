@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import type { Recording } from "../catalogue/catalogue";
 import { loadCatalogue } from "../catalogue/load-catalogue";
-import { thumbnailUrl } from "../components/recording-urls";
 import { photoPath, photoWidths } from "../photos/photo-sizes";
 import { siteDescription, siteName, siteOrigin } from "../site";
+import { recordingThumbnail } from "../thumbnails/recording-thumbnail";
+import { thumbnailSize } from "../thumbnails/thumbnail-paths";
 
 /** The photo shown when a page without its own image is shared: Heather
  * preaching at Newport News, wider than tall as previews expect. */
@@ -42,15 +43,15 @@ export function defaultShareImage(): ShareImage {
   };
 }
 
-/** A recorded page's preview image: its Recording's still where the
- * platform serves one, otherwise the site's own. */
+/** A recorded page's preview image: its Recording's self-hosted still where
+ * the build has one, otherwise the site's own. */
 export function recordingShareImage(
   recording: Recording,
   title: string,
 ): ShareImage {
-  const still = thumbnailUrl(recording);
+  const still = recordingThumbnail(recording);
   return still
-    ? { url: still, width: 480, height: 360, alt: title }
+    ? { url: absoluteUrl(still), ...thumbnailSize, alt: title }
     : defaultShareImage();
 }
 

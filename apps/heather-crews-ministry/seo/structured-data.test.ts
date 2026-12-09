@@ -19,16 +19,35 @@ describe("videoObject", () => {
       startSeconds: 95,
     };
 
-    expect(videoObject({ ...page, recording })).toEqual({
+    expect(
+      videoObject({
+        ...page,
+        recording,
+        thumbnail: "/thumbnails/youtube-YQGoSahNHH0.webp",
+      }),
+    ).toEqual({
       "@context": "https://schema.org",
       "@type": "VideoObject",
       name: "Keeping Hope Alive",
       description: "Keeping Hope Alive, preached at Lawai Valley SDA Church.",
       uploadDate: "2023-09-10",
       inLanguage: "en",
-      thumbnailUrl: "https://i.ytimg.com/vi/YQGoSahNHH0/hqdefault.jpg",
+      thumbnailUrl:
+        "https://pastoralpointers.com/thumbnails/youtube-YQGoSahNHH0.webp",
       contentUrl: "https://www.youtube.com/watch?v=YQGoSahNHH0&t=95s",
       embedUrl: "https://www.youtube-nocookie.com/embed/YQGoSahNHH0?start=95",
+    });
+  });
+
+  it("falls back to the site's photo when the build has no still", () => {
+    const recording: Recording = {
+      platform: "youtube",
+      videoId: "YQGoSahNHH0",
+      language: "en",
+    };
+
+    expect(videoObject({ ...page, recording })).toMatchObject({
+      thumbnailUrl: page.fallbackThumbnailUrl,
     });
   });
 

@@ -514,7 +514,7 @@ deployment with `deploy_target` `pastoral-pointers`.
 
 ### Pastoral Pointers operators
 
-Both live in `apps/heather-crews-ministry/operators/` and run with Node's type
+They live in `apps/heather-crews-ministry/operators/` and run with Node's type
 stripping (no build step).
 
 - `resize-photos.ts` writes each photo in `content/photos/` at the widths in
@@ -522,6 +522,13 @@ stripping (no build step).
   marked `"download": true` unchanged. It runs automatically before `dev` and
   `build`, checks each image's recorded width and height, and keeps files
   newer than their source.
+- `fetch-thumbnails.ts` self-hosts the still of every YouTube Recording, so
+  pages load no images from YouTube. It runs after `resize-photos.ts`,
+  downloads each `hqdefault.jpg` once into `.thumbnail-cache/` (untracked) and
+  writes a 480 x 270 WebP to `public/thumbnails/` (untracked). A failed
+  download only warns: that player shows the plain play panel and the page's
+  preview uses the site's own photo. `verify:heather-crews-ministry` fails if
+  an exported page references `i.ytimg.com` or `img.youtube.com`.
 - `import-devotionals.ts` adds new videos from the Daily Devotional YouTube
   playlist as `content/devotionals/*.json`. Run it by hand on a maintainer's
   machine with `npm run import-devotionals:heather-crews-ministry`, then review

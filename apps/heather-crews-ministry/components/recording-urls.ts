@@ -9,9 +9,6 @@ type PlatformUrls<P extends Platform> = {
   /** The platform's embedded player, privacy-enhanced where the platform
    * offers it, set to play at once and from the start time. */
   embed(recording: Extract<Recording, { platform: P }>): string;
-  /** A still from the video to show before it plays, where the platform
-   * serves one at a fixed address without an API call. */
-  thumbnail(recording: Extract<Recording, { platform: P }>): string | undefined;
 };
 
 const platforms: { [P in Platform]: PlatformUrls<P> } = {
@@ -31,8 +28,6 @@ const platforms: { [P in Platform]: PlatformUrls<P> } = {
       if (startSeconds) url.searchParams.set("start", String(startSeconds));
       return url.href;
     },
-    thumbnail: ({ videoId }) =>
-      `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`,
   },
   vimeo: {
     name: "Vimeo",
@@ -50,7 +45,6 @@ const platforms: { [P in Platform]: PlatformUrls<P> } = {
       if (startSeconds) url.hash = `t=${startSeconds}s`;
       return url.href;
     },
-    thumbnail: () => undefined,
   },
   facebook: {
     name: "Facebook",
@@ -63,7 +57,6 @@ const platforms: { [P in Platform]: PlatformUrls<P> } = {
       if (startSeconds) url.searchParams.set("t", String(startSeconds));
       return url.href;
     },
-    thumbnail: () => undefined,
   },
 };
 
@@ -85,10 +78,4 @@ export function watchUrl(recording: Recording): string {
  * offers it, set to play at once and from the start time. */
 export function embedUrl(recording: Recording): string {
   return urlsFor(recording.platform).embed(recording);
-}
-
-/** A still from the video to show before it plays, where the platform
- * serves one at a fixed address without an API call. */
-export function thumbnailUrl(recording: Recording): string | undefined {
-  return urlsFor(recording.platform).thumbnail(recording);
 }

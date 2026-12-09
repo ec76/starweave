@@ -107,6 +107,11 @@ for (const file of exported) {
   for (const [tag, pattern] of Object.entries(requiredTags)) {
     if (!pattern.test(html)) problems.push(`out/${file} has no ${tag}`);
   }
+  // Video stills are self-hosted, so visiting a page tells YouTube nothing.
+  const youtubeImages = html.match(/(?:i\.ytimg|img\.youtube)\.com/);
+  if (youtubeImages) {
+    problems.push(`out/${file} loads images from ${youtubeImages[0]}`);
+  }
 }
 
 // The sitemap lists exactly the exported pages, at their clean addresses.

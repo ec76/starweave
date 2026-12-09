@@ -16,6 +16,7 @@ import { RecordingPlayer } from "../../../components/recording-player";
 import { SeriesNavigation } from "../../../components/series-navigation";
 import { formatDate } from "../../../formatting/formatting";
 import { preacherName } from "../../../site";
+import { recordingThumbnail } from "../../../thumbnails/recording-thumbnail";
 
 type PresentationPageProps = { params: Promise<{ slug: string }> };
 
@@ -56,6 +57,7 @@ export default async function PresentationPage({
   const presentation = catalogue.presentation((await params).slug);
   if (!presentation) notFound();
   const recording = catalogue.primaryRecording(presentation);
+  const thumbnail = recordingThumbnail(recording);
   const place = catalogue.seriesPlace({
     kind: "presentation",
     slug: presentation.slug,
@@ -69,6 +71,7 @@ export default async function PresentationPage({
           description: describe(presentation),
           uploadDate: presentation.date,
           recording,
+          thumbnail,
           fallbackThumbnailUrl: defaultShareImage().url,
         })}
       />
@@ -88,7 +91,11 @@ export default async function PresentationPage({
       </Stack>
       {place && <SeriesNavigation place={place} />}
       <Stack spacing={1}>
-        <RecordingPlayer recording={recording} title={presentation.title} />
+        <RecordingPlayer
+          recording={recording}
+          title={presentation.title}
+          thumbnail={thumbnail}
+        />
         <OtherRecordings
           recordings={catalogue.otherRecordings(presentation)}
           primaryLanguage={recording.language}

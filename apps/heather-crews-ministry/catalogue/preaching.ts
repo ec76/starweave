@@ -45,7 +45,10 @@ const recordingFields = {
 export const recordingSchema = z.discriminatedUnion("platform", [
   z.object({
     platform: z.literal("youtube"),
-    videoId: z.string().min(1),
+    /** Also names the self-hosted still's file, so only ID characters. */
+    videoId: z
+      .string()
+      .regex(/^[\w-]+$/, "must be a YouTube video ID, not an address"),
     ...recordingFields,
   }),
   z.object({
