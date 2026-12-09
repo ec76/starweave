@@ -59,8 +59,9 @@ _Avoid_: Text, verse (as the general term)
 
 **Work**:
 Something Heather created other than preaching, such as her dissertation, an
-article, a blog post or a podcast appearance. A Work either links to where it
-was published or, like her chosen blog posts, is republished on this site.
+article, a blog post, a podcast or an interview in which she tells her story.
+A Work either links to where it was published or, like her chosen blog posts,
+is republished on this site.
 _Avoid_: Publication, resource
 
 **Coverage**:
@@ -86,6 +87,12 @@ _Avoid_: Circuit, parish
 **Speaking Invitation**:
 A request from an organizer for Heather to speak at their **Event** or church.
 _Avoid_: Booking, inquiry
+
+**Press Kit**:
+The headshots and short and long bios an organizer can take for their
+**Event**'s program or publicity, offered alongside the **Speaking
+Invitation**.
+_Avoid_: Media kit, EPK
 
 ## Planned
 

@@ -23,7 +23,7 @@ Guest preaching found by searching YouTube for her name.
 | [ ]  | 2022-10-01 | [Sermon, 1 Oct 2022](https://www.youtube.com/watch?v=p34yURgrPig)                                                            | 31 min | Arlington Church, _?_                      | Title unknown                                                                                                       |
 | [ ]  | 2022-11-05 | [Jornada com Cristo](https://www.youtube.com/watch?v=BowBF6ERTEA)                                                            | 95 min | RBCC, _?_                                  | Portuguese interpretation; same sermon as Petersburg                                                                |
 | [ ]  | 2023-04-15 | [Message de Heather Crews](https://www.youtube.com/watch?v=rjHygPuQSuc)                                                      | 44 min | _?_, Montreal, QC                          | French interpretation (Alberto Sosa); title unknown                                                                 |
-| [ ]  | 2023-07-29 | [Pray and Do Not Lose Heart](https://www.youtube.com/watch?v=ISbhCX7sLTc)                                                    | 93 min | Patterson Avenue SDA, Richmond, VA         |                                                                                                                     |
+| [ ]  | 2023-07-29 | [Pray and Do Not Lose Heart](https://www.youtube.com/watch?v=ISbhCX7sLTc)                                                    | 93 min | Patterson Avenue SDA, Richmond, VA         | Also on [Vimeo](https://vimeo.com/847597024)                                                                        |
 | [ ]  | 2023-09-10 | [Keeping Hope Alive](https://www.youtube.com/watch?v=YQGoSahNHH0)                                                            | 28 min | Lawai Valley SDA, Kauai, HI                | Eric has a photo from this service                                                                                  |
 | [ ]  | 2025-11-29 | [Sermon, 29 Nov 2025](https://www.youtube.com/watch?v=wkHwj9xr470)                                                           | 26 min | Newport News SDA, VA                       | Title blank on YouTube                                                                                              |
 | [ ]  | 2019       | [Our Mission as a Church: Building Bridges Back to God](https://spectrummagazine.org/views/monday-meditation-heather-crews/) |        | Courthouse Road SDA, VA                    | Vimeo, embedded in a Spectrum article; video ID still needed                                                        |
@@ -46,15 +46,25 @@ Manitoba-Saskatchewan Camp Meeting, July 2019 (uploaded 2022). Five
 
 Training videos, mostly from NAD Multiply.
 
-| Done | Date       | Recording                                                                                                 | Length | Notes                                                                                                                                                                 |
-| ---- | ---------- | --------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [ ]  | 2021-11    | Church revitalization training                                                                            |        | Pictured in [NAD News](https://www.nadadventist.org/news/historic-training-hosted-nad-ministerial-association-focuses-church-revitalization/); no recording found yet |
-| [ ]  | 2022-04-29 | [Connecting Links](https://www.youtube.com/watch?v=VncqHkYEkNA)                                           | 6 min  | Pastor Evangelist Bootcamp                                                                                                                                            |
-| [ ]  | 2023-04-20 | [Seven Things My Parents Did to Keep Me in the Church](https://www.youtube.com/watch?v=RVysFYxMJgY)       | 37 min | Also on [NAD Ministerial](https://nadministerial.com/stories/g395t5ha9fqock0fz7ilxoehp4yadb)                                                                          |
-| [ ]  | 2023-06-29 | [Creative Community Connections](https://www.youtube.com/watch?v=vNbgdLnc9nc)                             | 39 min | Also on NAD Ministerial and NAD Multiply                                                                                                                              |
-| [ ]  | 2024-09-23 | [Personal evangelistic ministry: Making the next step clear](https://www.youtube.com/watch?v=uvwZ12z6hsQ) | 15 min | Ministry Magazine; may be a podcast **Work** instead                                                                                                                  |
-| [ ]  | 2026-01-18 | [Revitalizing Your Church through Your Families](https://www.youtube.com/watch?v=2c-Dx-UrF_E)             | 34 min | Spanish Recording: [Revitalizando tu Iglesia…](https://www.youtube.com/watch?v=C6s5jqIYHFs)                                                                           |
-| [ ]  | 2026-03-19 | [What Happens After Baptism](https://www.youtube.com/watch?v=JA1ONmeaVmU)                                 | 19 min |                                                                                                                                                                       |
+| Done | Date       | Recording                                                                                           | Length | Notes                                                                                                                                                                 |
+| ---- | ---------- | --------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [ ]  | 2021-11    | Church revitalization training                                                                      |        | Pictured in [NAD News](https://www.nadadventist.org/news/historic-training-hosted-nad-ministerial-association-focuses-church-revitalization/); no recording found yet |
+| [ ]  | 2022-04-29 | [Connecting Links](https://www.youtube.com/watch?v=VncqHkYEkNA)                                     | 6 min  | Pastor Evangelist Bootcamp                                                                                                                                            |
+| [ ]  | 2022-06-19 | [How to Manage Time](https://vimeo.com/722023834)                                                   | 12 min | Event: AWL Virtual Mentor Series (online). Vimeo, posted by Celeste Blyden; a 1-min [teaser](https://vimeo.com/701229023) is not needed                               |
+| [ ]  | 2023-04-20 | [Seven Things My Parents Did to Keep Me in the Church](https://www.youtube.com/watch?v=RVysFYxMJgY) | 37 min | Also on [NAD Ministerial](https://nadministerial.com/stories/g395t5ha9fqock0fz7ilxoehp4yadb)                                                                          |
+| [ ]  | 2023-06-29 | [Creative Community Connections](https://www.youtube.com/watch?v=vNbgdLnc9nc)                       | 39 min | Also on NAD Ministerial and NAD Multiply                                                                                                                              |
+| [ ]  | 2026-01-18 | [Revitalizing Your Church through Your Families](https://www.youtube.com/watch?v=2c-Dx-UrF_E)       | 34 min | Spanish Recording: [Revitalizando tu Iglesia…](https://www.youtube.com/watch?v=C6s5jqIYHFs)                                                                           |
+| [ ]  | 2026-03-19 | [What Happens After Baptism](https://www.youtube.com/watch?v=JA1ONmeaVmU)                           | 19 min |                                                                                                                                                                       |
+
+## Interviews and appearances
+
+Her own story or interviews: **Works**, not Sermons or Presentations.
+
+| Done | Date       | Recording                                                                                                 | Length | Notes                                                                                                       |
+| ---- | ---------- | --------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
+| [ ]  | 2017-03-06 | [Cultivate interview 2](https://vimeo.com/207082127)                                                      | 22 min | Vimeo, WeCultivate.org; part 2, so look for part 1                                                          |
+| [ ]  | 2022-05-01 | [Called 2022 Heather Crews](https://vimeo.com/705204889)                                                  | 15 min | Vimeo, posted by David Brillhart for TEAM; her story as the first woman pastor of the Williamsburg District |
+| [ ]  | 2024-09-23 | [Personal evangelistic ministry: Making the next step clear](https://www.youtube.com/watch?v=uvwZ12z6hsQ) | 15 min | Ministry Magazine                                                                                           |
 
 ## Devotionals
 
@@ -125,8 +135,8 @@ automatic captions gave the hints below. Confirm by watching the sermon start.
 - [To Be Content](https://www.youtube.com/watch?v=ia95A5cfeFY), 2016-01-02,
   GospelOutreachDevotion channel: during her Williamsburg years, but possibly
   another Heather Crews.
-- Keene SDA's [YouTube channel](https://www.youtube.com/channel/UCxBahZ9Mw1p8aCxga2zg2pQ)
-  began 2014-04-08; check its first uploads before she left in June 2014.
+- Her final Keene Sermon (about June 2014): Eric has a photo from it, saved
+  from Facebook. Ask Heather or Keene SDA whether a recording exists.
 - Coleman/Santa Anna SDA, TX: not yet searched.
 
 ## Excluded
@@ -134,6 +144,10 @@ automatic captions gave the hints below. Confirm by watching the sermon start.
 - Williamsburg SDA's channel starts in November 2020 and Newport News SDA's in
   2022, after her time there; only the guest Sermons above appear.
 - Keene SDA's Vimeo (2010–2015) names its preachers; none is Heather.
+- Keene SDA's [YouTube channel](https://www.youtube.com/channel/UCxBahZ9Mw1p8aCxga2zg2pQ)
+  was created in April 2014, but its oldest upload is from May 2015 (streams)
+  and November 2015 (videos), after she left. Its "Wednesday Night Bible
+  Studies" playlist is from 2026.
 - Brownwood SDA and Yale SDA have no video archive.
 - The YouTube channel named "Heather Crews" and other name matches (fitness,
   sports, news) are other people.
