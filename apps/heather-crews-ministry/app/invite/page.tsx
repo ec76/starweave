@@ -82,7 +82,7 @@ function BioBlock({ name, heading }: { name: CopyName; heading: string }) {
           border: 1,
           borderColor: "divider",
           borderRadius: 3,
-          bgcolor: "grey.50",
+          bgcolor: "background.paper",
           userSelect: "text",
         }}
       >

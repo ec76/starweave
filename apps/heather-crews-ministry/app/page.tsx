@@ -64,7 +64,7 @@ export default function Home() {
         component="section"
         aria-labelledby="home-heading"
         sx={{
-          bgcolor: navy,
+          bgcolor: "background.paper",
           color: "common.white",
           borderRadius: 4,
           px: { xs: 3, sm: 5, md: 6 },
@@ -128,9 +128,16 @@ export default function Home() {
             </Box>
           </Box>
           <Stack
-            direction={{ xs: "column", sm: "row" }}
+            direction="row"
+            useFlexGap
             spacing={1.5}
-            sx={{ mt: 4 }}
+            sx={{
+              mt: 4,
+              flexWrap: "wrap",
+              // Keep each label on one line; a button that doesn't fit moves
+              // to the next row instead.
+              "& > a": { whiteSpace: "nowrap" },
+            }}
           >
             <ButtonLink
               href="/watch"

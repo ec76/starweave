@@ -148,7 +148,7 @@ export default function AboutPage() {
           component="figure"
           sx={{
             m: 0,
-            bgcolor: navy,
+            bgcolor: "background.paper",
             color: "common.white",
             borderRadius: 4,
             px: { xs: 3, md: 6 },
