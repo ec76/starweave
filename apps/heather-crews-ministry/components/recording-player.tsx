@@ -79,24 +79,7 @@ export function RecordingPlayer({
             },
           }}
         >
-          <Box
-            aria-hidden
-            sx={{
-              width: 72,
-              height: 72,
-              borderRadius: "50%",
-              bgcolor: "rgba(0, 0, 0, 0.7)",
-              display: "grid",
-              placeItems: "center",
-              "&::after": {
-                content: '""',
-                ml: "6px",
-                borderStyle: "solid",
-                borderWidth: "14px 0 14px 24px",
-                borderColor: "transparent transparent transparent white",
-              },
-            }}
-          />
+          <PlayGlyph />
           {thumbnail ? null : (
             <Typography variant="body2" sx={{ color: "common.white" }}>
               Play on {platformNames[recording.platform]}
@@ -105,5 +88,29 @@ export function RecordingPlayer({
         </ButtonBase>
       )}
     </Box>
+  );
+}
+
+/** The round play symbol drawn over a still or the plain play panel. */
+export function PlayGlyph() {
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        width: 72,
+        height: 72,
+        borderRadius: "50%",
+        bgcolor: "rgba(0, 0, 0, 0.7)",
+        display: "grid",
+        placeItems: "center",
+        "&::after": {
+          content: '""',
+          ml: "6px",
+          borderStyle: "solid",
+          borderWidth: "14px 0 14px 24px",
+          borderColor: "transparent transparent transparent white",
+        },
+      }}
+    />
   );
 }

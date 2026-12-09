@@ -170,4 +170,67 @@ describe("WatchList", () => {
       screen.getByRole("region", { name: "Presentations" }),
     ).toBeInTheDocument();
   });
+
+  it("shows the first 3 items of a long category, with a button to show all of them or fewer again", async () => {
+    const user = userEvent.setup();
+    const many = ["One", "Two", "Three", "Four", "Five"].map((title) =>
+      sermon(title, [hope]),
+    );
+    renderWithProviders(<WatchList topics={[hope]} items={many} />);
+
+    const sermons = screen.getByRole("region", { name: "Sermons" });
+    const sermonTitles = () =>
+      within(sermons)
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+    expect(sermonTitles()).toEqual(["One", "Two", "Three"]);
+
+    const showAll = within(sermons).getByRole("button", { name: "Show all 5" });
+    expect(showAll).toHaveAttribute("aria-expanded", "false");
+    await user.click(showAll);
+
+    expect(sermonTitles()).toEqual(["One", "Two", "Three", "Four", "Five"]);
+    const showFewer = within(sermons).getByRole("button", {
+      name: "Show fewer",
+    });
+    expect(showFewer).toHaveAttribute("aria-expanded", "true");
+    await user.click(showFewer);
+
+    expect(sermonTitles()).toEqual(["One", "Two", "Three"]);
+  });
+
+  it("counts and collapses a category under the chosen Topic, and offers no button for 3 or fewer", async () => {
+    const user = userEvent.setup();
+    const mixed = [
+      sermon("One", [hope]),
+      sermon("Two", [prayer]),
+      sermon("Three", [hope]),
+      sermon("Four", [prayer]),
+      sermon("Five", [hope]),
+      sermon("Six", [hope]),
+      sermon("Seven", [hope]),
+    ];
+    renderWithProviders(<WatchList topics={[hope, prayer]} items={mixed} />);
+    const sermons = screen.getByRole("region", { name: "Sermons" });
+    const sermonTitles = () =>
+      within(sermons)
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+
+    await user.click(screen.getByRole("button", { name: "Hope" }));
+    await user.click(
+      within(sermons).getByRole("button", { name: "Show all 5" }),
+    );
+    expect(sermonTitles()).toEqual(["One", "Three", "Five", "Six", "Seven"]);
+
+    await user.click(screen.getByRole("button", { name: "Prayer" }));
+    expect(sermonTitles()).toEqual(["Two", "Four"]);
+    expect(within(sermons).queryByRole("button")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Hope" }));
+    expect(sermonTitles()).toEqual(["One", "Three", "Five"]);
+    expect(
+      within(sermons).getByRole("button", { name: "Show all 5" }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
 });

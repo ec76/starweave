@@ -65,7 +65,10 @@ export default function WatchPage() {
               thumbnail: recordingThumbnail(recording),
             };
           }
-          return item;
+          return {
+            ...item,
+            thumbnail: recordingThumbnail(catalogue.primaryRecording(item)),
+          };
         })}
       />
     </Stack>
