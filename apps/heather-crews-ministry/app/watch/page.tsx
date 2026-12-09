@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import NextLink from "next/link";
-import { Box, Stack, Typography } from "@mui/material";
-import { SiteAnchor } from "@repo/ui/site-anchor";
+import { Stack, Typography } from "@mui/material";
 import { loadCatalogue } from "../../catalogue/load-catalogue";
-import { SermonOccasion } from "../../components/sermon-occasion";
+import { WatchList } from "../../components/watch-list";
 import { preacherName } from "../../site";
 
 export const metadata: Metadata = {
@@ -12,41 +10,18 @@ export const metadata: Metadata = {
 };
 
 export default function WatchPage() {
-  const sermons = loadCatalogue().sermons();
+  const catalogue = loadCatalogue();
+  // Offer only the Topics that something on Watch carries.
+  const topics = catalogue
+    .topics()
+    .filter((topic) => catalogue.watchItems(topic.slug).length > 0);
 
   return (
     <Stack spacing={4}>
       <Typography component="h1" variant="h3">
         Watch
       </Typography>
-      <Box component="section" aria-labelledby="sermons-heading">
-        <Typography
-          id="sermons-heading"
-          component="h2"
-          variant="h5"
-          sx={{ mb: 2 }}
-        >
-          Sermons
-        </Typography>
-        <Stack
-          component="ul"
-          spacing={2}
-          sx={{ listStyle: "none", p: 0, m: 0 }}
-        >
-          {sermons.map((sermon) => (
-            <Box component="li" key={sermon.slug}>
-              <SiteAnchor
-                href={`/sermons/${sermon.slug}`}
-                LinkComponent={NextLink}
-                sx={{ fontSize: "1.125rem", fontWeight: 600 }}
-              >
-                {sermon.title}
-              </SiteAnchor>
-              <SermonOccasion sermon={sermon} variant="body2" />
-            </Box>
-          ))}
-        </Stack>
-      </Box>
+      <WatchList topics={topics} items={catalogue.watchItems()} />
     </Stack>
   );
 }

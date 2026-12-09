@@ -1,11 +1,17 @@
 import { z } from "zod";
+import { filterByTopic, type Topic } from "./topic-filter";
+
+export type { Topic } from "./topic-filter";
 
 /** One content file as read from disk: its repository path and parsed JSON. */
 export type ContentFile = { path: string; data: unknown };
 
 /** Every content file, grouped by kind. */
 export type ContentSource = {
+  /** The one file listing every Topic, in display order. */
+  topics: ContentFile;
   locations: ContentFile[];
+  events: ContentFile[];
   sermons: ContentFile[];
 };
 
@@ -13,11 +19,20 @@ const slugSchema = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "must be lowercase words joined by -");
 
+const topicSchema = z.object({ slug: slugSchema, name: z.string().min(1) });
+
 const locationSchema = z.object({
   slug: slugSchema,
   name: z.string().min(1),
   city: z.string().min(1),
   state: z.string().min(1),
+});
+
+/** A named gathering, such as a camp meeting, defined once and referred to
+ * by slug from each Sermon given there. */
+const eventSchema = z.object({
+  slug: slugSchema,
+  name: z.string().min(1),
 });
 
 /** Platforms a Recording may be hosted on, most preferred first. */
@@ -62,20 +77,41 @@ const sermonSchema = z.object({
   title: z.string().min(1),
   date: z.iso.date(),
   location: slugSchema,
+  event: slugSchema.optional(),
+  topics: z.array(slugSchema).default([]),
+  /** Bible references the Sermon is based on, such as "Luke 17:11-19". */
+  scripturePassages: z.array(z.string().min(1)).default([]),
   recordings: z.array(recordingSchema).min(1),
 });
 
 export type Location = z.infer<typeof locationSchema>;
+export type Event = z.infer<typeof eventSchema>;
 export type Recording = z.infer<typeof recordingSchema>;
-export type Sermon = Omit<z.infer<typeof sermonSchema>, "location"> & {
+export type Sermon = Omit<
+  z.infer<typeof sermonSchema>,
+  "location" | "event" | "topics"
+> & {
   location: Location;
+  event?: Event;
+  topics: Topic[];
 };
+
+/** Anything listed on Watch. Presentations and Devotionals join this union. */
+export type WatchItem = { kind: "sermon" } & Sermon;
 
 export type Catalogue = {
   /** Every Sermon, newest first. */
   sermons(): Sermon[];
   /** The Sermon with this slug, if there is one. */
   sermon(slug: string): Sermon | undefined;
+  /** Every Topic in the curated list, in its order. */
+  topics(): Topic[];
+  /** Everything listed on Watch, newest first; only the items with the
+   * given Topic when one is given. */
+  watchItems(topicSlug?: string): WatchItem[];
+  /** Other Sermons with the same title (ignoring case, punctuation and
+   * spacing), newest first: the same Sermon preached elsewhere. */
+  alsoPreachedAt(sermon: Sermon): Sermon[];
   /** The Recording to show first: English if there is one, then by
    * platform preference (YouTube, then Vimeo, then Facebook). */
   primaryRecording(sermon: Sermon): Recording;
@@ -119,13 +155,46 @@ function parseFiles<T extends { slug: string }>(
       pathsBySlug.set(slug, file.path);
       parsed.push({ path: file.path, value: result.data });
     } else {
-      for (const issue of result.error.issues) {
-        const field = issue.path.join(".") || "(file)";
-        problems.push(`${file.path}: ${field}: ${issue.message}`);
-      }
+      reportIssues(file.path, result.error, problems);
     }
   }
   return parsed;
+}
+
+/** Reports problems in the format parseFiles does. */
+function reportIssues(path: string, error: z.ZodError, problems: string[]) {
+  for (const issue of error.issues) {
+    const field = issue.path.join(".") || "(file)";
+    problems.push(`${path}: ${field}: ${issue.message}`);
+  }
+}
+
+/** The curated Topic list: one file holding an array of Topics. */
+function parseTopics(file: ContentFile, problems: string[]): Topic[] {
+  const result = z.array(topicSchema).safeParse(file.data);
+  if (!result.success) {
+    reportIssues(file.path, result.error, problems);
+    return [];
+  }
+  const seen = new Set<string>();
+  for (const [index, { slug }] of result.data.entries()) {
+    if (seen.has(slug)) {
+      problems.push(`${file.path}: ${index}.slug: "${slug}" is listed twice`);
+    }
+    seen.add(slug);
+  }
+  return result.data;
+}
+
+/** "His label said: thankful!" and "His Label Said Thankful" both become
+ * "his label said thankful"; apostrophes are dropped so "God's" matches
+ * "Gods". */
+function sermonTitleKey(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
 }
 
 /** Anything with Recordings: a Sermon now, a Presentation later. */
@@ -157,8 +226,18 @@ function otherRecordings(recorded: Recorded): Recording[] {
 export function createCatalogue(source: ContentSource): Catalogue {
   const problems: string[] = [];
 
+  const topics = parseTopics(source.topics, problems);
+  const topicsBySlug = new Map(topics.map((topic) => [topic.slug, topic]));
+
   const locations = new Map(
     parseFiles(source.locations, locationSchema, problems).map(({ value }) => [
+      value.slug,
+      value,
+    ]),
+  );
+
+  const events = new Map(
+    parseFiles(source.events, eventSchema, problems).map(({ value }) => [
       value.slug,
       value,
     ]),
@@ -177,7 +256,20 @@ export function createCatalogue(source: ContentSource): Catalogue {
       );
       continue;
     }
-    sermons.push({ ...value, location });
+    const sermonTopics = value.topics.flatMap((slug, index) => {
+      const topic = topicsBySlug.get(slug);
+      if (topic) return [topic];
+      problems.push(
+        `${path}: topics.${index}: "${slug}" is not in the Topic list (${source.topics.path})`,
+      );
+      return [];
+    });
+    const event =
+      value.event === undefined ? undefined : events.get(value.event);
+    if (value.event !== undefined && !event) {
+      problems.push(`${path}: event: no Event has the slug "${value.event}"`);
+    }
+    sermons.push({ ...value, location, event, topics: sermonTopics });
   }
 
   if (problems.length > 0) throw new ContentError(problems);
@@ -187,6 +279,18 @@ export function createCatalogue(source: ContentSource): Catalogue {
   return {
     sermons: () => [...sermons],
     sermon: (slug) => sermons.find((sermon) => sermon.slug === slug),
+    topics: () => [...topics],
+    watchItems: (topicSlug) =>
+      filterByTopic(
+        sermons.map((sermon) => ({ kind: "sermon" as const, ...sermon })),
+        topicSlug,
+      ),
+    alsoPreachedAt: ({ slug, title }) =>
+      sermons.filter(
+        (other) =>
+          other.slug !== slug &&
+          sermonTitleKey(other.title) === sermonTitleKey(title),
+      ),
     primaryRecording,
     otherRecordings,
   };

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import NextLink from "next/link";
 import { notFound } from "next/navigation";
-import { Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
+import { SiteAnchor } from "@repo/ui/site-anchor";
 import { loadCatalogue } from "../../../catalogue/load-catalogue";
 import { SermonOccasion } from "../../../components/sermon-occasion";
 import { OtherRecordings } from "../../../components/other-recordings";
@@ -34,6 +36,7 @@ export default async function SermonPage({ params }: SermonPageProps) {
   const sermon = catalogue.sermon((await params).slug);
   if (!sermon) notFound();
   const recording = catalogue.primaryRecording(sermon);
+  const otherOccasions = catalogue.alsoPreachedAt(sermon);
 
   return (
     <Stack component="article" spacing={3}>
@@ -42,6 +45,22 @@ export default async function SermonPage({ params }: SermonPageProps) {
           {sermon.title}
         </Typography>
         <SermonOccasion sermon={sermon} />
+        {sermon.scripturePassages.length > 0 && (
+          <Typography>
+            <Box component="span" sx={{ fontWeight: 600 }}>
+              Scripture:
+            </Box>{" "}
+            {sermon.scripturePassages.join("; ")}
+          </Typography>
+        )}
+        {sermon.topics.length > 0 && (
+          <Typography>
+            <Box component="span" sx={{ fontWeight: 600 }}>
+              Topics:
+            </Box>{" "}
+            {sermon.topics.map((topic) => topic.name).join(", ")}
+          </Typography>
+        )}
       </Stack>
       <Stack spacing={1}>
         <RecordingPlayer recording={recording} title={sermon.title} />
@@ -50,6 +69,35 @@ export default async function SermonPage({ params }: SermonPageProps) {
           primaryLanguage={recording.language}
         />
       </Stack>
+      {otherOccasions.length > 0 && (
+        <Box component="section" aria-labelledby="also-preached-at-heading">
+          <Typography
+            id="also-preached-at-heading"
+            component="h2"
+            variant="h6"
+            sx={{ mb: 1 }}
+          >
+            Also preached at
+          </Typography>
+          <Stack
+            component="ul"
+            spacing={1}
+            sx={{ listStyle: "none", p: 0, m: 0 }}
+          >
+            {otherOccasions.map((other) => (
+              <Box component="li" key={other.slug}>
+                <SiteAnchor
+                  href={`/sermons/${other.slug}`}
+                  LinkComponent={NextLink}
+                >
+                  {other.event?.name ?? other.location.name}
+                </SiteAnchor>
+                <SermonOccasion sermon={other} variant="body2" />
+              </Box>
+            ))}
+          </Stack>
+        </Box>
+      )}
     </Stack>
   );
 }
