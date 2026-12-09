@@ -60,6 +60,24 @@ function devotionalFile(
   };
 }
 
+function presentationFile(
+  slug: string,
+  overrides: Record<string, unknown> = {},
+): { path: string; data: unknown } {
+  return {
+    path: `content/presentations/${slug}.json`,
+    data: {
+      slug,
+      title: "Creative Community Connections",
+      date: "2023-06-29",
+      recordings: [
+        { platform: "youtube", videoId: "vNbgdLnc9nc", language: "en" },
+      ],
+      ...overrides,
+    },
+  };
+}
+
 const campMeeting = {
   path: "content/events/manitoba-saskatchewan-camp-meeting-2019.json",
   data: {
@@ -86,6 +104,8 @@ function source(overrides: Partial<ContentSource> = {}): ContentSource {
     works: [],
     workTexts: [],
     devotionals: [],
+    presentations: [],
+    series: [],
     ...overrides,
   };
 }
@@ -373,6 +393,225 @@ describe("content catalogue", () => {
         },
       },
     ]);
+  });
+
+  describe("Presentations", () => {
+    it("lists a Presentation with neither a Location nor an Event", () => {
+      const catalogue = createCatalogue(
+        source({ presentations: [presentationFile("creative-community")] }),
+      );
+
+      const presentation = catalogue.presentation("creative-community");
+
+      expect(presentation?.title).toBe("Creative Community Connections");
+      expect(presentation?.location).toBeUndefined();
+      expect(presentation?.event).toBeUndefined();
+      expect(catalogue.presentations().map(({ slug }) => slug)).toEqual([
+        "creative-community",
+      ]);
+    });
+
+    it("gives a Presentation its Location and Event when it names them", () => {
+      const catalogue = createCatalogue(
+        source({
+          presentations: [
+            presentationFile("early-adventists-1", {
+              location: "lawai-valley-sda",
+              event: "manitoba-saskatchewan-camp-meeting-2019",
+            }),
+          ],
+        }),
+      );
+
+      const presentation = catalogue.presentation("early-adventists-1");
+
+      expect(presentation?.location?.name).toBe("Lawai Valley SDA Church");
+      expect(presentation?.event?.name).toBe(
+        "Manitoba-Saskatchewan Camp Meeting 2019",
+      );
+    });
+
+    it("shares Watch and its Topic filter with Sermons, newest first", () => {
+      const catalogue = createCatalogue(
+        source({
+          sermons: [sermonFile("keeping-hope-alive", { topics: ["hope"] })],
+          presentations: [
+            presentationFile("creative-community", { topics: ["hope"] }),
+            presentationFile("how-to-manage-time", {
+              title: "How to Manage Time",
+              date: "2022-06-19",
+              topics: ["prayer"],
+            }),
+          ],
+        }),
+      );
+
+      expect(
+        catalogue.watchItems().map(({ kind, slug }) => `${kind} ${slug}`),
+      ).toEqual([
+        "sermon keeping-hope-alive",
+        "presentation creative-community",
+        "presentation how-to-manage-time",
+      ]);
+      expect(catalogue.watchItems("hope").map(({ slug }) => slug)).toEqual([
+        "keeping-hope-alive",
+        "creative-community",
+      ]);
+    });
+  });
+
+  describe("Series", () => {
+    const earlyAdventists = (part: number, date: string) =>
+      presentationFile(`early-adventists-${part}`, {
+        title: `Devotional Life of Early Adventists, Part ${part}`,
+        date,
+      });
+
+    const seriesFile = (parts: string[]) => ({
+      path: "content/series/early-adventists.json",
+      data: {
+        slug: "early-adventists",
+        title: "Devotional Life of Early Adventists",
+        parts,
+      },
+    });
+
+    const catalogue = () =>
+      createCatalogue(
+        source({
+          sermons: [sermonFile("compassion-sabbath", { date: "2019-07-13" })],
+          presentations: [
+            earlyAdventists(1, "2019-07-08"),
+            earlyAdventists(2, "2019-07-09"),
+            earlyAdventists(3, "2019-07-10"),
+          ],
+          series: [
+            seriesFile([
+              "early-adventists-1",
+              "early-adventists-2",
+              "early-adventists-3",
+              "compassion-sabbath",
+            ]),
+          ],
+        }),
+      );
+
+    it("keeps its parts, Sermons and Presentations, in the order listed", () => {
+      const series = catalogue().series("early-adventists");
+
+      expect(series?.title).toBe("Devotional Life of Early Adventists");
+      expect(series?.parts.map(({ kind, slug }) => `${kind} ${slug}`)).toEqual([
+        "presentation early-adventists-1",
+        "presentation early-adventists-2",
+        "presentation early-adventists-3",
+        "sermon compassion-sabbath",
+      ]);
+      expect(
+        catalogue()
+          .allSeries()
+          .map(({ slug }) => slug),
+      ).toEqual(["early-adventists"]);
+    });
+
+    it("gives each part its number and the previous and next parts", () => {
+      const place = (kind: "sermon" | "presentation", slug: string) => {
+        const found = catalogue().seriesPlace({ kind, slug });
+        return (
+          found && {
+            series: found.series.slug,
+            number: found.number,
+            previous: found.previous?.slug,
+            next: found.next?.slug,
+          }
+        );
+      };
+
+      expect(place("presentation", "early-adventists-1")).toEqual({
+        series: "early-adventists",
+        number: 1,
+        previous: undefined,
+        next: "early-adventists-2",
+      });
+      expect(place("presentation", "early-adventists-2")).toEqual({
+        series: "early-adventists",
+        number: 2,
+        previous: "early-adventists-1",
+        next: "early-adventists-3",
+      });
+      expect(place("sermon", "compassion-sabbath")).toEqual({
+        series: "early-adventists",
+        number: 4,
+        previous: "early-adventists-3",
+        next: undefined,
+      });
+    });
+
+    it("has no place for an item outside every Series", () => {
+      const withOther = createCatalogue(
+        source({ presentations: [presentationFile("creative-community")] }),
+      );
+
+      expect(
+        withOther.seriesPlace({
+          kind: "presentation",
+          slug: "creative-community",
+        }),
+      ).toBeUndefined();
+    });
+
+    describe("rejects an invalid Series, naming the file", () => {
+      it("a part that is neither a Sermon nor a Presentation", () => {
+        expect(() =>
+          createCatalogue(
+            source({
+              presentations: [earlyAdventists(1, "2019-07-08")],
+              series: [
+                seriesFile(["early-adventists-1", "early-adventists-9"]),
+              ],
+            }),
+          ),
+        ).toThrow(
+          /content\/series\/early-adventists\.json: parts\.1: .*"early-adventists-9"/,
+        );
+      });
+
+      it("a part whose slug names both a Sermon and a Presentation", () => {
+        expect(() =>
+          createCatalogue(
+            source({
+              sermons: [sermonFile("early-adventists-1")],
+              presentations: [earlyAdventists(1, "2019-07-08")],
+              series: [seriesFile(["early-adventists-1"])],
+            }),
+          ),
+        ).toThrow(
+          /content\/series\/early-adventists\.json: parts\.0: .*"early-adventists-1"/,
+        );
+      });
+
+      it("a part already in another Series", () => {
+        expect(() =>
+          createCatalogue(
+            source({
+              presentations: [earlyAdventists(1, "2019-07-08")],
+              series: [
+                seriesFile(["early-adventists-1"]),
+                {
+                  path: "content/series/camp-meeting.json",
+                  data: {
+                    slug: "camp-meeting",
+                    title: "Camp meeting",
+                    parts: ["early-adventists-1"],
+                  },
+                },
+              ],
+            }),
+          ),
+        ).toThrow(
+          /content\/series\/camp-meeting\.json: parts\.0: .*"early-adventists-1".*content\/series\/early-adventists\.json/,
+        );
+      });
+    });
   });
 
   describe("rejects invalid content, naming the file", () => {

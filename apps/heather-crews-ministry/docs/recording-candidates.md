@@ -35,11 +35,11 @@ Manitoba-Saskatchewan Camp Meeting, July 2019 (uploaded 2022). Five
 
 | Done | Date       | Recording                                                                             | Length | Notes         |
 | ---- | ---------- | ------------------------------------------------------------------------------------- | ------ | ------------- |
-| [ ]  | 2019-07-08 | [Devotional Life of Early Adventists, 1](https://www.youtube.com/watch?v=mTFRue9sGvc) | 56 min | Series part 1 |
-| [ ]  | 2019-07-09 | [Devotional Life of Early Adventists, 2](https://www.youtube.com/watch?v=WTb6v3540Ho) | 53 min | Series part 2 |
-| [ ]  | 2019-07-10 | [Devotional Life of Early Adventists, 3](https://www.youtube.com/watch?v=yilbYIXqT88) | 53 min | Series part 3 |
-| [ ]  | 2019-07-11 | [Devotional Life of Early Adventists, 4](https://www.youtube.com/watch?v=Juun7GM5SJ0) | 51 min | Series part 4 |
-| [ ]  | 2019-07-12 | [Devotional Life of Early Adventists, 5](https://www.youtube.com/watch?v=P0wwEP7skAs) | 48 min | Series part 5 |
+| [x]  | 2019-07-08 | [Devotional Life of Early Adventists, 1](https://www.youtube.com/watch?v=mTFRue9sGvc) | 56 min | Series part 1 |
+| [x]  | 2019-07-09 | [Devotional Life of Early Adventists, 2](https://www.youtube.com/watch?v=WTb6v3540Ho) | 53 min | Series part 2 |
+| [x]  | 2019-07-10 | [Devotional Life of Early Adventists, 3](https://www.youtube.com/watch?v=yilbYIXqT88) | 53 min | Series part 3 |
+| [x]  | 2019-07-11 | [Devotional Life of Early Adventists, 4](https://www.youtube.com/watch?v=Juun7GM5SJ0) | 51 min | Series part 4 |
+| [x]  | 2019-07-12 | [Devotional Life of Early Adventists, 5](https://www.youtube.com/watch?v=P0wwEP7skAs) | 48 min | Series part 5 |
 | [ ]  | 2019-07-12 | [Compassion Sabbath](https://www.youtube.com/watch?v=aJS_iSlAb7s)                     | 45 min | Sermon        |
 
 ## Presentations

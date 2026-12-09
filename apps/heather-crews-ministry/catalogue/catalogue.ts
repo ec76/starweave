@@ -21,6 +21,8 @@ export type ContentSource = {
   /** The Markdown files that republished Works name, from the same folder. */
   workTexts: TextFile[];
   devotionals: ContentFile[];
+  presentations: ContentFile[];
+  series: ContentFile[];
 };
 
 const slugSchema = z
@@ -92,6 +94,26 @@ const sermonSchema = z.object({
   recordings: z.array(recordingSchema).min(1),
 });
 
+/** A Presentation (a training, seminar or workshop) may name a Location and
+ * an Event, and needs neither. Otherwise it follows a Sermon's rules. */
+const presentationSchema = z.object({
+  slug: slugSchema,
+  title: z.string().min(1),
+  date: z.iso.date(),
+  location: slugSchema.optional(),
+  event: slugSchema.optional(),
+  topics: z.array(slugSchema).default([]),
+  recordings: z.array(recordingSchema).min(1),
+});
+
+/** A Series lists its parts in order by slug: each the slug of a Sermon or
+ * a Presentation. A part belongs to at most one Series. */
+const seriesSchema = z.object({
+  slug: slugSchema,
+  title: z.string().min(1),
+  parts: z.array(slugSchema).min(1),
+});
+
 /** The groups of the Read page, in the order they are shown. */
 export const workGroups = ["writing", "dissertation", "interviews"] as const;
 export type WorkGroup = (typeof workGroups)[number];
@@ -156,6 +178,35 @@ export type Sermon = Omit<
   topics: Topic[];
 };
 
+export type Presentation = Omit<
+  z.infer<typeof presentationSchema>,
+  "location" | "event" | "topics"
+> & {
+  location?: Location;
+  event?: Event;
+  topics: Topic[];
+};
+
+/** A part of a Series: a Sermon or a Presentation. */
+export type SeriesPart =
+  ({ kind: "sermon" } & Sermon) | ({ kind: "presentation" } & Presentation);
+
+export type Series = {
+  slug: string;
+  title: string;
+  /** The parts in the order they were given. */
+  parts: SeriesPart[];
+};
+
+/** Where a part stands in its Series. */
+export type SeriesPlace = {
+  series: Series;
+  /** The part's number in the Series, from 1. */
+  number: number;
+  previous?: SeriesPart;
+  next?: SeriesPart;
+};
+
 /** Where a Work is read: at its original source, or on this site. */
 export type WorkSource =
   | { kind: "external"; url: string; outlet: string }
@@ -171,10 +222,11 @@ export type Work = {
 
 export type Devotional = z.infer<typeof devotionalSchema>;
 
-/** Anything listed on Watch. Presentations join this union. Devotionals
- * carry no Topics, so a Topic filter leaves them out. */
+/** Anything listed on Watch. Devotionals carry no Topics, so a Topic
+ * filter leaves them out. */
 export type WatchItem =
   | ({ kind: "sermon" } & Sermon)
+  | ({ kind: "presentation" } & Presentation)
   | ({ kind: "devotional"; topics: Topic[] } & Devotional);
 
 export type Catalogue = {
@@ -182,6 +234,17 @@ export type Catalogue = {
   sermons(): Sermon[];
   /** The Sermon with this slug, if there is one. */
   sermon(slug: string): Sermon | undefined;
+  /** Every Presentation, newest first. */
+  presentations(): Presentation[];
+  /** The Presentation with this slug, if there is one. */
+  presentation(slug: string): Presentation | undefined;
+  /** Every Series, in title order. */
+  allSeries(): Series[];
+  /** The Series with this slug, if there is one. */
+  series(slug: string): Series | undefined;
+  /** The Series a Sermon or Presentation is part of, with its number and
+   * the parts before and after it; undefined when it is in none. */
+  seriesPlace(part: Pick<SeriesPart, "kind" | "slug">): SeriesPlace | undefined;
   /** Every Devotional, newest first. */
   devotionals(): Devotional[];
   /** Every Topic in the curated list, in its order. */
@@ -194,7 +257,7 @@ export type Catalogue = {
   alsoPreachedAt(sermon: Sermon): Sermon[];
   /** The Recording to show first: English if there is one, then by
    * platform preference (YouTube, then Vimeo, then Facebook). */
-  primaryRecording(sermon: Sermon): Recording;
+  primaryRecording(recorded: Recorded): Recording;
   /** Every Work, newest first. */
   works(): Work[];
   /** The Works of each group that has any, in Read page order, newest first. */
@@ -202,7 +265,7 @@ export type Catalogue = {
   /** The Work with this slug, if there is one. */
   work(slug: string): Work | undefined;
   /** Every Recording but the Primary one, in the same order of preference. */
-  otherRecordings(sermon: Sermon): Recording[];
+  otherRecordings(recorded: Recorded): Recording[];
 };
 
 /** Invalid content. The message lists every problem, one per line, each
@@ -283,8 +346,8 @@ function sermonTitleKey(title: string): string {
     .trim();
 }
 
-/** Anything with Recordings: a Sermon now, a Presentation later. */
-type Recorded = { recordings: Recording[] };
+/** Anything with Recordings: a Sermon or a Presentation. */
+export type Recorded = { recordings: Recording[] };
 
 /** Recordings in the order they are offered: English first, then by
  * platform preference. The sort is stable, so ties keep the content order. */
@@ -358,6 +421,97 @@ export function createCatalogue(source: ContentSource): Catalogue {
     sermons.push({ ...value, location, event, topics: sermonTopics });
   }
 
+  const presentations: Presentation[] = [];
+  for (const { path, value } of parseFiles(
+    source.presentations,
+    presentationSchema,
+    problems,
+  )) {
+    const location =
+      value.location === undefined ? undefined : locations.get(value.location);
+    if (value.location !== undefined && !location) {
+      problems.push(
+        `${path}: location: no Location has the slug "${value.location}"`,
+      );
+    }
+    const event =
+      value.event === undefined ? undefined : events.get(value.event);
+    if (value.event !== undefined && !event) {
+      problems.push(`${path}: event: no Event has the slug "${value.event}"`);
+    }
+    const presentationTopics = value.topics.flatMap((slug, index) => {
+      const topic = topicsBySlug.get(slug);
+      if (topic) return [topic];
+      problems.push(
+        `${path}: topics.${index}: "${slug}" is not in the Topic list (${source.topics.path})`,
+      );
+      return [];
+    });
+    presentations.push({
+      ...value,
+      location,
+      event,
+      topics: presentationTopics,
+    });
+  }
+
+  const partsBySlug = new Map<string, SeriesPart[]>();
+  for (const part of [
+    ...sermons.map((sermon) => ({ kind: "sermon" as const, ...sermon })),
+    ...presentations.map((presentation) => ({
+      kind: "presentation" as const,
+      ...presentation,
+    })),
+  ]) {
+    partsBySlug.set(part.slug, [...(partsBySlug.get(part.slug) ?? []), part]);
+  }
+  const allSeries: Series[] = [];
+  const places = new Map<string, SeriesPlace>();
+  const seriesPathByPart = new Map<string, string>();
+  const placeKey = ({ kind, slug }: Pick<SeriesPart, "kind" | "slug">) =>
+    `${kind}/${slug}`;
+  for (const { path, value } of parseFiles(
+    source.series,
+    seriesSchema,
+    problems,
+  )) {
+    const parts = value.parts.flatMap((slug, index) => {
+      const matches = partsBySlug.get(slug) ?? [];
+      const [part] = matches;
+      if (!part) {
+        problems.push(
+          `${path}: parts.${index}: no Sermon or Presentation has the slug "${slug}"`,
+        );
+        return [];
+      }
+      if (matches.length > 1) {
+        problems.push(
+          `${path}: parts.${index}: both a Sermon and a Presentation have the slug "${slug}"`,
+        );
+        return [];
+      }
+      const earlier = seriesPathByPart.get(placeKey(part));
+      if (earlier) {
+        problems.push(
+          `${path}: parts.${index}: "${slug}" is already a part of ${earlier}`,
+        );
+        return [];
+      }
+      seriesPathByPart.set(placeKey(part), path);
+      return [part];
+    });
+    const series = { slug: value.slug, title: value.title, parts };
+    allSeries.push(series);
+    parts.forEach((part, index) =>
+      places.set(placeKey(part), {
+        series,
+        number: index + 1,
+        previous: parts[index - 1],
+        next: parts[index + 1],
+      }),
+    );
+  }
+
   const textsByPath = new Map(
     source.workTexts.map(({ path, text }) => [path, text]),
   );
@@ -392,16 +546,28 @@ export function createCatalogue(source: ContentSource): Catalogue {
   sermons.sort((a, b) => b.date.localeCompare(a.date));
   works.sort((a, b) => b.date.localeCompare(a.date));
   devotionals.sort((a, b) => b.date.localeCompare(a.date));
+  presentations.sort((a, b) => b.date.localeCompare(a.date));
+  allSeries.sort((a, b) => a.title.localeCompare(b.title));
 
   return {
     sermons: () => [...sermons],
     sermon: (slug) => sermons.find((sermon) => sermon.slug === slug),
+    presentations: () => [...presentations],
+    presentation: (slug) =>
+      presentations.find((presentation) => presentation.slug === slug),
+    allSeries: () => [...allSeries],
+    series: (slug) => allSeries.find((series) => series.slug === slug),
+    seriesPlace: (part) => places.get(placeKey(part)),
     devotionals: () => [...devotionals],
     topics: () => [...topics],
     watchItems: (topicSlug) =>
       filterByTopic<WatchItem>(
         [
           ...sermons.map((sermon) => ({ kind: "sermon" as const, ...sermon })),
+          ...presentations.map((presentation) => ({
+            kind: "presentation" as const,
+            ...presentation,
+          })),
           ...devotionals.map((devotional) => ({
             kind: "devotional" as const,
             ...devotional,

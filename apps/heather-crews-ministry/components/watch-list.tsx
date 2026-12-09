@@ -23,7 +23,7 @@ export type WatchListProps = {
   items: WatchItem[];
 };
 
-/** Watch's parts, in page order. Presentations add theirs. A grid suits
+/** Watch's parts, in page order. A grid suits
  * kinds shown with their player, such as the short Devotionals. */
 const sections: {
   kind: WatchItem["kind"];
@@ -31,6 +31,7 @@ const sections: {
   grid?: boolean;
 }[] = [
   { kind: "sermon", heading: "Sermons" },
+  { kind: "presentation", heading: "Presentations" },
   { kind: "devotional", heading: "Devotionals", grid: true },
 ];
 
@@ -118,10 +119,11 @@ export function WatchList({ topics, items }: WatchListProps) {
 function WatchItemSummary({ item }: { item: WatchItem }) {
   switch (item.kind) {
     case "sermon":
+    case "presentation":
       return (
         <>
           <SiteAnchor
-            href={`/sermons/${item.slug}`}
+            href={`/${item.kind}s/${item.slug}`}
             LinkComponent={NextLink}
             sx={{ fontSize: "1.125rem", fontWeight: 600 }}
           >

@@ -94,4 +94,42 @@ describe("WatchList", () => {
 
     expect(screen.queryByRole("region", { name: "Devotionals" })).toBeNull();
   });
+
+  it("groups Presentations in their own section, under the same Topic filter as Sermons", async () => {
+    const user = userEvent.setup();
+    const presentation: WatchItem = {
+      kind: "presentation",
+      slug: "creative-community-connections",
+      title: "Creative Community Connections",
+      date: "2023-06-29",
+      topics: [prayer],
+      recordings: [{ platform: "youtube", videoId: "video", language: "en" }],
+    };
+    renderWithProviders(
+      <WatchList topics={[hope, prayer]} items={[...items, presentation]} />,
+    );
+
+    const presentations = screen.getByRole("region", { name: "Presentations" });
+    expect(
+      within(presentations).getByRole("link", {
+        name: "Creative Community Connections",
+      }),
+    ).toHaveAttribute("href", "/presentations/creative-community-connections");
+
+    await user.click(screen.getByRole("button", { name: "Hope" }));
+
+    expect(screen.queryByRole("region", { name: "Presentations" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Prayer" }));
+
+    const sermons = screen.getByRole("region", { name: "Sermons" });
+    expect(
+      within(sermons)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Pray and Do Not Lose Heart", "Teach Us to Pray"]);
+    expect(
+      screen.getByRole("region", { name: "Presentations" }),
+    ).toBeInTheDocument();
+  });
 });

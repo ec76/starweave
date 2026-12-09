@@ -7,6 +7,7 @@ import { loadCatalogue } from "../../../catalogue/load-catalogue";
 import { SermonOccasion } from "../../../components/sermon-occasion";
 import { OtherRecordings } from "../../../components/other-recordings";
 import { RecordingPlayer } from "../../../components/recording-player";
+import { SeriesNavigation } from "../../../components/series-navigation";
 import { formatDate, formatLocation } from "../../../formatting/formatting";
 import { preacherName } from "../../../site";
 
@@ -37,6 +38,7 @@ export default async function SermonPage({ params }: SermonPageProps) {
   if (!sermon) notFound();
   const recording = catalogue.primaryRecording(sermon);
   const otherOccasions = catalogue.alsoPreachedAt(sermon);
+  const place = catalogue.seriesPlace({ kind: "sermon", slug: sermon.slug });
 
   return (
     <Stack component="article" spacing={3}>
@@ -62,6 +64,7 @@ export default async function SermonPage({ params }: SermonPageProps) {
           </Typography>
         )}
       </Stack>
+      {place && <SeriesNavigation place={place} />}
       <Stack spacing={1}>
         <RecordingPlayer recording={recording} title={sermon.title} />
         <OtherRecordings

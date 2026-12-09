@@ -63,6 +63,8 @@ export function loadCatalogue(): Catalogue {
     works: readKind("works"),
     workTexts: readTexts("works"),
     devotionals: readKind("devotionals"),
+    presentations: readKind("presentations"),
+    series: readKind("series"),
   });
   return catalogue;
 }
