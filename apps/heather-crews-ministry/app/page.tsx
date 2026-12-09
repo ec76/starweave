@@ -31,7 +31,7 @@ const personPhoto = "headshot-navy";
 
 /** Photos shown on Home, by slug: Heather preaching at Newport News, and
  * her portrait in the polka-dot blouse. */
-const heroPhoto = "pulpit-2022";
+const heroPhoto = "regalia-among-books";
 const introductionPhoto = "portrait-outdoors";
 
 /** How many of the newest Sermons Home lists. */
@@ -164,7 +164,8 @@ export default function Home() {
         <SitePhoto
           photo={requirePhoto(heroPhoto)}
           sizes="(min-width: 900px) 360px, 100vw"
-          aspectRatio="4 / 3"
+          aspectRatio="4 / 5"
+          objectPosition="center top"
           priority
           sx={{ "& figcaption": { color: "rgba(255,255,255,.75)" } }}
         />
