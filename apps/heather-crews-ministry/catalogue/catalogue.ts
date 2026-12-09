@@ -157,14 +157,14 @@ export type Catalogue = {
 
 export function createCatalogue(source: ContentSource): Catalogue {
   const problems: string[] = [];
-  const { topics, sermons, presentations, allSeries, seriesPlace } =
-    parsePreaching(source, problems);
-  const works = parseWorks(source.works, source.workTexts, problems);
-  const devotionals = parseDevotionals(source.devotionals, problems);
   const { photos, photosBySlug, positions, coverage, pullQuote } = parseAbout(
     source,
     problems,
   );
+  const { topics, sermons, presentations, allSeries, seriesPlace } =
+    parsePreaching(source, problems, photosBySlug);
+  const works = parseWorks(source.works, source.workTexts, problems);
+  const devotionals = parseDevotionals(source.devotionals, problems);
   const highlightedSermons = parseHighlightedSermons(
     source.highlightedSermons,
     sermons,

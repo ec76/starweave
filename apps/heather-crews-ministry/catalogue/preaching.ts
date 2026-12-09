@@ -5,6 +5,7 @@ import {
   slugSchema,
   type ContentFile,
 } from "./content-files";
+import type { Photo } from "./about";
 import type { Topic } from "./topic-filter";
 
 /** Sermons, Presentations, Series and Devotionals: what Watch lists, with
@@ -73,6 +74,8 @@ const sermonSchema = z.object({
   /** Bible references the Sermon is based on, such as "Luke 17:11-19". */
   scripturePassages: z.array(z.string().min(1)).default([]),
   recordings: z.array(recordingSchema).min(1),
+  /** A photo of this Sermon, by slug, shown beside its video. */
+  photo: slugSchema.optional(),
 });
 
 /** A Presentation (a training, seminar or workshop) may name a Location and
@@ -108,11 +111,12 @@ export type Event = z.infer<typeof eventSchema>;
 export type Recording = z.infer<typeof recordingSchema>;
 export type Sermon = Omit<
   z.infer<typeof sermonSchema>,
-  "location" | "event" | "topics"
+  "location" | "event" | "topics" | "photo"
 > & {
   location: Location;
   event?: Event;
   topics: Topic[];
+  photo?: Photo;
 };
 
 export type Presentation = Omit<
@@ -171,7 +175,8 @@ type References = {
 };
 
 /** Parses Topics, Locations, Events, Sermons, Presentations and Series, in
- * that order, collecting problems. */
+ * that order, collecting problems. A Sermon's photo is looked up in
+ * `photosBySlug`. */
 export function parsePreaching(
   source: {
     topics: ContentFile;
@@ -182,6 +187,7 @@ export function parsePreaching(
     series: ContentFile[];
   },
   problems: string[],
+  photosBySlug: ReadonlyMap<string, Photo> = new Map(),
 ): Preaching {
   const topics = parseTopics(source.topics, problems);
   const references: References = {
@@ -206,7 +212,14 @@ export function parsePreaching(
     if (!location) continue;
     const topics = resolveTopics(path, value.topics, references, problems);
     const event = resolveEvent(path, value.event, references, problems);
-    sermons.push({ ...value, location, event, topics });
+    const { photo: photoSlug, ...sermon } = value;
+    const photo =
+      photoSlug === undefined ? undefined : photosBySlug.get(photoSlug);
+    if (photoSlug !== undefined && !photo) {
+      problems.push(`${path}: photo: no photo has the slug "${photoSlug}"`);
+      continue;
+    }
+    sermons.push({ ...sermon, location, event, topics, photo });
   }
 
   const presentations: Presentation[] = [];

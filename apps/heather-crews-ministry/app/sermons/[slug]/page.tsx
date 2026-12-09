@@ -16,6 +16,7 @@ import { GivenAtLine } from "../../../components/given-at";
 import { OtherRecordings } from "../../../components/other-recordings";
 import { RecordingPlayer } from "../../../components/recording-player";
 import { SeriesNavigation } from "../../../components/series-navigation";
+import { SitePhoto } from "../../../components/site-photo";
 import { formatDate, formatLocation } from "../../../formatting/formatting";
 import { preacherName } from "../../../site";
 
@@ -92,13 +93,31 @@ export default async function SermonPage({ params }: SermonPageProps) {
         )}
       </Stack>
       {place && <SeriesNavigation place={place} />}
-      <Stack spacing={1}>
-        <RecordingPlayer recording={recording} title={sermon.title} />
-        <OtherRecordings
-          recordings={catalogue.otherRecordings(sermon)}
-          primaryLanguage={recording.language}
-        />
-      </Stack>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: {
+            xs: "1fr",
+            md: sermon.photo ? "2fr 1fr" : "1fr",
+          },
+          gap: 3,
+          alignItems: "start",
+        }}
+      >
+        <Stack spacing={1}>
+          <RecordingPlayer recording={recording} title={sermon.title} />
+          <OtherRecordings
+            recordings={catalogue.otherRecordings(sermon)}
+            primaryLanguage={recording.language}
+          />
+        </Stack>
+        {sermon.photo && (
+          <SitePhoto
+            photo={sermon.photo}
+            sizes="(min-width: 900px) 33vw, 100vw"
+          />
+        )}
+      </Box>
       {otherDeliveries.length > 0 && (
         <Box component="section" aria-labelledby="also-preached-at-heading">
           <Typography

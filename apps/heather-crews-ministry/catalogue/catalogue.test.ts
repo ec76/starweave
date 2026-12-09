@@ -618,6 +618,54 @@ describe("content catalogue", () => {
     });
   });
 
+  describe("a Sermon's photo", () => {
+    const pulpit = {
+      path: "content/photos/lawai-pulpit.json",
+      data: {
+        slug: "lawai-pulpit",
+        alt: "Heather preaching at Lawai Valley",
+        width: 1600,
+        height: 1200,
+      },
+    };
+
+    it("is the photo it names", () => {
+      const catalogue = createCatalogue(
+        source({
+          photos: [pulpit],
+          sermons: [
+            sermonFile("keeping-hope-alive", { photo: "lawai-pulpit" }),
+          ],
+        }),
+      );
+
+      expect(catalogue.sermon("keeping-hope-alive")?.photo?.alt).toBe(
+        "Heather preaching at Lawai Valley",
+      );
+    });
+
+    it("is optional", () => {
+      const catalogue = createCatalogue(
+        source({ sermons: [sermonFile("keeping-hope-alive")] }),
+      );
+
+      expect(catalogue.sermon("keeping-hope-alive")?.photo).toBeUndefined();
+    });
+
+    it("must exist, or the build fails naming the Sermon's file", () => {
+      expect(() =>
+        createCatalogue(
+          source({
+            photos: [pulpit],
+            sermons: [sermonFile("keeping-hope-alive", { photo: "missing" })],
+          }),
+        ),
+      ).toThrow(
+        /content\/sermons\/keeping-hope-alive\.json: photo: .*"missing"/,
+      );
+    });
+  });
+
   describe("rejects invalid content, naming the file", () => {
     it("a Sermon without a Location", () => {
       const withoutLocation = sermonFile("keeping-hope-alive-lawai");
