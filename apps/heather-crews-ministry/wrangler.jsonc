@@ -1,0 +1,11 @@
+{
+  "name": "pastoral-pointers",
+  "compatibility_date": "2026-12-03",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page",
+    // The static export writes routes as watch.html and sermons/<slug>.html;
+    // auto-trailing-slash serves them at /watch and /sermons/<slug>.
+    "html_handling": "auto-trailing-slash",
+  },
+}

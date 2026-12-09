@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       deploy_target:
-        description: Websites to deploy after validation
+        description: Websites to deploy after validation (both deploys every website)
         type: choice
         default: auto
-        options: [auto, test, called-together, both]
+        options: [auto, test, called-together, pastoral-pointers, both]
 
 permissions:
   contents: read
@@ -71,11 +71,22 @@ jobs:
         run: npm run package:called-together
       - name: Smoke-test isolated Called Together artifact
         run: npm run verify:called-together
+      - name: Build Pastoral Pointers static export
+        run: npm run build:heather-crews-ministry
+      - name: Verify Pastoral Pointers static export
+        run: npm run verify:heather-crews-ministry
       - name: Upload website artifact
         uses: actions/upload-artifact@v7
         with:
           name: web-static
           path: apps/web/out/
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Upload Pastoral Pointers artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: pastoral-pointers-static
+          path: apps/heather-crews-ministry/out/
           include-hidden-files: true
           if-no-files-found: error
 
@@ -91,6 +102,7 @@ jobs:
     outputs:
       deploy-called-together-render: ${{ steps.selection.outputs.deploy-called-together-render }}
       deploy-web-cloudflare: ${{ steps.selection.outputs.deploy-web-cloudflare }}
+      deploy-pastoral-pointers-cloudflare: ${{ steps.selection.outputs.deploy-pastoral-pointers-cloudflare }}
     steps:
       - name: Check out full Git history
         uses: actions/checkout@v7
@@ -153,6 +165,54 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: ${{ runner.temp }}/starweave-web
+          wranglerVersion: "4.148.0"
+          packageManager: npm
+          command: deploy
+
+  deploy-pastoral-pointers-cloudflare:
+    name: Deploy Pastoral Pointers to Cloudflare
+    needs: [validate, deployment-decisions]
+    if: needs.validate.result == 'success' && needs.deployment-decisions.outputs.deploy-pastoral-pointers-cloudflare == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Verify Cloudflare secrets are configured
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo '::error::Configure both CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets.'
+            exit 1
+          fi
+      - name: Check out Wrangler configuration
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Set up project npm version
+        working-directory: ${{ runner.temp }}
+        run: npm install --global npm@11.19.1
+      - name: Download Pastoral Pointers artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: pastoral-pointers-static
+          path: ${{ runner.temp }}/pastoral-pointers/out
+      - name: Prepare isolated Cloudflare deployment
+        run: |
+          test -f "$RUNNER_TEMP/pastoral-pointers/out/index.html"
+          cp apps/heather-crews-ministry/wrangler.jsonc "$RUNNER_TEMP/pastoral-pointers/"
+      - name: Deploy static export to Cloudflare
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: ${{ runner.temp }}/pastoral-pointers
           wranglerVersion: "4.148.0"
           packageManager: npm
           command: deploy
