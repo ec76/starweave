@@ -4,15 +4,19 @@ import { Box, Stack, Typography } from "@mui/material";
 import { SiteAnchor } from "@repo/ui/site-anchor";
 import { loadCatalogue } from "../../catalogue/load-catalogue";
 import { SermonOccasion } from "../../components/sermon-occasion";
+import { YouTubePlayer } from "../../components/youtube-player";
+import { formatDate } from "../../formatting/formatting";
 import { preacherName } from "../../site";
 
 export const metadata: Metadata = {
   title: "Watch",
-  description: `Sermons preached by ${preacherName}.`,
+  description: `Sermons and Devotionals by ${preacherName}.`,
 };
 
 export default function WatchPage() {
-  const sermons = loadCatalogue().sermons();
+  const catalogue = loadCatalogue();
+  const sermons = catalogue.sermons();
+  const devotionals = catalogue.devotionals();
 
   return (
     <Stack spacing={4}>
@@ -46,6 +50,48 @@ export default function WatchPage() {
             </Box>
           ))}
         </Stack>
+      </Box>
+      <Box component="section" aria-labelledby="devotionals-heading">
+        <Typography
+          id="devotionals-heading"
+          component="h2"
+          variant="h5"
+          sx={{ mb: 2 }}
+        >
+          Devotionals
+        </Typography>
+        <Box
+          component="ul"
+          sx={{
+            listStyle: "none",
+            p: 0,
+            m: 0,
+            display: "grid",
+            gap: 3,
+            gridTemplateColumns: "repeat(auto-fill, minmax(16rem, 1fr))",
+          }}
+        >
+          {devotionals.map((devotional) => (
+            <Box component="li" key={devotional.slug}>
+              <YouTubePlayer
+                videoId={devotional.recording.videoId}
+                title={devotional.title}
+              />
+              <Typography
+                component="h3"
+                variant="subtitle1"
+                sx={{ mt: 1, fontWeight: 600 }}
+              >
+                {devotional.title}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                <time dateTime={devotional.date}>
+                  {formatDate(devotional.date)}
+                </time>
+              </Typography>
+            </Box>
+          ))}
+        </Box>
       </Box>
     </Stack>
   );

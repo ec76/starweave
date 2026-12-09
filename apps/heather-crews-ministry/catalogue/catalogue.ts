@@ -7,6 +7,7 @@ export type ContentFile = { path: string; data: unknown };
 export type ContentSource = {
   locations: ContentFile[];
   sermons: ContentFile[];
+  devotionals: ContentFile[];
 };
 
 const slugSchema = z
@@ -40,17 +41,29 @@ const sermonSchema = z.object({
   recordings: z.array(recordingSchema).min(1),
 });
 
+/** A Devotional has exactly one Recording and no Location. */
+const devotionalSchema = z.strictObject({
+  slug: slugSchema,
+  title: z.string().min(1),
+  date: z.iso.date(),
+  recording: recordingSchema,
+});
+
 export type Location = z.infer<typeof locationSchema>;
 export type Recording = z.infer<typeof recordingSchema>;
 export type Sermon = Omit<z.infer<typeof sermonSchema>, "location"> & {
   location: Location;
 };
 
+export type Devotional = z.infer<typeof devotionalSchema>;
+
 export type Catalogue = {
   /** Every Sermon, newest first. */
   sermons(): Sermon[];
   /** The Sermon with this slug, if there is one. */
   sermon(slug: string): Sermon | undefined;
+  /** Every Devotional, newest first. */
+  devotionals(): Devotional[];
   /** The Recording to show first: English if there is one, then by
    * platform preference (YouTube, then Vimeo, then Facebook). */
   primaryRecording(sermon: Sermon): Recording;
@@ -140,13 +153,21 @@ export function createCatalogue(source: ContentSource): Catalogue {
     sermons.push({ ...value, location });
   }
 
+  const devotionals = parseFiles(
+    source.devotionals,
+    devotionalSchema,
+    problems,
+  ).map(({ value }) => value);
+
   if (problems.length > 0) throw new ContentError(problems);
 
   sermons.sort((a, b) => b.date.localeCompare(a.date));
+  devotionals.sort((a, b) => b.date.localeCompare(a.date));
 
   return {
     sermons: () => [...sermons],
     sermon: (slug) => sermons.find((sermon) => sermon.slug === slug),
+    devotionals: () => [...devotionals],
     primaryRecording,
   };
 }

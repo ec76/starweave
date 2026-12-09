@@ -35,6 +35,7 @@ export function loadCatalogue(): Catalogue {
   catalogue ??= createCatalogue({
     locations: readKind("locations"),
     sermons: readKind("sermons"),
+    devotionals: readKind("devotionals"),
   });
   return catalogue;
 }
