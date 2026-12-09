@@ -20,6 +20,11 @@ const graph = [
     path: "apps/called-together",
     dependencies: ["@repo/ui", "@repo/ministry"],
   },
+  {
+    name: "heather-crews-ministry",
+    path: "apps/heather-crews-ministry",
+    dependencies: ["@repo/ui"],
+  },
   { name: "@repo/ui", path: "packages/ui", dependencies: ["@repo/core"] },
   { name: "@repo/core", path: "packages/core", dependencies: [] },
   { name: "@repo/ministry", path: "packages/ministry", dependencies: [] },
@@ -320,14 +325,90 @@ test("mixed deployment names select the latest success, ignoring failed renamed 
   assert.equal(result.test.sha, sha(2));
 });
 
-test("production registers both deployment jobs", () => {
+test("production registers each deployment job", () => {
   assert.deepEqual(applications["called-together-render"], {
     package: "called-together",
     target: "called-together",
     jobs: ["Deploy Called Together Demo to Render"],
   });
   assert.equal(applications["web-cloudflare"].package, "web");
+  assert.deepEqual(applications["pastoral-pointers-cloudflare"], {
+    package: "heather-crews-ministry",
+    target: "pastoral-pointers",
+    jobs: ["Deploy Pastoral Pointers to Cloudflare"],
+  });
 });
+
+const productionBaselines = Object.fromEntries(
+  Object.keys(applications).map((app) => [app, { sha: sha(1) }]),
+);
+const production = async (files, options = {}) =>
+  Object.fromEntries(
+    Object.entries(
+      await decisions(files, {
+        apps: applications,
+        baselines: productionBaselines,
+        ...options,
+      }),
+    ).map(([app, item]) => [app, item.deploy]),
+  );
+for (const [name, files, expected] of [
+  [
+    "Pastoral Pointers only",
+    ["apps/heather-crews-ministry/app/page.tsx"],
+    { web: false, demo: false, pointers: true },
+  ],
+  [
+    "Called Together only",
+    ["apps/called-together/app/page.tsx"],
+    { web: false, demo: true, pointers: false },
+  ],
+  [
+    "test site only",
+    ["apps/web/app/page.tsx"],
+    { web: true, demo: false, pointers: false },
+  ],
+  [
+    "Pastoral Pointers content",
+    ["apps/heather-crews-ministry/content/sermons/example.json"],
+    { web: false, demo: false, pointers: true },
+  ],
+  [
+    "Pastoral Pointers documentation",
+    [
+      "apps/heather-crews-ministry/GLOSSARY.md",
+      "apps/heather-crews-ministry/docs/recording-candidates.md",
+    ],
+    { web: false, demo: false, pointers: false },
+  ],
+  [
+    "Pastoral Pointers verification script",
+    ["scripts/verify-heather-crews-ministry.mjs"],
+    { web: false, demo: false, pointers: true },
+  ],
+  [
+    "Called Together packaging script",
+    ["scripts/package-called-together.mjs"],
+    { web: false, demo: true, pointers: false },
+  ],
+  [
+    "shared UI",
+    ["packages/ui/src/theme.ts"],
+    { web: true, demo: true, pointers: true },
+  ],
+  [
+    "root configuration",
+    ["turbo.json"],
+    { web: true, demo: true, pointers: true },
+  ],
+]) {
+  test(`production selection: ${name}`, async () =>
+    assert.deepEqual(await production(files), {
+      "web-cloudflare": expected.web,
+      "called-together-render": expected.demo,
+      "pastoral-pointers-cloudflare": expected.pointers,
+    }));
+}
 
 test("Cloudflare baseline ignores retired Azure deployment jobs", async () => {
   const baselines = await history(
@@ -359,6 +440,11 @@ test("production manual targets select either or both sites", async () => {
   const demo = await manual("called-together");
   assert.equal(demo["called-together-render"].deploy, true);
   assert.equal(demo["web-cloudflare"].deploy, false);
+  assert.equal(demo["pastoral-pointers-cloudflare"].deploy, false);
+  const pointers = await manual("pastoral-pointers");
+  assert.equal(pointers["pastoral-pointers-cloudflare"].deploy, true);
+  assert.equal(pointers["web-cloudflare"].deploy, false);
+  assert.equal(pointers["called-together-render"].deploy, false);
   assert(
     Object.values(await manual("both")).every((decision) => decision.deploy),
   );
@@ -517,7 +603,7 @@ for (const scenario of [
         preload,
         `
         const run = ${JSON.stringify(run(1, { head_sha: base }))};
-        const jobs = ${JSON.stringify([job("Deploy", 1), job("Deploy Called Together", 2), job("Deploy Test to Cloudflare", 3), job("Deploy Called Together Demo to Render", 4)])};
+        const jobs = ${JSON.stringify([job("Deploy", 1), job("Deploy Called Together", 2), job("Deploy Test to Cloudflare", 3), job("Deploy Called Together Demo to Render", 4), job("Deploy Pastoral Pointers to Cloudflare", 5)])};
         globalThis.fetch = async (url) => {
           if (${JSON.stringify(scenario)} === "api-unavailable") return new Response(null, { status: 403 });
           return Response.json(String(url).includes('/workflows/') ? { workflow_runs: [run] } : { jobs });
@@ -554,9 +640,12 @@ for (const scenario of [
       assert.equal(result.status, 0, result.stdout + result.stderr);
       const expected = scenario !== "unchanged";
       const decisions = readFileSync(output, "utf8");
-      assert.equal(decisions.match(/^deploy-/gm)?.length, 2, decisions);
+      assert.equal(decisions.match(/^deploy-/gm)?.length, 3, decisions);
       assert(decisions.includes(`deploy-web-cloudflare=${expected}`));
       assert(decisions.includes(`deploy-called-together-render=${expected}`));
+      assert(
+        decisions.includes(`deploy-pastoral-pointers-cloudflare=${expected}`),
+      );
       assert(
         readFileSync(summary, "utf8").includes(
           expected ? "Conservative fallback" : head,

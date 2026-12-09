@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   createCatalogue,
@@ -12,12 +12,24 @@ import {
  * which is the working directory for `next build`, `next dev` and Vitest. */
 const contentRoot = "content";
 
-/** The content folders: every kind except the Markdown read beside Works. */
-type Kind = Exclude<keyof ContentSource, "workTexts">;
+/** The content folders: every kind except the one Topics file and the
+ * Markdown read beside Works. */
+type Kind = Exclude<keyof ContentSource, "topics" | "workTexts">;
+
+/** Reads one JSON file, given its path relative to the app folder. */
+function readFile(filePath: string): ContentFile {
+  const text = readFileSync(path.join(process.cwd(), filePath), "utf8");
+  try {
+    return { path: filePath, data: JSON.parse(text) as unknown };
+  } catch (error) {
+    throw new Error(`${filePath}: not valid JSON: ${String(error)}`);
+  }
+}
 
 /** The Markdown files of a kind's folder, such as republished Works' text. */
 function readTexts(kind: Kind): TextFile[] {
   const folder = path.join(process.cwd(), contentRoot, kind);
+  if (!existsSync(folder)) return [];
   return readdirSync(folder)
     .filter((name) => name.endsWith(".md"))
     .sort()
@@ -27,20 +39,15 @@ function readTexts(kind: Kind): TextFile[] {
     }));
 }
 
+/** Every file of one kind. A kind with no files yet (Git keeps no empty
+ * folders) has no folder, which means none. */
 function readKind(kind: Kind): ContentFile[] {
   const folder = path.join(process.cwd(), contentRoot, kind);
+  if (!existsSync(folder)) return [];
   return readdirSync(folder)
     .filter((name) => name.endsWith(".json"))
     .sort()
-    .map((name) => {
-      const filePath = `${contentRoot}/${kind}/${name}`;
-      const text = readFileSync(path.join(folder, name), "utf8");
-      try {
-        return { path: filePath, data: JSON.parse(text) as unknown };
-      } catch (error) {
-        throw new Error(`${filePath}: not valid JSON: ${String(error)}`);
-      }
-    });
+    .map((name) => readFile(`${contentRoot}/${kind}/${name}`));
 }
 
 let catalogue: Catalogue | undefined;
@@ -49,7 +56,9 @@ let catalogue: Catalogue | undefined;
  * each invalid file, which fails the build. */
 export function loadCatalogue(): Catalogue {
   catalogue ??= createCatalogue({
+    topics: readFile(`${contentRoot}/topics.json`),
     locations: readKind("locations"),
+    events: readKind("events"),
     sermons: readKind("sermons"),
     works: readKind("works"),
     workTexts: readTexts("works"),
