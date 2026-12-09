@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-09 by Claude Code (Pastoral Pointers design session, #116)
+Updated: 2026-12-09 by Claude Code (Pastoral Pointers #118, PR #131)
 
 ## Current state
 
@@ -22,11 +22,11 @@ Updated: 2026-12-09 by Claude Code (Pastoral Pointers design session, #116)
   review, withdraw on edit, `/admin/article-reviews` (Request changes only;
   approval is #29). Storage keeps `ArticleRevisions` until E6. Not yet clicked
   through in a browser against SQL.
-- New app **Pastoral Pointers** (`apps/heather-crews-ministry`, no code yet) for
-  pastoralpointers.com; PR #116 has its glossary, recording candidates and
-  approved copy. Agreed: static export on Cloudflare like `apps/web`, content
-  files, embedded videos only, menu Watch / Read / About / Invite (mailto plus
-  Press Kit), no blog, sign-in or database. Domain email is Google Workspace.
+- **Pastoral Pointers** (`apps/heather-crews-ministry`, pastoralpointers.com):
+  spec #117, tickets #118–#130. #118 merged (#131): static export with Home,
+  Watch and Sermon pages, a content catalogue (JSON + zod, errors name the file),
+  click-to-load YouTube player. `npm run build:heather-crews-ministry` then
+  `verify:heather-crews-ministry`; dev on port 3002. Not in CI or deployed yet (#119).
 - Review loop: when the owner says a PR was reviewed, use `process-pr-review`.
 - Local dev: Docker SQL `called_together` at 0019; `db:*` take
   `--env-file=.env.local` (relative to `apps/called-together`). HTTPS dev server:
@@ -38,19 +38,17 @@ Updated: 2026-12-09 by Claude Code (Pastoral Pointers design session, #116)
 
 ## In progress
 
-| Task                          | Owner | Branch                                 | Notes                                |
-| ----------------------------- | ----- | -------------------------------------- | ------------------------------------ |
-| #96 lost edits (E1e)          | owner | —                                      | Triage: flush, warn or both          |
-| Pastoral Pointers domain docs | owner | `claude/heather-crews-ministry-domain` | PR #116, docs only: review and merge |
+| Task                 | Owner | Branch | Notes                       |
+| -------------------- | ----- | ------ | --------------------------- |
+| #96 lost edits (E1e) | owner | —      | Triage: flush, warn or both |
 
 ## Next
 
-1. Owner: once Render deploys `8aff721`, click through on the demo with two
-   accounts: Writer submits, Approver requests changes, Writer sees feedback,
-   edits and resubmits; editing while submitted withdraws it. Triage #96.
-2. Claude: E4 #29 approve and publish (notes in TASKS E4); fold in E2d.
-3. Claude: after #116 merges, write the Pastoral Pointers v1 spec as a GitHub
-   issue and split it into tickets (TASKS P1). E6 follows E4.
+1. Owner: click through #28 on the demo (Writer submits, Approver requests
+   changes, Writer resubmits; editing while submitted withdraws). Triage #96.
+2. Claude: Pastoral Pointers P7, `/mattpocock-skills:implement-spec #117`
+   (#119 deploy and #120 visual identity first). Owner: P2 and P3 content.
+3. Claude: E4 #29 approve and publish (notes in TASKS E4); fold in E2d. E6 follows E4.
 
 ## Owner checklists
 
