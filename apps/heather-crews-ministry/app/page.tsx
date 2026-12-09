@@ -13,6 +13,9 @@ export default function Home() {
       <SiteAnchor href="/watch" LinkComponent={NextLink}>
         Watch her Sermons
       </SiteAnchor>
+      <SiteAnchor href="/read" LinkComponent={NextLink}>
+        Read her writing
+      </SiteAnchor>
     </Stack>
   );
 }

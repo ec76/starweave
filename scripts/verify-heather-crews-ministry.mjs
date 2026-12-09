@@ -7,23 +7,31 @@ const application = path.resolve(
   "../apps/heather-crews-ministry",
 );
 const out = path.join(application, "out");
-const sermonsFolder = path.join(application, "content/sermons");
 
-const sermonSlugs = await Promise.all(
-  (await readdir(sermonsFolder))
-    .filter((name) => name.endsWith(".json"))
-    .map(async (name) => {
-      const { slug } = JSON.parse(
-        await readFile(path.join(sermonsFolder, name), "utf8"),
-      );
-      return slug;
-    }),
-);
+/** The parsed JSON content files of a kind, such as `sermons`. */
+async function readContent(kind) {
+  const folder = path.join(application, "content", kind);
+  return Promise.all(
+    (await readdir(folder))
+      .filter((name) => name.endsWith(".json"))
+      .map(async (name) =>
+        JSON.parse(await readFile(path.join(folder, name), "utf8")),
+      ),
+  );
+}
+
+const sermonSlugs = (await readContent("sermons")).map(({ slug }) => slug);
+/** Only republished Works (those with their own text) have a page. */
+const republishedWorkSlugs = (await readContent("works"))
+  .filter((work) => work.text !== undefined)
+  .map(({ slug }) => slug);
 
 const expectedPages = [
   "index.html",
   "watch.html",
+  "read.html",
   ...sermonSlugs.map((slug) => `sermons/${slug}.html`),
+  ...republishedWorkSlugs.map((slug) => `read/${slug}.html`),
 ];
 
 const missing = [];

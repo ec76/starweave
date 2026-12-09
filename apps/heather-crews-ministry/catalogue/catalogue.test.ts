@@ -44,6 +44,8 @@ function source(overrides: Partial<ContentSource> = {}): ContentSource {
   return {
     locations: [lawai, petersburg],
     sermons: [],
+    works: [],
+    workTexts: [],
     ...overrides,
   };
 }
@@ -145,6 +147,185 @@ describe("content catalogue", () => {
       ).toThrow(
         /content\/sermons\/keeping-hope-alive-again\.json: slug: .*"keeping-hope-alive".*content\/sermons\/keeping-hope-alive\.json/,
       );
+    });
+  });
+
+  describe("Works", () => {
+    const dissertation = {
+      path: "content/works/spiritual-disciplines-of-early-adventists.json",
+      data: {
+        slug: "spiritual-disciplines-of-early-adventists",
+        title: "Spiritual Disciplines of Early Adventists",
+        group: "dissertation",
+        date: "2016-02",
+        outlet: "Digital Commons @ George Fox University",
+        url: "https://digitalcommons.georgefox.edu/dmin/139/",
+      },
+    };
+
+    it("links an external Work to its source with its outlet and date", () => {
+      const catalogue = createCatalogue(source({ works: [dissertation] }));
+
+      expect(
+        catalogue.work("spiritual-disciplines-of-early-adventists"),
+      ).toMatchObject({
+        title: "Spiritual Disciplines of Early Adventists",
+        date: "2016-02",
+        source: {
+          kind: "external",
+          outlet: "Digital Commons @ George Fox University",
+          url: "https://digitalcommons.georgefox.edu/dmin/139/",
+        },
+      });
+    });
+
+    const prayTheScriptures = {
+      path: "content/works/pray-the-scriptures.json",
+      data: {
+        slug: "pray-the-scriptures",
+        title: "Pray the Scriptures",
+        group: "writing",
+        date: "2017-02-01",
+        text: "pray-the-scriptures.md",
+      },
+    };
+    const prayTheScripturesText = {
+      path: "content/works/pray-the-scriptures.md",
+      text: "Choose a passage and let it live in your life.\n",
+    };
+
+    it("carries a republished Work's own text from the file it names", () => {
+      const catalogue = createCatalogue(
+        source({
+          works: [prayTheScriptures],
+          workTexts: [prayTheScripturesText],
+        }),
+      );
+
+      expect(catalogue.work("pray-the-scriptures")?.source).toEqual({
+        kind: "republished",
+        markdown: "Choose a passage and let it live in your life.\n",
+      });
+    });
+
+    it("groups Works for the Read page, newest first within a group", () => {
+      const interview = {
+        path: "content/works/called-2022.json",
+        data: {
+          slug: "called-2022",
+          title: "Called 2022",
+          group: "interviews",
+          date: "2022-05-01",
+          outlet: "Vimeo",
+          url: "https://vimeo.com/705204889",
+        },
+      };
+      const olderPost = {
+        path: "content/works/where-to-begin.json",
+        data: {
+          ...prayTheScriptures.data,
+          slug: "where-to-begin",
+          title: "Where to Begin?",
+          date: "2017-01-25",
+        },
+      };
+      const catalogue = createCatalogue(
+        source({
+          works: [interview, olderPost, dissertation, prayTheScriptures],
+          workTexts: [prayTheScripturesText],
+        }),
+      );
+
+      expect(
+        catalogue.worksByGroup().map(({ group, works }) => ({
+          group,
+          slugs: works.map((work) => work.slug),
+        })),
+      ).toEqual([
+        { group: "writing", slugs: ["pray-the-scriptures", "where-to-begin"] },
+        {
+          group: "dissertation",
+          slugs: ["spiritual-disciplines-of-early-adventists"],
+        },
+        { group: "interviews", slugs: ["called-2022"] },
+      ]);
+    });
+
+    it("leaves out groups with no Works", () => {
+      const catalogue = createCatalogue(source({ works: [dissertation] }));
+
+      expect(catalogue.worksByGroup().map(({ group }) => group)).toEqual([
+        "dissertation",
+      ]);
+    });
+
+    describe("rejects invalid Works, naming the file", () => {
+      function withData(
+        file: { path: string; data: object },
+        overrides: Record<string, unknown>,
+      ) {
+        return { path: file.path, data: { ...file.data, ...overrides } };
+      }
+
+      it("a Work with both an external link and its own text", () => {
+        expect(() =>
+          createCatalogue(
+            source({
+              works: [withData(dissertation, { text: "dissertation.md" })],
+              workTexts: [
+                {
+                  path: "content/works/dissertation.md",
+                  text: "The dissertation.",
+                },
+              ],
+            }),
+          ),
+        ).toThrow(
+          /content\/works\/spiritual-disciplines-of-early-adventists\.json: .*exactly one of url .* or text/,
+        );
+      });
+
+      it("a Work with neither an external link nor its own text", () => {
+        expect(() =>
+          createCatalogue(
+            source({
+              works: [withData(dissertation, { url: undefined })],
+            }),
+          ),
+        ).toThrow(
+          /content\/works\/spiritual-disciplines-of-early-adventists\.json: .*exactly one of url .* or text/,
+        );
+      });
+
+      it("an external Work without its outlet", () => {
+        expect(() =>
+          createCatalogue(
+            source({
+              works: [withData(dissertation, { outlet: undefined })],
+            }),
+          ),
+        ).toThrow(
+          /content\/works\/spiritual-disciplines-of-early-adventists\.json: outlet: /,
+        );
+      });
+
+      it("a republished Work whose text file is missing", () => {
+        expect(() =>
+          createCatalogue(source({ works: [prayTheScriptures] })),
+        ).toThrow(
+          /content\/works\/pray-the-scriptures\.json: text: .*content\/works\/pray-the-scriptures\.md/,
+        );
+      });
+
+      it("a Work in an unknown group", () => {
+        expect(() =>
+          createCatalogue(
+            source({ works: [withData(dissertation, { group: "podcasts" })] }),
+          ),
+        ).toThrow(
+          /content\/works\/spiritual-disciplines-of-early-adventists\.json: group: /,
+        );
+      });
     });
   });
 });

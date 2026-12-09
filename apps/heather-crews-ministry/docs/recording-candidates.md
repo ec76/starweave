@@ -66,6 +66,17 @@ Her own story or interviews: **Works**, not Sermons or Presentations.
 | [ ]  | 2022-05-01 | [Called 2022 Heather Crews](https://vimeo.com/705204889)                                                  | 15 min | Vimeo, posted by David Brillhart for TEAM; her story as the first woman pastor of the Williamsburg District |
 | [ ]  | 2024-09-23 | [Personal evangelistic ministry: Making the next step clear](https://www.youtube.com/watch?v=uvwZ12z6hsQ) | 15 min | Ministry Magazine                                                                                           |
 
+## Writing and the dissertation
+
+Written **Works**. The first two are on the site already so the Read page
+could be built (#125); Heather should still confirm the blog post choice.
+
+| Done | Date       | Work                                                                                        | Notes                                                                                                    |
+| ---- | ---------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [x]  | 2016-02    | [Spiritual Disciplines of Early Adventists](https://digitalcommons.georgefox.edu/dmin/139/) | DMin dissertation, George Fox University; links out                                                      |
+| [x]  | 2017-02-01 | [Pray the Scriptures](https://pastorheathercrews.blogspot.com/2017/02/pray-scriptures.html) | Republished verbatim from her blog                                                                       |
+| [ ]  | 2015–2017  | [Pastor Heather Crews blog](https://pastorheathercrews.blogspot.com/)                       | About 83 posts (2015–2017); choose which to republish. Many are church announcements, so leave those out |
+
 ## Devotionals
 
 All 77 are in the Courthouse Road playlist

@@ -47,6 +47,9 @@ export default function RootLayout({
                   <SiteAnchor href="/watch" LinkComponent={NextLink}>
                     Watch
                   </SiteAnchor>
+                  <SiteAnchor href="/read" LinkComponent={NextLink}>
+                    Read
+                  </SiteAnchor>
                 </Stack>
               </Container>
             </Box>

@@ -10,6 +10,22 @@ export function formatDate(isoDate: string): string {
   return dateFormat.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+const monthFormat = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** A Work's date as precisely as it is known: "2016", "February 2016" or
+ * "February 1, 2017". */
+export function formatWorkDate(date: string): string {
+  if (/^\d{4}$/.test(date)) return date;
+  if (/^\d{4}-\d{2}$/.test(date)) {
+    return monthFormat.format(new Date(`${date}-01T00:00:00Z`));
+  }
+  return formatDate(date);
+}
+
 /** "Lawai Valley Seventh-day Adventist Church, Lawai, HI". */
 export function formatLocation(location: Location): string {
   return `${location.name}, ${location.city}, ${location.state}`;

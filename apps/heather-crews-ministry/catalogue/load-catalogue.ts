@@ -5,13 +5,29 @@ import {
   type Catalogue,
   type ContentFile,
   type ContentSource,
+  type TextFile,
 } from "./catalogue";
 
 /** Content lives in `content/<kind>/*.json`, relative to the app folder,
  * which is the working directory for `next build`, `next dev` and Vitest. */
 const contentRoot = "content";
 
-function readKind(kind: keyof ContentSource): ContentFile[] {
+/** The content folders: every kind except the Markdown read beside Works. */
+type Kind = Exclude<keyof ContentSource, "workTexts">;
+
+/** The Markdown files of a kind's folder, such as republished Works' text. */
+function readTexts(kind: Kind): TextFile[] {
+  const folder = path.join(process.cwd(), contentRoot, kind);
+  return readdirSync(folder)
+    .filter((name) => name.endsWith(".md"))
+    .sort()
+    .map((name) => ({
+      path: `${contentRoot}/${kind}/${name}`,
+      text: readFileSync(path.join(folder, name), "utf8"),
+    }));
+}
+
+function readKind(kind: Kind): ContentFile[] {
   const folder = path.join(process.cwd(), contentRoot, kind);
   return readdirSync(folder)
     .filter((name) => name.endsWith(".json"))
@@ -35,6 +51,8 @@ export function loadCatalogue(): Catalogue {
   catalogue ??= createCatalogue({
     locations: readKind("locations"),
     sermons: readKind("sermons"),
+    works: readKind("works"),
+    workTexts: readTexts("works"),
   });
   return catalogue;
 }

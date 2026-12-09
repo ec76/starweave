@@ -3,10 +3,17 @@ import { z } from "zod";
 /** One content file as read from disk: its repository path and parsed JSON. */
 export type ContentFile = { path: string; data: unknown };
 
+/** A plain text content file (a republished Work's Markdown), as read from
+ * disk: its repository path and text. */
+export type TextFile = { path: string; text: string };
+
 /** Every content file, grouped by kind. */
 export type ContentSource = {
   locations: ContentFile[];
   sermons: ContentFile[];
+  works: ContentFile[];
+  /** The Markdown files that republished Works name, from the same folder. */
+  workTexts: TextFile[];
 };
 
 const slugSchema = z
@@ -40,10 +47,68 @@ const sermonSchema = z.object({
   recordings: z.array(recordingSchema).min(1),
 });
 
+/** The groups of the Read page, in the order they are shown. */
+export const workGroups = ["writing", "dissertation", "interviews"] as const;
+export type WorkGroup = (typeof workGroups)[number];
+
+/** A Work's date: a year, a year and month, or a full ISO date. */
+const workDateSchema = z
+  .string()
+  .regex(
+    /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/,
+    "must be YYYY, YYYY-MM or YYYY-MM-DD",
+  );
+
+const markdownFileSchema = z
+  .string()
+  .regex(/^[a-z0-9-]+\.md$/, "must name a .md file in the same folder");
+
+/** A Work either links to an external source (url and outlet) or carries its
+ * own text (a Markdown file beside its JSON), never both. */
+const workSchema = z
+  .object({
+    slug: slugSchema,
+    title: z.string().min(1),
+    group: z.enum(workGroups),
+    date: workDateSchema,
+    outlet: z.string().min(1).optional(),
+    url: z.url({ protocol: /^https?$/ }).optional(),
+    text: markdownFileSchema.optional(),
+  })
+  .superRefine((work, context) => {
+    if ((work.url === undefined) === (work.text === undefined)) {
+      context.addIssue({
+        code: "custom",
+        path: [],
+        message:
+          "needs exactly one of url (an external Work) or text (a republished Work)",
+      });
+    } else if (work.url !== undefined && work.outlet === undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["outlet"],
+        message: "an external Work names the outlet that published it",
+      });
+    }
+  });
+
 export type Location = z.infer<typeof locationSchema>;
 export type Recording = z.infer<typeof recordingSchema>;
 export type Sermon = Omit<z.infer<typeof sermonSchema>, "location"> & {
   location: Location;
+};
+
+/** Where a Work is read: at its original source, or on this site. */
+export type WorkSource =
+  | { kind: "external"; url: string; outlet: string }
+  | { kind: "republished"; markdown: string; outlet?: string };
+
+export type Work = {
+  slug: string;
+  title: string;
+  group: WorkGroup;
+  date: string;
+  source: WorkSource;
 };
 
 export type Catalogue = {
@@ -54,6 +119,12 @@ export type Catalogue = {
   /** The Recording to show first: English if there is one, then by
    * platform preference (YouTube, then Vimeo, then Facebook). */
   primaryRecording(sermon: Sermon): Recording;
+  /** Every Work, newest first. */
+  works(): Work[];
+  /** The Works of each group that has any, in Read page order, newest first. */
+  worksByGroup(): { group: WorkGroup; works: Work[] }[];
+  /** The Work with this slug, if there is one. */
+  work(slug: string): Work | undefined;
 };
 
 /** Invalid content. The message lists every problem, one per line, each
@@ -140,13 +211,47 @@ export function createCatalogue(source: ContentSource): Catalogue {
     sermons.push({ ...value, location });
   }
 
+  const textsByPath = new Map(
+    source.workTexts.map(({ path, text }) => [path, text]),
+  );
+  const works: Work[] = [];
+  for (const { path, value } of parseFiles(
+    source.works,
+    workSchema,
+    problems,
+  )) {
+    const { url, outlet, text, ...work } = value;
+    if (url !== undefined && outlet !== undefined) {
+      works.push({ ...work, source: { kind: "external", url, outlet } });
+      continue;
+    }
+    if (text === undefined) continue;
+    const textPath = `${path.slice(0, path.lastIndexOf("/") + 1)}${text}`;
+    const markdown = textsByPath.get(textPath);
+    if (markdown === undefined) {
+      problems.push(`${path}: text: no file ${textPath}`);
+      continue;
+    }
+    works.push({ ...work, source: { kind: "republished", markdown, outlet } });
+  }
+
   if (problems.length > 0) throw new ContentError(problems);
 
   sermons.sort((a, b) => b.date.localeCompare(a.date));
+  works.sort((a, b) => b.date.localeCompare(a.date));
 
   return {
     sermons: () => [...sermons],
     sermon: (slug) => sermons.find((sermon) => sermon.slug === slug),
     primaryRecording,
+    works: () => [...works],
+    worksByGroup: () =>
+      workGroups
+        .map((group) => ({
+          group,
+          works: works.filter((work) => work.group === group),
+        }))
+        .filter(({ works }) => works.length > 0),
+    work: (slug) => works.find((work) => work.slug === slug),
   };
 }
