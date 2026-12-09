@@ -167,7 +167,11 @@ export default function Home() {
           aspectRatio="4 / 5"
           objectPosition="center top"
           priority
-          sx={{ "& figcaption": { color: "rgba(255,255,255,.75)" } }}
+          sx={{
+            "& figcaption": { color: "rgba(255,255,255,.75)" },
+            // Mirrored so she faces into the box, toward the text.
+            "& img": { transform: "scaleX(-1)" },
+          }}
         />
       </Box>
 

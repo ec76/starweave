@@ -18,6 +18,7 @@ import { headerTheme, navy, red } from "./site-theme";
  * listed under it, such as a Sermon's page under Watch. The invitation is
  * the header's button, not a menu item. */
 const menu = [
+  { label: "Home", href: "/", under: [] },
   {
     label: "Watch",
     href: "/watch",

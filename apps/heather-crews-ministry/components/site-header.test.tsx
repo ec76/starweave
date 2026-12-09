@@ -23,6 +23,7 @@ describe("SiteHeader", () => {
   });
 
   it.each([
+    ["/", "Home"],
     ["/watch", "Watch"],
     ["/sermons/keeping-hope-alive", "Watch"],
     ["/read", "Read"],
@@ -35,24 +36,18 @@ describe("SiteHeader", () => {
     expect(currentMenuItems()).toEqual([item]);
   });
 
-  it("marks no menu item on Home", () => {
-    renderWithProviders(<SiteHeader />);
-
-    expect(currentMenuItems()).toEqual([]);
-  });
-
   it("reaches the site name, every menu item and the invitation by keyboard", async () => {
     const user = userEvent.setup();
     renderWithProviders(<SiteHeader />);
 
     const reached: string[] = [];
-    for (let step = 0; step < 5; step += 1) {
+    for (let step = 0; step < 6; step += 1) {
       await user.tab();
       reached.push(
         document.activeElement?.getAttribute("href") ?? "(not a link)",
       );
     }
 
-    expect(reached).toEqual(["/", "/watch", "/read", "/about", "/invite"]);
+    expect(reached).toEqual(["/", "/", "/watch", "/read", "/about", "/invite"]);
   });
 });
