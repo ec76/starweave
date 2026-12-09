@@ -24,7 +24,6 @@ const recordingSchema = z.object({
   platform: z.literal("youtube"),
   videoId: z.string().min(1),
   language: z.string().min(2),
-  startSeconds: z.number().int().nonnegative().optional(),
 });
 
 const sermonSchema = z.object({
