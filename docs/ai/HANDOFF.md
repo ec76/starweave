@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-09 by Claude Code (#28 done: #114 article submissions)
+Updated: 2026-12-09 by Claude Code (Pastoral Pointers design session, #116)
 
 ## Current state
 
@@ -18,19 +18,18 @@ Updated: 2026-12-09 by Claude Code (#28 done: #114 article submissions)
   `npm run db:status:called-together -- --env-file=.env.demo` reports 0 pending
   before testing; it is read-only. The free-offer database pauses when idle:
   `ETIMEOUT` usually means wake it and retry.
-- #28 closed by #114 (migration 0019, `database/article-submissions.md`): Submit
-  for review in the article editor (blocked while the address shows an error),
-  an edit withdraws the open Submission, `/admin/article-reviews` (Approvers:
-  Request changes only, feedback in English or Spanish; approval is #29), feedback
-  stays in the editor until resubmit, "Article reviews" nav count. Glossary term
-  **Submitted Version** replaces "Revision" in user-facing text; storage keeps
-  `ArticleRevisions` until E6. Not yet clicked through in a browser against SQL.
+- #28 closed by #114 (0019, `database/article-submissions.md`): Submit for
+  review, withdraw on edit, `/admin/article-reviews` (Request changes only;
+  approval is #29). Storage keeps `ArticleRevisions` until E6. Not yet clicked
+  through in a browser against SQL.
+- New app **Pastoral Pointers** (`apps/heather-crews-ministry`, no code yet) for
+  pastoralpointers.com; PR #116 has its glossary, recording candidates and
+  approved copy. Agreed: static export on Cloudflare like `apps/web`, content
+  files, embedded videos only, menu Watch / Read / About / Invite (mailto plus
+  Press Kit), no blog, sign-in or database. Domain email is Google Workspace.
 - Review loop: when the owner says a PR was reviewed, use `process-pr-review`.
-- Local dev: Docker SQL `called_together` is at 0019 (0 pending). The app uses the
-  `.env.local` login, so it needs no runtime grant; the early-0014 record remains
-  (rebuild optional, TASKS E1d-local).
-  `.env.local` is active again; `db:*` take `--env-file=.env.local` (relative to
-  `apps/called-together`). HTTPS dev server:
+- Local dev: Docker SQL `called_together` at 0019; `db:*` take
+  `--env-file=.env.local` (relative to `apps/called-together`). HTTPS dev server:
   `npm run dev --workspace=called-together -- --experimental-https` (port 3001);
   Mailpit at http://127.0.0.1:8025. Fixture runs: fresh `*_migration_test`
   database, `SQL_DATABASE=<db> … migrate --apply`, then `db:prepare-verification`
@@ -39,9 +38,10 @@ Updated: 2026-12-09 by Claude Code (#28 done: #114 article submissions)
 
 ## In progress
 
-| Task                 | Owner | Branch | Notes                       |
-| -------------------- | ----- | ------ | --------------------------- |
-| #96 lost edits (E1e) | owner | —      | Triage: flush, warn or both |
+| Task                          | Owner | Branch                                 | Notes                                |
+| ----------------------------- | ----- | -------------------------------------- | ------------------------------------ |
+| #96 lost edits (E1e)          | owner | —                                      | Triage: flush, warn or both          |
+| Pastoral Pointers domain docs | owner | `claude/heather-crews-ministry-domain` | PR #116, docs only: review and merge |
 
 ## Next
 
@@ -49,7 +49,8 @@ Updated: 2026-12-09 by Claude Code (#28 done: #114 article submissions)
    accounts: Writer submits, Approver requests changes, Writer sees feedback,
    edits and resubmits; editing while submitted withdraws it. Triage #96.
 2. Claude: E4 #29 approve and publish (notes in TASKS E4); fold in E2d.
-3. Claude: E6 rename "Revision" storage to "Version", after E4.
+3. Claude: after #116 merges, write the Pastoral Pointers v1 spec as a GitHub
+   issue and split it into tickets (TASKS P1). E6 follows E4.
 
 ## Owner checklists
 

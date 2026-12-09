@@ -265,3 +265,35 @@ Work in this order; one issue per branch.
       Its own PR, after E4 (#29) to avoid conflicts; Codex reviews the SQL.
 - [ ] **E5 `[codex]` #30 Revise published articles without changing live content.**
       Approved-versions history with Copy into draft. Claude reviews (SQL).
+
+## Pastoral Pointers (`apps/heather-crews-ministry`)
+
+Design agreed 2026-12-09 (PR #116). Vocabulary in
+`apps/heather-crews-ministry/GLOSSARY.md`; content leads in
+`docs/recording-candidates.md`; approved text in `docs/approved-copy.md`.
+
+- [ ] **P1 `[claude]` v1 spec and tickets.** Write the spec as a GitHub issue
+      (pages: Home, Watch, Read, About, Invite with Press Kit; static export,
+      `@repo/ui`, content files), then split it into tickets. Scaffold the
+      workspace with Next.js static export and a Cloudflare worker like
+      `apps/web`. Depends on #116.
+- [ ] **P2 `[owner]` Confirm recording candidates.** Tick rows in
+      `docs/recording-candidates.md`, starting with the Courthouse Road services
+      marked unclear; ask Heather about "To Be Content" (2016) and her final Keene
+      Sermon (June 2014); fill the Locations marked _?_.
+- [ ] **P3 `[owner]` Keep the chosen photos.** They are in the owner's Downloads
+      (IMG_7688.jpg, IMG_7570.HEIC, IMG_3009.jpg, IMG_3363.jpg,
+      "HCrews NADEI Headshot.jpg", "Heather HQ.jpg", "Photos (4)–(8).zip"); copy
+      them into the app when P1 scaffolds it. Ask for originals of the
+      "Effective Communication" stage photo and the Keene sermon photo.
+- [ ] **P4 `[either]` Find missing recordings.** Coleman/Santa Anna SDA (TX);
+      Cultivate "interview 1" (WeCultivate.org, Vimeo); the Vimeo ID of the 2019
+      "Building Bridges Back to God" Sermon in Spectrum's Monday Meditation; any
+      recording of the 2021 NAD revitalization training. Update
+      `docs/recording-candidates.md`.
+- [ ] **P5 `[owner]` Before launch: email alias.** Add `invite@pastoralpointers.com`
+      as an alias of Heather's Google Workspace mailbox.
+- [ ] **P6 `[owner]` At launch: move DNS to Cloudflare.** Change the name servers
+      at Squarespace Domains (registration stays there); copy the four MX
+      records, SPF and the `google._domainkey` DKIM record exactly; send a test
+      email afterwards.
