@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@repo/ui/test/render-with-providers";
 import { describe, expect, it } from "vitest";
-import type { WatchItem } from "../catalogue/catalogue";
+import type { SeriesPart, WatchItem } from "../catalogue/catalogue";
 import { WatchList, type WatchListItem } from "./watch-list";
 
 const hope = { slug: "hope", name: "Hope" };
@@ -232,5 +232,33 @@ describe("WatchList", () => {
     expect(
       within(sermons).getByRole("button", { name: "Show all 5" }),
     ).toHaveAttribute("aria-expanded", "false");
+  });
+  it("lists each Series first as a card linking to it, with its part count, under the Topics its parts carry", async () => {
+    const user = userEvent.setup();
+    const part = (title: string, topics: WatchItem["topics"]) =>
+      sermon(title, topics) as SeriesPart;
+    const series: WatchListItem = {
+      kind: "series",
+      slug: "early-adventists",
+      title: "Early Adventists",
+      parts: [part("Part One", [hope]), part("Part Two", [])],
+    };
+    renderWithProviders(
+      <WatchList topics={[hope, prayer]} items={[...items, series]} />,
+    );
+
+    const regions = screen.getAllByRole("region");
+    expect(regions[0]).toHaveAccessibleName("Series");
+    const card = within(regions[0]!).getByRole("link", {
+      name: "Early Adventists",
+    });
+    expect(card).toHaveAttribute("href", "/series/early-adventists");
+    expect(within(regions[0]!).getByText(/2 parts/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Hope" }));
+    expect(screen.getByRole("region", { name: "Series" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Prayer" }));
+    expect(screen.queryByRole("region", { name: "Series" })).toBeNull();
   });
 });
