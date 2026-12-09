@@ -30,8 +30,13 @@ const expectedPages = [
   "index.html",
   "watch.html",
   "read.html",
+  "about.html",
   ...sermonSlugs.map((slug) => `sermons/${slug}.html`),
   ...republishedWorkSlugs.map((slug) => `read/${slug}.html`),
+  // Each photo's full-width file, resized before the build.
+  ...(await readContent("photos")).map(
+    ({ slug, width }) => `photos/${slug}-${width}.webp`,
+  ),
 ];
 
 const missing = [];

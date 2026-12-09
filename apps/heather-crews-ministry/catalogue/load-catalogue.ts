@@ -12,9 +12,15 @@ import {
  * which is the working directory for `next build`, `next dev` and Vitest. */
 const contentRoot = "content";
 
-/** The content folders: every kind except the one Topics file and the
- * Markdown read beside Works. */
-type Kind = Exclude<keyof ContentSource, "topics" | "workTexts">;
+/** The content folders: every kind except the one Topics file, the
+ * Markdown read beside Works and the approved copy. */
+type Kind = Exclude<
+  keyof ContentSource,
+  "topics" | "workTexts" | "copyTexts" | "pullQuote"
+>;
+
+/** The approved copy's folder: Markdown and the pull quote. */
+const copyFolder = "copy";
 
 /** Reads one JSON file, given its path relative to the app folder. */
 function readFile(filePath: string): ContentFile {
@@ -26,8 +32,9 @@ function readFile(filePath: string): ContentFile {
   }
 }
 
-/** The Markdown files of a kind's folder, such as republished Works' text. */
-function readTexts(kind: Kind): TextFile[] {
+/** The Markdown files of a content folder, such as republished Works' text
+ * or the approved copy. */
+function readTexts(kind: Kind | typeof copyFolder): TextFile[] {
   const folder = path.join(process.cwd(), contentRoot, kind);
   if (!existsSync(folder)) return [];
   return readdirSync(folder)
@@ -63,6 +70,11 @@ export function loadCatalogue(): Catalogue {
     works: readKind("works"),
     workTexts: readTexts("works"),
     devotionals: readKind("devotionals"),
+    photos: readKind("photos"),
+    positions: readKind("positions"),
+    coverage: readKind("coverage"),
+    copyTexts: readTexts(copyFolder),
+    pullQuote: readFile(`${contentRoot}/${copyFolder}/pull-quote.json`),
   });
   return catalogue;
 }

@@ -21,6 +21,13 @@ export type ContentSource = {
   /** The Markdown files that republished Works name, from the same folder. */
   workTexts: TextFile[];
   devotionals: ContentFile[];
+  photos: ContentFile[];
+  positions: ContentFile[];
+  coverage: ContentFile[];
+  /** The approved copy's Markdown files, such as `content/copy/long-bio.md`. */
+  copyTexts: TextFile[];
+  /** The About page's pull quote, naming the Coverage it comes from. */
+  pullQuote?: ContentFile;
 };
 
 const slugSchema = z
@@ -144,6 +151,81 @@ const devotionalSchema = z.strictObject({
   recording: recordingSchema,
 });
 
+/** A photo's metadata. The image itself is `<slug>.jpg` beside it, resized
+ * at build time; width and height are the image's own. */
+const photoSchema = z.strictObject({
+  slug: slugSchema,
+  /** Alternative text: required, so a photo without it fails the build. */
+  alt: z
+    .string({ error: "needs alternative text describing the photo" })
+    .trim()
+    .min(1, "needs alternative text describing the photo"),
+  /** The photographer, where known. */
+  credit: z.string().min(1).optional(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+
+/** The kinds of Position, in the order the About page shows them. */
+export const positionKinds = ["ministry", "service"] as const;
+export type PositionKind = (typeof positionKinds)[number];
+
+const yearSchema = z.number().int().min(1900).max(2100);
+
+/** A role Heather held. Years are given where known; a current Position has
+ * no end year. */
+const positionSchema = z
+  .strictObject({
+    slug: slugSchema,
+    organization: z.string().min(1),
+    district: z.string().min(1).optional(),
+    role: z.string().min(1),
+    kind: z.enum(positionKinds),
+    startYear: yearSchema.optional(),
+    endYear: yearSchema.optional(),
+    current: z.boolean().optional(),
+    /** A photo from this Position, by slug. */
+    photo: slugSchema.optional(),
+  })
+  .superRefine((position, context) => {
+    if (position.current && position.endYear !== undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["endYear"],
+        message: "a current Position has no end year",
+      });
+    } else if (
+      position.startYear !== undefined &&
+      position.endYear !== undefined &&
+      position.endYear < position.startYear
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["endYear"],
+        message: "must not be before startYear",
+      });
+    }
+  });
+
+/** Something others published about Heather. */
+const coverageSchema = z.strictObject({
+  slug: slugSchema,
+  title: z.string().min(1),
+  outlet: z.string().min(1),
+  date: workDateSchema,
+  url: z.url({ protocol: /^https?$/ }),
+});
+
+const pullQuoteSchema = z.strictObject({
+  text: z.string().min(1),
+  /** The Coverage the quote comes from, by slug. */
+  coverage: slugSchema,
+});
+
+/** The pieces of approved copy, each a Markdown file in `content/copy/`. */
+export type CopyName = "ministry-vision" | "short-bio" | "long-bio";
+const copyFolder = "content/copy";
+
 export type Location = z.infer<typeof locationSchema>;
 export type Event = z.infer<typeof eventSchema>;
 export type Recording = z.infer<typeof recordingSchema>;
@@ -170,6 +252,13 @@ export type Work = {
 };
 
 export type Devotional = z.infer<typeof devotionalSchema>;
+
+export type Photo = z.infer<typeof photoSchema>;
+export type Position = Omit<z.infer<typeof positionSchema>, "photo"> & {
+  photo?: Photo;
+};
+export type Coverage = z.infer<typeof coverageSchema>;
+export type PullQuote = { text: string; source: Coverage };
 
 /** Anything listed on Watch. Presentations join this union. Devotionals
  * carry no Topics, so a Topic filter leaves them out. */
@@ -203,6 +292,23 @@ export type Catalogue = {
   work(slug: string): Work | undefined;
   /** Every Recording but the Primary one, in the same order of preference. */
   otherRecordings(sermon: Sermon): Recording[];
+  /** The photo with this slug, if there is one. */
+  photo(slug: string): Photo | undefined;
+  /** Every photo. */
+  photos(): Photo[];
+  /** Positions grouped into ministry then service roles, leaving out a kind
+   * with none. Newest first: current Positions, then by end year (a missing
+   * end counts as the start year), then the later start (a missing start
+   * counts as the end year); Positions with no known years last, in content
+   * order. */
+  positionsByKind(): { kind: PositionKind; positions: Position[] }[];
+  /** Every Coverage item, newest first. */
+  coverage(): Coverage[];
+  /** The About page's pull quote with its source, if there is one. */
+  pullQuote(): PullQuote | undefined;
+  /** A piece of approved copy as Markdown. Throws, naming the file, if it is
+   * missing. */
+  copy(name: CopyName): string;
 };
 
 /** Invalid content. The message lists every problem, one per line, each
@@ -299,6 +405,28 @@ function recordingsByPreference({ recordings }: Recorded): Recording[] {
   );
 }
 
+/** How recent a Position is, for sorting, as [end, start] where higher is
+ * newer; null when no year is known. */
+function positionRecency({
+  startYear,
+  endYear,
+  current,
+}: Position): [number, number] | null {
+  if (current) return [Infinity, startYear ?? Infinity];
+  const end = endYear ?? startYear;
+  if (end === undefined) return null;
+  return [end, startYear ?? end];
+}
+
+/** Newest first, unknown years last. The sort is stable, so ties and
+ * unknowns keep content order. */
+function byRecency(a: Position, b: Position): number {
+  const ra = positionRecency(a);
+  const rb = positionRecency(b);
+  if (!ra || !rb) return (ra ? 0 : 1) - (rb ? 0 : 1);
+  return rb[0] - ra[0] || rb[1] - ra[1];
+}
+
 function primaryRecording(recorded: Recorded): Recording {
   const [primary] = recordingsByPreference(recorded);
   if (!primary) throw new Error("Every Recorded work has a Recording");
@@ -387,11 +515,64 @@ export function createCatalogue(source: ContentSource): Catalogue {
     problems,
   ).map(({ value }) => value);
 
+  const photos = parseFiles(source.photos, photoSchema, problems).map(
+    ({ value }) => value,
+  );
+  const photosBySlug = new Map(photos.map((photo) => [photo.slug, photo]));
+
+  const positions: Position[] = [];
+  for (const { path, value } of parseFiles(
+    source.positions,
+    positionSchema,
+    problems,
+  )) {
+    const { photo: photoSlug, ...position } = value;
+    if (photoSlug === undefined) {
+      positions.push(position);
+      continue;
+    }
+    const photo = photosBySlug.get(photoSlug);
+    if (!photo) {
+      problems.push(`${path}: photo: no photo has the slug "${photoSlug}"`);
+      continue;
+    }
+    positions.push({ ...position, photo });
+  }
+
+  const coverage = parseFiles(source.coverage, coverageSchema, problems).map(
+    ({ value }) => value,
+  );
+
+  let pullQuote: PullQuote | undefined;
+  if (source.pullQuote) {
+    const { path, data } = source.pullQuote;
+    const result = pullQuoteSchema.safeParse(data);
+    if (!result.success) {
+      reportIssues(path, result.error, problems);
+    } else {
+      const { text, coverage: coverageSlug } = result.data;
+      const quoteSource = coverage.find(({ slug }) => slug === coverageSlug);
+      if (quoteSource) {
+        pullQuote = { text, source: quoteSource };
+      } else {
+        problems.push(
+          `${path}: coverage: no Coverage has the slug "${coverageSlug}"`,
+        );
+      }
+    }
+  }
+
+  const copyByPath = new Map(
+    source.copyTexts.map(({ path, text }) => [path, text]),
+  );
+
   if (problems.length > 0) throw new ContentError(problems);
 
   sermons.sort((a, b) => b.date.localeCompare(a.date));
   works.sort((a, b) => b.date.localeCompare(a.date));
   devotionals.sort((a, b) => b.date.localeCompare(a.date));
+  positions.sort(byRecency);
+  coverage.sort((a, b) => b.date.localeCompare(a.date));
 
   return {
     sermons: () => [...sermons],
@@ -427,5 +608,24 @@ export function createCatalogue(source: ContentSource): Catalogue {
         .filter(({ works }) => works.length > 0),
     work: (slug) => works.find((work) => work.slug === slug),
     otherRecordings,
+    photo: (slug) => photosBySlug.get(slug),
+    photos: () => [...photos],
+    positionsByKind: () =>
+      positionKinds
+        .map((kind) => ({
+          kind,
+          positions: positions.filter((position) => position.kind === kind),
+        }))
+        .filter(({ positions }) => positions.length > 0),
+    coverage: () => [...coverage],
+    pullQuote: () => pullQuote,
+    copy: (name) => {
+      const path = `${copyFolder}/${name}.md`;
+      const text = copyByPath.get(path);
+      if (text === undefined) {
+        throw new ContentError([`${path}: approved copy is missing`]);
+      }
+      return text;
+    },
   };
 }
