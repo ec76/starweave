@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Box, Stack, Typography } from "@mui/material";
+import type { Presentation } from "../../../catalogue/catalogue";
 import { loadCatalogue } from "../../../catalogue/load-catalogue";
+import { JsonLd } from "../../../components/json-ld";
+import {
+  defaultShareImage,
+  pageMetadata,
+  recordingShareImage,
+} from "../../../seo/page-metadata";
+import { videoObject } from "../../../seo/structured-data";
 import { SermonOccasion } from "../../../components/sermon-occasion";
 import { OtherRecordings } from "../../../components/other-recordings";
 import { RecordingPlayer } from "../../../components/recording-player";
@@ -22,13 +30,23 @@ export function generateStaticParams() {
 export async function generateMetadata({
   params,
 }: PresentationPageProps): Promise<Metadata> {
-  const presentation = loadCatalogue().presentation((await params).slug);
+  const catalogue = loadCatalogue();
+  const presentation = catalogue.presentation((await params).slug);
   if (!presentation) return {};
-  const where = presentation.event?.name ?? presentation.location?.name;
-  return {
+  return pageMetadata({
+    path: `/presentations/${presentation.slug}`,
     title: presentation.title,
-    description: `${presentation.title}, a Presentation by ${preacherName} on ${formatDate(presentation.date)}${where ? ` at ${where}` : ""}.`,
-  };
+    description: describe(presentation),
+    image: recordingShareImage(
+      catalogue.primaryRecording(presentation),
+      presentation.title,
+    ),
+  });
+}
+
+function describe(presentation: Presentation): string {
+  const where = presentation.event?.name ?? presentation.location?.name;
+  return `${presentation.title}, a Presentation by ${preacherName} on ${formatDate(presentation.date)}${where ? ` at ${where}` : ""}.`;
 }
 
 export default async function PresentationPage({
@@ -45,6 +63,15 @@ export default async function PresentationPage({
 
   return (
     <Stack component="article" spacing={3}>
+      <JsonLd
+        data={videoObject({
+          name: presentation.title,
+          description: describe(presentation),
+          uploadDate: presentation.date,
+          recording,
+          fallbackThumbnailUrl: defaultShareImage().url,
+        })}
+      />
       <Stack spacing={1}>
         <Typography component="h1" variant="h3">
           {presentation.title}

@@ -5,12 +5,14 @@ import { SiteAnchor } from "@repo/ui/site-anchor";
 import type { Work, WorkGroup } from "../../catalogue/catalogue";
 import { loadCatalogue } from "../../catalogue/load-catalogue";
 import { formatWorkDate } from "../../formatting/formatting";
+import { pageMetadata } from "../../seo/page-metadata";
 import { preacherName } from "../../site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/read",
   title: "Read",
   description: `The dissertation, writing and interviews of ${preacherName}.`,
-};
+});
 
 const groupHeadings: Record<WorkGroup, string> = {
   writing: "Writing",

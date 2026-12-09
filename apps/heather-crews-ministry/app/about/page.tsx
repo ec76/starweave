@@ -7,12 +7,14 @@ import { formatWorkDate } from "../../formatting/formatting";
 import { MarkdownText } from "../../components/markdown-text";
 import { SitePhoto } from "../../components/site-photo";
 import { navy, red } from "../../components/site-theme";
+import { pageMetadata } from "../../seo/page-metadata";
 import { preacherName } from "../../site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/about",
   title: "About",
   description: `The story, education and ministry of ${preacherName}.`,
-};
+});
 
 const kindHeadings: Record<PositionKind, string> = {
   ministry: "Ministry",

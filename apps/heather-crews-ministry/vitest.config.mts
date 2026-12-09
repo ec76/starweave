@@ -9,6 +9,7 @@ export default defineConfig({
       "components/**/*.test.tsx",
       "operators/**/*.test.ts",
       "invite/**/*.test.ts",
+      "seo/**/*.test.ts",
     ],
     setupFiles: ["./test/setup.ts"],
   },

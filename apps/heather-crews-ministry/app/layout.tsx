@@ -5,7 +5,7 @@ import { Box, Container } from "@mui/material";
 import { SiteFooter } from "../components/site-footer";
 import { SiteHeader } from "../components/site-header";
 import { SiteThemeProvider } from "../components/site-theme-provider";
-import { siteDescription, siteName } from "../site";
+import { siteMetadata } from "../seo/page-metadata";
 
 const outfit = Outfit({
   subsets: ["latin"],
@@ -14,13 +14,7 @@ const outfit = Outfit({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: siteName,
-    template: `%s | ${siteName}`,
-  },
-  description: siteDescription,
-};
+export const metadata: Metadata = siteMetadata();
 
 export default function RootLayout({
   children,

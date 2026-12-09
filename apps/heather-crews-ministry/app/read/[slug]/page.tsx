@@ -4,6 +4,7 @@ import { Stack, Typography } from "@mui/material";
 import { loadCatalogue } from "../../../catalogue/load-catalogue";
 import { MarkdownText } from "../../../components/markdown-text";
 import { formatWorkDate } from "../../../formatting/formatting";
+import { pageMetadata } from "../../../seo/page-metadata";
 import { preacherName } from "../../../site";
 
 type WorkPageProps = { params: Promise<{ slug: string }> };
@@ -30,10 +31,11 @@ export async function generateMetadata({
 }: WorkPageProps): Promise<Metadata> {
   const work = republishedWork((await params).slug);
   if (!work) return {};
-  return {
+  return pageMetadata({
+    path: `/read/${work.slug}`,
     title: work.title,
     description: `${work.title}, by ${preacherName}, ${formatWorkDate(work.date)}.`,
-  };
+  });
 }
 
 export default async function WorkPage({ params }: WorkPageProps) {

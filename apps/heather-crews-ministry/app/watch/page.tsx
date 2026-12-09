@@ -4,12 +4,14 @@ import { Box, Stack, Typography } from "@mui/material";
 import { SiteAnchor } from "@repo/ui/site-anchor";
 import { loadCatalogue } from "../../catalogue/load-catalogue";
 import { WatchList } from "../../components/watch-list";
+import { pageMetadata } from "../../seo/page-metadata";
 import { preacherName } from "../../site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/watch",
   title: "Watch",
   description: `Sermons, Presentations and Devotionals by ${preacherName}.`,
-};
+});
 
 export default function WatchPage() {
   const catalogue = loadCatalogue();

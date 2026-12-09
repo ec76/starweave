@@ -3,7 +3,15 @@ import NextLink from "next/link";
 import { notFound } from "next/navigation";
 import { Box, Stack, Typography } from "@mui/material";
 import { SiteAnchor } from "@repo/ui/site-anchor";
+import type { Sermon } from "../../../catalogue/catalogue";
 import { loadCatalogue } from "../../../catalogue/load-catalogue";
+import { JsonLd } from "../../../components/json-ld";
+import {
+  defaultShareImage,
+  pageMetadata,
+  recordingShareImage,
+} from "../../../seo/page-metadata";
+import { videoObject } from "../../../seo/structured-data";
 import { SermonOccasion } from "../../../components/sermon-occasion";
 import { OtherRecordings } from "../../../components/other-recordings";
 import { RecordingPlayer } from "../../../components/recording-player";
@@ -24,12 +32,22 @@ export function generateStaticParams() {
 export async function generateMetadata({
   params,
 }: SermonPageProps): Promise<Metadata> {
-  const sermon = loadCatalogue().sermon((await params).slug);
+  const catalogue = loadCatalogue();
+  const sermon = catalogue.sermon((await params).slug);
   if (!sermon) return {};
-  return {
+  return pageMetadata({
+    path: `/sermons/${sermon.slug}`,
     title: sermon.title,
-    description: `${sermon.title}, preached by ${preacherName} on ${formatDate(sermon.date)} at ${formatLocation(sermon.location)}.`,
-  };
+    description: describe(sermon),
+    image: recordingShareImage(
+      catalogue.primaryRecording(sermon),
+      sermon.title,
+    ),
+  });
+}
+
+function describe(sermon: Sermon): string {
+  return `${sermon.title}, preached by ${preacherName} on ${formatDate(sermon.date)} at ${formatLocation(sermon.location)}.`;
 }
 
 export default async function SermonPage({ params }: SermonPageProps) {
@@ -42,6 +60,15 @@ export default async function SermonPage({ params }: SermonPageProps) {
 
   return (
     <Stack component="article" spacing={3}>
+      <JsonLd
+        data={videoObject({
+          name: sermon.title,
+          description: describe(sermon),
+          uploadDate: sermon.date,
+          recording,
+          fallbackThumbnailUrl: defaultShareImage().url,
+        })}
+      />
       <Stack spacing={1}>
         <Typography component="h1" variant="h3">
           {sermon.title}

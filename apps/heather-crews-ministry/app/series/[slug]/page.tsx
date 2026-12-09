@@ -6,6 +6,7 @@ import { SiteAnchor } from "@repo/ui/site-anchor";
 import { loadCatalogue } from "../../../catalogue/load-catalogue";
 import { SermonOccasion } from "../../../components/sermon-occasion";
 import { seriesPartPath } from "../../../components/series-navigation";
+import { pageMetadata, recordingShareImage } from "../../../seo/page-metadata";
 import { preacherName } from "../../../site";
 
 type SeriesPageProps = { params: Promise<{ slug: string }> };
@@ -21,12 +22,19 @@ export function generateStaticParams() {
 export async function generateMetadata({
   params,
 }: SeriesPageProps): Promise<Metadata> {
-  const series = loadCatalogue().series((await params).slug);
+  const catalogue = loadCatalogue();
+  const series = catalogue.series((await params).slug);
   if (!series) return {};
-  return {
+  const firstPart = series.parts[0];
+  return pageMetadata({
+    path: `/series/${series.slug}`,
     title: series.title,
     description: `${series.title}, a Series of ${series.parts.length} by ${preacherName}, in order.`,
-  };
+    // The first part's still stands for the Series.
+    image: firstPart
+      ? recordingShareImage(catalogue.primaryRecording(firstPart), series.title)
+      : undefined,
+  });
 }
 
 export default async function SeriesPage({ params }: SeriesPageProps) {

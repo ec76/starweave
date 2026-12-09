@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import NextLink from "next/link";
 import { Box, Stack, Typography } from "@mui/material";
 import { SiteAnchor } from "@repo/ui/site-anchor";
@@ -8,7 +9,25 @@ import { MarkdownText } from "../components/markdown-text";
 import { SermonOccasion } from "../components/sermon-occasion";
 import { SitePhoto } from "../components/site-photo";
 import { navy } from "../components/site-theme";
-import { siteDescription, siteName } from "../site";
+import { JsonLd } from "../components/json-ld";
+import { photoPath } from "../photos/photo-sizes";
+import { absoluteUrl, pageMetadata } from "../seo/page-metadata";
+import { personObject } from "../seo/structured-data";
+import {
+  preacherName,
+  preacherProfiles,
+  siteDescription,
+  siteName,
+  siteOrigin,
+} from "../site";
+
+export const metadata: Metadata = pageMetadata({
+  path: "/",
+  description: siteDescription,
+});
+
+/** The official headshot, for search engines' picture of Heather. */
+const personPhoto = "headshot-navy";
 
 /** Photos shown on Home, by slug: Heather preaching at Newport News, and
  * her portrait in the polka-dot blouse. */
@@ -28,8 +47,19 @@ export default function Home() {
   const catalogue = loadCatalogue();
   const latestSermons = catalogue.sermons().slice(0, latestSermonCount);
 
+  const headshot = requirePhoto(personPhoto);
+
   return (
     <Stack spacing={6}>
+      <JsonLd
+        data={personObject({
+          name: preacherName,
+          url: siteOrigin,
+          image: absoluteUrl(photoPath(headshot.slug, headshot.width)),
+          description: siteDescription,
+          sameAs: preacherProfiles,
+        })}
+      />
       <Box
         component="section"
         aria-labelledby="home-heading"

@@ -11,12 +11,14 @@ import { SitePhoto } from "../../components/site-photo";
 import { red } from "../../components/site-theme";
 import { inviteAddress, inviteMailto } from "../../invite/invite-email";
 import { photoDownloadPath } from "../../photos/photo-sizes";
+import { pageMetadata } from "../../seo/page-metadata";
 import { invitation, preacherName } from "../../site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/invite",
   title: "Invite",
   description: `Invite ${preacherName} to speak, and download her Press Kit.`,
-};
+});
 
 /** The official headshot offered in the Press Kit. */
 const headshotPhoto = "headshot-navy";
