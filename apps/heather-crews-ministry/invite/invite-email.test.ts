@@ -30,11 +30,18 @@ describe("the invitation email", () => {
   });
 
   it("asks for the date, Event, location and audience, each on its own line", () => {
-    const lines = openMailto(inviteMailto()).body.split("\n");
+    const lines = openMailto(inviteMailto()).body.split("\r\n");
 
     for (const field of ["Date:", "Event:", "Location:", "Audience:"]) {
       expect(lines).toContain(field);
     }
+  });
+
+  it("breaks lines as %0D%0A, as mailto links require (RFC 6068)", () => {
+    const query = inviteMailto().split("?")[1] ?? "";
+
+    expect(query).toContain("%0D%0A");
+    expect(query.replaceAll("%0D%0A", "")).not.toMatch(/%0A|%0D/);
   });
 
   it("encodes spaces as %20, not +, so every mail client reads them", () => {
