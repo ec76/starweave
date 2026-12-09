@@ -1,62 +1,208 @@
+import NextLink from "next/link";
 import { Box, Stack, Typography } from "@mui/material";
+import { SiteAnchor } from "@repo/ui/site-anchor";
+import type { Photo } from "../catalogue/catalogue";
+import { loadCatalogue } from "../catalogue/load-catalogue";
 import { ButtonLink } from "../components/button-link";
+import { MarkdownText } from "../components/markdown-text";
+import { SermonOccasion } from "../components/sermon-occasion";
+import { SitePhoto } from "../components/site-photo";
 import { navy } from "../components/site-theme";
 import { siteDescription, siteName } from "../site";
 
+/** Photos shown on Home, by slug: Heather preaching at Newport News, and
+ * her portrait in the polka-dot blouse. */
+const heroPhoto = "pulpit-2022";
+const introductionPhoto = "portrait-outdoors";
+
+/** How many of the newest Sermons Home lists. */
+const latestSermonCount = 2;
+
+function requirePhoto(slug: string): Photo {
+  const photo = loadCatalogue().photo(slug);
+  if (!photo) throw new Error(`The Home page needs the photo "${slug}"`);
+  return photo;
+}
+
 export default function Home() {
+  const catalogue = loadCatalogue();
+  const latestSermons = catalogue.sermons().slice(0, latestSermonCount);
+
   return (
-    <Box
-      component="section"
-      aria-labelledby="home-heading"
-      sx={{
-        bgcolor: navy,
-        color: "common.white",
-        borderRadius: 4,
-        px: { xs: 3, sm: 5, md: 7 },
-        py: { xs: 5, md: 8 },
-      }}
-    >
-      <Typography
-        id="home-heading"
-        component="h1"
+    <Stack spacing={6}>
+      <Box
+        component="section"
+        aria-labelledby="home-heading"
         sx={{
-          fontWeight: 800,
-          letterSpacing: "-0.03em",
-          lineHeight: 0.95,
-          fontSize: { xs: "2.6rem", sm: "3.75rem", md: "4.5rem" },
+          bgcolor: navy,
+          color: "common.white",
+          borderRadius: 4,
+          px: { xs: 3, sm: 5, md: 6 },
+          py: { xs: 4, md: 6 },
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "1fr 360px" },
+          gap: { xs: 4, md: 5 },
+          alignItems: "center",
+          "& :focus-visible": { outlineColor: "common.white" },
         }}
       >
-        {siteName}
-      </Typography>
-      <Typography sx={{ mt: 2.5, fontSize: "1.15rem", maxWidth: 560 }}>
-        {siteDescription}
-      </Typography>
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        spacing={1.5}
-        sx={{ mt: 4 }}
+        <Box>
+          <Typography
+            id="home-heading"
+            component="h1"
+            sx={{
+              fontWeight: 800,
+              letterSpacing: "-0.03em",
+              lineHeight: 0.95,
+              fontSize: { xs: "2.6rem", sm: "3.5rem", md: "3.75rem" },
+            }}
+          >
+            {siteName}
+          </Typography>
+          <Typography sx={{ mt: 2.5, fontSize: "1.15rem" }}>
+            {siteDescription}
+          </Typography>
+          <Box
+            component="section"
+            aria-labelledby="vision-heading"
+            sx={{
+              mt: 3,
+              pl: 2,
+              borderLeft: "3px solid",
+              borderColor: "secondary.main",
+            }}
+          >
+            <Typography
+              id="vision-heading"
+              component="h2"
+              sx={{
+                fontSize: "0.8rem",
+                fontWeight: 700,
+                letterSpacing: "0.12em",
+                textTransform: "uppercase",
+                opacity: 0.8,
+              }}
+            >
+              Ministry Vision
+            </Typography>
+            <Box
+              sx={{
+                mt: 1,
+                "& .MuiTypography-root": {
+                  fontSize: "1.15rem",
+                  fontWeight: 600,
+                },
+              }}
+            >
+              <MarkdownText markdown={catalogue.copy("ministry-vision")} />
+            </Box>
+          </Box>
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1.5}
+            sx={{ mt: 4 }}
+          >
+            <ButtonLink
+              href="/watch"
+              variant="contained"
+              color="secondary"
+              size="large"
+            >
+              Watch her Sermons
+            </ButtonLink>
+            <ButtonLink
+              href="/read"
+              variant="outlined"
+              size="large"
+              sx={{
+                color: "common.white",
+                borderColor: "rgba(255,255,255,.7)",
+                "&:hover": { borderColor: "common.white" },
+              }}
+            >
+              Read her writing
+            </ButtonLink>
+          </Stack>
+        </Box>
+        <SitePhoto
+          photo={requirePhoto(heroPhoto)}
+          sizes="(min-width: 900px) 360px, 100vw"
+          aspectRatio="4 / 3"
+          priority
+          sx={{ "& figcaption": { color: "rgba(255,255,255,.75)" } }}
+        />
+      </Box>
+
+      <Box
+        component="section"
+        aria-labelledby="introduction-heading"
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "260px 1fr" },
+          gap: 4,
+          alignItems: "start",
+        }}
       >
-        <ButtonLink
-          href="/watch"
-          variant="contained"
-          color="secondary"
-          size="large"
-        >
-          Watch her Sermons
-        </ButtonLink>
-        <ButtonLink
-          href="/read"
-          variant="outlined"
-          size="large"
-          sx={{
-            color: "common.white",
-            borderColor: "rgba(255,255,255,.7)",
-            "&:hover": { borderColor: "common.white" },
-          }}
-        >
-          Read her writing
-        </ButtonLink>
-      </Stack>
-    </Box>
+        <SitePhoto
+          photo={requirePhoto(introductionPhoto)}
+          sizes="(min-width: 900px) 260px, 100vw"
+          aspectRatio="4 / 5"
+          objectPosition="50% 20%"
+          sx={{ maxWidth: { xs: 320, md: "none" } }}
+        />
+        <Box>
+          <Typography
+            id="introduction-heading"
+            component="h2"
+            variant="h5"
+            sx={{ mb: 2 }}
+          >
+            Meet Heather
+          </Typography>
+          <MarkdownText markdown={catalogue.copy("short-bio")} />
+          <SiteAnchor
+            href="/about"
+            LinkComponent={NextLink}
+            sx={{ display: "inline-block", mt: 2, fontWeight: 600 }}
+          >
+            More about Heather
+          </SiteAnchor>
+        </Box>
+      </Box>
+
+      {latestSermons.length > 0 ? (
+        <Box component="section" aria-labelledby="latest-heading">
+          <Typography
+            id="latest-heading"
+            component="h2"
+            variant="h5"
+            sx={{ mb: 2 }}
+          >
+            Latest Sermons
+          </Typography>
+          <Stack
+            component="ul"
+            spacing={2}
+            sx={{ listStyle: "none", p: 0, m: 0 }}
+          >
+            {latestSermons.map((sermon) => (
+              <Box component="li" key={sermon.slug}>
+                <SiteAnchor
+                  href={`/sermons/${sermon.slug}`}
+                  LinkComponent={NextLink}
+                  sx={{ fontSize: "1.125rem", fontWeight: 600 }}
+                >
+                  {sermon.title}
+                </SiteAnchor>
+                <SermonOccasion sermon={sermon} variant="body2" />
+              </Box>
+            ))}
+          </Stack>
+          <ButtonLink href="/watch" variant="outlined" sx={{ mt: 3 }}>
+            All recordings on Watch
+          </ButtonLink>
+        </Box>
+      ) : null}
+    </Stack>
   );
 }
