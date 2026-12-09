@@ -8,7 +8,7 @@ import { formatLocation } from "../../formatting/formatting";
 import { MarkdownText } from "../../components/markdown-text";
 import { GivenAtLine } from "../../components/given-at";
 import { SitePhoto } from "../../components/site-photo";
-import { red } from "../../components/site-theme";
+import { ShowMoreGrid } from "../../components/show-more-grid";
 import { inviteAddress, inviteMailto } from "../../invite/invite-email";
 import { photoDownloadPath } from "../../photos/photo-sizes";
 import { pageMetadata } from "../../seo/page-metadata";
@@ -49,22 +49,6 @@ function Section({
       </Typography>
       {children}
     </Box>
-  );
-}
-
-function PlainList({ items }: { items: { key: string; text: string }[] }) {
-  return (
-    <Stack component="ul" spacing={1} sx={{ listStyle: "none", p: 0, m: 0 }}>
-      {items.map(({ key, text }) => (
-        <Box
-          component="li"
-          key={key}
-          sx={{ pl: 2, borderLeft: `3px solid ${red}` }}
-        >
-          {text}
-        </Box>
-      ))}
-    </Stack>
   );
 }
 
@@ -124,30 +108,29 @@ export default function InvitePage() {
 
       {topics.length > 0 ? (
         <Section id="topics-heading" heading="What she speaks on">
-          <PlainList
-            items={topics.map(({ slug, name }) => ({ key: slug, text: name }))}
+          <ShowMoreGrid
+            id="topics-list"
+            items={topics.map(({ slug, name }) => ({
+              key: slug,
+              content: name,
+            }))}
           />
         </Section>
       ) : null}
 
       {events.length > 0 || locations.length > 0 ? (
         <Section id="spoken-at-heading" heading="Where she has spoken">
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
-              gap: 4,
-            }}
-          >
+          <Stack spacing={3}>
             {events.length > 0 ? (
               <Box>
                 <Typography component="h3" variant="h6" sx={{ mb: 1.5 }}>
                   Events
                 </Typography>
-                <PlainList
+                <ShowMoreGrid
+                  id="spoken-at-events"
                   items={events.map(({ slug, name }) => ({
                     key: slug,
-                    text: name,
+                    content: name,
                   }))}
                 />
               </Box>
@@ -157,15 +140,16 @@ export default function InvitePage() {
                 <Typography component="h3" variant="h6" sx={{ mb: 1.5 }}>
                   Locations
                 </Typography>
-                <PlainList
+                <ShowMoreGrid
+                  id="spoken-at-locations"
                   items={locations.map((location) => ({
                     key: location.slug,
-                    text: formatLocation(location),
+                    content: formatLocation(location),
                   }))}
                 />
               </Box>
             ) : null}
-          </Box>
+          </Stack>
         </Section>
       ) : null}
 
