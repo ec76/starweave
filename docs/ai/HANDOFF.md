@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-08 by Claude Code (#27 done: #111 renderer, #112 editor)
+Updated: 2026-12-09 by Claude Code (#28 done: #114 article submissions)
 
 ## Current state
 
@@ -13,21 +13,20 @@ Updated: 2026-12-08 by Claude Code (#27 done: #111 renderer, #112 editor)
   ADR 0003) with the Azure SQL free offer; a green `main` run calls the Render
   deploy hook. SQL firewall admits only Render; the owner adds a temporary rule
   for migrations. Old Azure subscription is deleted on 2027-01-01 (ADR 0002).
-- Demo database: migrations 0001–0018 applied (0018 on 2026-12-08, with the owner's
-  `EXECUTE` grant on `dbo.ArticleOperation` to `ct_runtime` verified). Always confirm
+- Demo database: migrations 0001–0019 applied (0019 on 2026-12-09; no new grant
+  needed). Always confirm
   `npm run db:status:called-together -- --env-file=.env.demo` reports 0 pending
   before testing; it is read-only. The free-offer database pauses when idle:
   `ETIMEOUT` usually means wake it and retry.
-- #27 closed (no migration after 0018). #111: shared renderer
-  `app/articles/article-body.tsx` (parses, then draws only version 1 elements);
-  the public API parses stored bodies. #112: `/admin/articles` list and create,
-  `[id]` editor (Tiptap 3, schema = version 1 elements; whole-Draft autosave per
-  the Editor contract in `database/article-drafts.md`), `[id]/preview` (noindex).
-  Autosave is generic (`app/admin/use-autosave.ts`, retries 503 by itself); the
-  profile hook wraps it. No Submit control yet (#28). Not yet clicked through in a
-  browser against SQL.
+- #28 closed by #114 (migration 0019, `database/article-submissions.md`): Submit
+  for review in the article editor (blocked while the address shows an error),
+  an edit withdraws the open Submission, `/admin/article-reviews` (Approvers:
+  Request changes only, feedback in English or Spanish; approval is #29), feedback
+  stays in the editor until resubmit, "Article reviews" nav count. Glossary term
+  **Submitted Version** replaces "Revision" in user-facing text; storage keeps
+  `ArticleRevisions` until E6. Not yet clicked through in a browser against SQL.
 - Review loop: when the owner says a PR was reviewed, use `process-pr-review`.
-- Local dev: Docker SQL `called_together` is at 0018 (0 pending). The app uses the
+- Local dev: Docker SQL `called_together` is at 0019 (0 pending). The app uses the
   `.env.local` login, so it needs no runtime grant; the early-0014 record remains
   (rebuild optional, TASKS E1d-local).
   `.env.local` is active again; `db:*` take `--env-file=.env.local` (relative to
@@ -35,7 +34,7 @@ Updated: 2026-12-08 by Claude Code (#27 done: #111 renderer, #112 editor)
   `npm run dev --workspace=called-together -- --experimental-https` (port 3001);
   Mailpit at http://127.0.0.1:8025. Fixture runs: fresh `*_migration_test`
   database, `SQL_DATABASE=<db> … migrate --apply`, then `db:prepare-verification`
-  scripts (`10-profiles`, `30-articles`, race `31`–`33`) via `sqlcmd -I`.
+  scripts (`10-profiles`, `30-articles`, races `31`–`33` and `34`–`38`) via `sqlcmd -I`.
 - Auto mode refuses some database writes; the owner runs them with `!`.
 
 ## In progress
@@ -46,12 +45,11 @@ Updated: 2026-12-08 by Claude Code (#27 done: #111 renderer, #112 editor)
 
 ## Next
 
-1. Claude: E3 #28, submit and request revisions (new migration; Submit in
-   `article-editor.tsx` via the hook's `adopt`/`stop`, as profiles do). Codex
-   (no tokens until ~2026-12-10) reviews the SQL afterwards.
-2. Owner: click through the article editor on the demo once Render deploys
-   (create, title → address, each toolbar element, two tabs, preview); triage #96.
-3. Claude: E4 #29 after E3; fold in E2d (shared article layout).
+1. Owner: once Render deploys `8aff721`, click through on the demo with two
+   accounts: Writer submits, Approver requests changes, Writer sees feedback,
+   edits and resubmits; editing while submitted withdraws it. Triage #96.
+2. Claude: E4 #29 approve and publish (notes in TASKS E4); fold in E2d.
+3. Claude: E6 rename "Revision" storage to "Version", after E4.
 
 ## Owner checklists
 
