@@ -72,6 +72,7 @@ function source(overrides: Partial<ContentSource> = {}): ContentSource {
     works: [],
     workTexts: [],
     devotionals: [],
+    interviews: [],
     presentations: [],
     series: [],
     photos: [],

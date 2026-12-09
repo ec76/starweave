@@ -12,11 +12,13 @@ import { parseHighlightedSermons, speakingSummary } from "./invite";
 import {
   otherRecordings,
   parseDevotionals,
+  parseInterviews,
   parsePreaching,
   primaryRecording,
   sermonTitleKey,
   type Devotional,
   type Event,
+  type Interview,
   type Location,
   type Presentation,
   type Recorded,
@@ -47,6 +49,7 @@ export { recordingSchema } from "./preaching";
 export type {
   Devotional,
   Event,
+  Interview,
   Location,
   Platform,
   Presentation,
@@ -72,6 +75,7 @@ export type ContentSource = {
   /** The Markdown files that republished Works name, from the same folder. */
   workTexts: TextFile[];
   devotionals: ContentFile[];
+  interviews: ContentFile[];
   presentations: ContentFile[];
   series: ContentFile[];
   photos: ContentFile[];
@@ -84,12 +88,13 @@ export type ContentSource = {
   /** The Sermons the Invite page highlights: a list of Sermon slugs. */
   highlightedSermons?: ContentFile;
 };
-/** Anything listed on Watch. Devotionals carry no Topics, so a Topic
- * filter leaves them out. */
+/** Anything listed on Watch. Devotionals and Interviews carry no Topics,
+ * so a Topic filter leaves them out. */
 export type WatchItem =
   | ({ kind: "sermon" } & Sermon)
   | ({ kind: "presentation" } & Presentation)
-  | ({ kind: "devotional"; topics: Topic[] } & Devotional);
+  | ({ kind: "devotional"; topics: Topic[] } & Devotional)
+  | ({ kind: "interview"; topics: Topic[] } & Interview);
 
 export type Catalogue = {
   /** Every Sermon, newest first. */
@@ -109,6 +114,8 @@ export type Catalogue = {
   seriesPlace(part: Pick<SeriesPart, "kind" | "slug">): SeriesPlace | undefined;
   /** Every Devotional, newest first. */
   devotionals(): Devotional[];
+  /** Every Interview, newest first. */
+  interviews(): Interview[];
   /** Every Topic in the curated list, in its order. */
   topics(): Topic[];
   /** Everything listed on Watch, newest first; only the items with the
@@ -165,6 +172,7 @@ export function createCatalogue(source: ContentSource): Catalogue {
     parsePreaching(source, problems, photosBySlug);
   const works = parseWorks(source.works, source.workTexts, problems);
   const devotionals = parseDevotionals(source.devotionals, problems);
+  const interviews = parseInterviews(source.interviews, problems);
   const highlightedSermons = parseHighlightedSermons(
     source.highlightedSermons,
     sermons,
@@ -189,6 +197,7 @@ export function createCatalogue(source: ContentSource): Catalogue {
     series: (slug) => allSeries.find((series) => series.slug === slug),
     seriesPlace,
     devotionals: () => [...devotionals],
+    interviews: () => [...interviews],
     topics: () => [...topics],
     watchItems: (topicSlug) =>
       filterByTopic<WatchItem>(
@@ -201,6 +210,11 @@ export function createCatalogue(source: ContentSource): Catalogue {
           ...devotionals.map((devotional) => ({
             kind: "devotional" as const,
             ...devotional,
+            topics: [],
+          })),
+          ...interviews.map((interview) => ({
+            kind: "interview" as const,
+            ...interview,
             topics: [],
           })),
         ].sort((a, b) => b.date.localeCompare(a.date)),

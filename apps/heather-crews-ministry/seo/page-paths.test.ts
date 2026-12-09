@@ -92,6 +92,7 @@ function source(): ContentSource {
         },
       },
     ],
+    interviews: [],
     photos: [],
     positions: [],
     coverage: [],

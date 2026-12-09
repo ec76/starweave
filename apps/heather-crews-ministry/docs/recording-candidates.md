@@ -60,13 +60,14 @@ Training videos, mostly from NAD Multiply.
 
 ## Interviews and appearances
 
-Her own story or interviews: **Works**, not Sermons or Presentations.
+Video conversations and appearances: **Interviews** on Watch, not Sermons,
+Presentations or Works.
 
 | Done | Date       | Recording                                                                                                 | Length | Notes                                                                                                       |
 | ---- | ---------- | --------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
-| [ ]  | 2017-03-06 | [Cultivate interview 2](https://vimeo.com/207082127)                                                      | 22 min | Vimeo, WeCultivate.org; part 2, so look for part 1                                                          |
-| [ ]  | 2022-05-01 | [Called 2022 Heather Crews](https://vimeo.com/705204889)                                                  | 15 min | Vimeo, posted by David Brillhart for TEAM; her story as the first woman pastor of the Williamsburg District |
-| [ ]  | 2024-09-23 | [Personal evangelistic ministry: Making the next step clear](https://www.youtube.com/watch?v=uvwZ12z6hsQ) | 15 min | Ministry Magazine                                                                                           |
+| [x]  | 2017-03-06 | [Cultivate interview 2](https://vimeo.com/207082127)                                                      | 22 min | Vimeo, WeCultivate.org; part 2, so look for part 1                                                          |
+| [x]  | 2022-05-01 | [Called 2022 Heather Crews](https://vimeo.com/705204889)                                                  | 15 min | Vimeo, posted by David Brillhart for TEAM; her story as the first woman pastor of the Williamsburg District |
+| [x]  | 2024-09-23 | [Personal evangelistic ministry: Making the next step clear](https://www.youtube.com/watch?v=uvwZ12z6hsQ) | 15 min | Ministry Magazine                                                                                           |
 
 ## Writing and the dissertation
 

@@ -28,9 +28,9 @@ import {
   youtubeThumbnailSource,
 } from "../thumbnails/thumbnail-paths.ts";
 
-/** The content kinds with Recordings: Sermons and Presentations list
- * theirs, a Devotional has one. */
-const recordedKinds = ["sermons", "presentations", "devotionals"];
+/** The content kinds with Recordings: Sermons, Presentations and
+ * Interviews list theirs, a Devotional has one. */
+const recordedKinds = ["sermons", "presentations", "devotionals", "interviews"];
 
 /** The YouTube video IDs of one content file's Recordings. */
 function youtubeVideoIds(data: unknown): string[] {

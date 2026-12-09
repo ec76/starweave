@@ -95,6 +95,23 @@ const topics = {
   ],
 };
 
+function interviewFile(
+  slug: string,
+  overrides: Record<string, unknown> = {},
+): { path: string; data: unknown } {
+  return {
+    path: `content/interviews/${slug}.json`,
+    data: {
+      slug,
+      title: "Called 2022: Heather Crews",
+      date: "2022-05-01",
+      outlet: "TEAM",
+      recordings: [{ platform: "vimeo", videoId: "705204889", language: "en" }],
+      ...overrides,
+    },
+  };
+}
+
 function source(overrides: Partial<ContentSource> = {}): ContentSource {
   return {
     topics,
@@ -104,6 +121,7 @@ function source(overrides: Partial<ContentSource> = {}): ContentSource {
     works: [],
     workTexts: [],
     devotionals: [],
+    interviews: [],
     presentations: [],
     series: [],
     photos: [],
@@ -180,6 +198,7 @@ describe("content catalogue", () => {
             }),
           ],
           devotionals: [devotionalFile("stand-firm", { date: "2022-12-01" })],
+          interviews: [interviewFile("called-2022", { date: "2023-08" })],
         }),
       );
 
@@ -190,6 +209,7 @@ describe("content catalogue", () => {
           .map((item) => item.slug),
       ).toEqual([
         "keeping-hope-alive",
+        "called-2022",
         "pray-and-do-not-lose-heart",
         "stand-firm",
         "his-label-said-thankful",
@@ -805,6 +825,25 @@ describe("content catalogue", () => {
       ).toThrow(/content\/devotionals\/stand-firm\.json: recording: .+/);
     });
 
+    it("an Interview without its outlet", () => {
+      const interview = interviewFile("called-2022");
+      delete (interview.data as Record<string, unknown>).outlet;
+
+      expect(() =>
+        createCatalogue(source({ interviews: [interview] })),
+      ).toThrow(/content\/interviews\/called-2022\.json: outlet: .+/);
+    });
+
+    it("an Interview without a Recording", () => {
+      expect(() =>
+        createCatalogue(
+          source({
+            interviews: [interviewFile("called-2022", { recordings: [] })],
+          }),
+        ),
+      ).toThrow(/content\/interviews\/called-2022\.json: recordings: .+/);
+    });
+
     it("two Devotionals with the same slug", () => {
       const first = devotionalFile("stand-firm");
       const second = {
@@ -818,6 +857,45 @@ describe("content catalogue", () => {
         /content\/devotionals\/stand-firm-again\.json: slug: .*"stand-firm"/,
       );
     });
+  });
+
+  it("lists Interviews newest first, allowing a partial date", () => {
+    const catalogue = createCatalogue(
+      source({
+        interviews: [
+          interviewFile("cultivate-interview-2", {
+            title: "Cultivate interview, part 2",
+            date: "2017-03",
+            outlet: "WeCultivate.org",
+            recordings: [
+              { platform: "vimeo", videoId: "207082127", language: "en" },
+            ],
+          }),
+          interviewFile("called-2022"),
+        ],
+      }),
+    );
+
+    expect(catalogue.interviews()).toEqual([
+      {
+        slug: "called-2022",
+        title: "Called 2022: Heather Crews",
+        date: "2022-05-01",
+        outlet: "TEAM",
+        recordings: [
+          { platform: "vimeo", videoId: "705204889", language: "en" },
+        ],
+      },
+      {
+        slug: "cultivate-interview-2",
+        title: "Cultivate interview, part 2",
+        date: "2017-03",
+        outlet: "WeCultivate.org",
+        recordings: [
+          { platform: "vimeo", videoId: "207082127", language: "en" },
+        ],
+      },
+    ]);
   });
 
   describe("Works", () => {

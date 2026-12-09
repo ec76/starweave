@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@repo/ui/test/render-with-providers";
 import { describe, expect, it } from "vitest";
 import type { WatchItem } from "../catalogue/catalogue";
-import { WatchList } from "./watch-list";
+import { WatchList, type WatchListItem } from "./watch-list";
 
 const hope = { slug: "hope", name: "Hope" };
 const prayer = { slug: "prayer", name: "Prayer" };
@@ -15,7 +15,7 @@ const lawai = {
   state: "HI",
 };
 
-function sermon(title: string, topics: WatchItem["topics"]): WatchItem {
+function sermon(title: string, topics: WatchItem["topics"]): WatchListItem {
   return {
     kind: "sermon",
     slug: title.toLowerCase().replaceAll(" ", "-"),
@@ -69,7 +69,7 @@ describe("WatchList", () => {
 
   it("plays Devotionals in place, and leaves them out under a Topic since they have none", async () => {
     const user = userEvent.setup();
-    const devotional: WatchItem = {
+    const devotional: WatchListItem = {
       kind: "devotional",
       slug: "stand-firm-2021-04-19",
       title: "Stand firm",
@@ -95,9 +95,47 @@ describe("WatchList", () => {
     expect(screen.queryByRole("region", { name: "Devotionals" })).toBeNull();
   });
 
+  it("plays Interviews in place with their outlet, and leaves them out under a Topic since they have none", async () => {
+    const user = userEvent.setup();
+    const recording = {
+      platform: "vimeo" as const,
+      videoId: "705204889",
+      language: "en",
+    };
+    const interview: WatchListItem = {
+      kind: "interview",
+      slug: "called-2022-team-interview",
+      title: "Called 2022: Heather Crews",
+      date: "2022-05",
+      outlet: "TEAM",
+      recordings: [recording],
+      recording,
+      topics: [],
+    };
+    renderWithProviders(
+      <WatchList topics={[hope]} items={[items[0]!, interview]} />,
+    );
+
+    const interviews = screen.getByRole("region", {
+      name: "Interviews & appearances",
+    });
+    expect(
+      within(interviews).getByRole("link", {
+        name: "Play Called 2022: Heather Crews",
+      }),
+    ).toHaveAttribute("href", "https://vimeo.com/705204889");
+    expect(within(interviews).getByText(/TEAM/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Hope" }));
+
+    expect(
+      screen.queryByRole("region", { name: "Interviews & appearances" }),
+    ).toBeNull();
+  });
+
   it("groups Presentations in their own section, under the same Topic filter as Sermons", async () => {
     const user = userEvent.setup();
-    const presentation: WatchItem = {
+    const presentation: WatchListItem = {
       kind: "presentation",
       slug: "creative-community-connections",
       title: "Creative Community Connections",
