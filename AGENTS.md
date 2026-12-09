@@ -30,6 +30,8 @@ The previous Azure hosting was retired ([ADR 0002](docs/adr/0002-retire-azure-ho
 - Validate changes with `npm run format`, `npm run format:check`, `npm run lint`,
   `npm run check-types`, `npm test`, `npm run build:web`, and
   `npm run build-storybook`. Verify `apps/web/out/index.html` exists.
+  For `apps/heather-crews-ministry`, also run `npm run build:heather-crews-ministry`
+  and `npm run verify:heather-crews-ministry`.
   On PowerShell with script execution disabled, use `npm.cmd` instead of `npm`.
 - Next.js uses static export and transpiles `@repo/ui`; preserve both settings.
   Report features requiring a server before changing application behavior.
@@ -46,7 +48,8 @@ The previous Azure hosting was retired ([ADR 0002](docs/adr/0002-retire-azure-ho
 - `apps/web`: static-export test site. `apps/called-together`: Next.js standalone
   server; `app/` routes, `server/` server-only logic (SQL in `server/database.ts`),
   `domain/` pure logic, `operators/` CLIs (migrate, bootstrap), `database/migrations/`
-  T-SQL. `packages/ui`: shared MUI components. `scripts/`: packaging and CI deploy selection.
+  T-SQL. `apps/heather-crews-ministry`: Pastoral Pointers static export; `content/`
+  JSON, `catalogue/` schema and queries, `app/` pages. `packages/ui`: shared MUI components. `scripts/`: packaging and CI deploy selection.
 - Long-form reference: `docs/development-guide.md`. Read only the section you need.
 
 ## AI workflow (Claude Code and Codex)
