@@ -20,6 +20,7 @@ export type ContentSource = {
   works: ContentFile[];
   /** The Markdown files that republished Works name, from the same folder. */
   workTexts: TextFile[];
+  devotionals: ContentFile[];
 };
 
 const slugSchema = z
@@ -135,6 +136,13 @@ const workSchema = z
       });
     }
   });
+/** A Devotional has exactly one Recording and no Location. */
+const devotionalSchema = z.strictObject({
+  slug: slugSchema,
+  title: z.string().min(1),
+  date: z.iso.date(),
+  recording: recordingSchema,
+});
 
 export type Location = z.infer<typeof locationSchema>;
 export type Event = z.infer<typeof eventSchema>;
@@ -161,14 +169,21 @@ export type Work = {
   source: WorkSource;
 };
 
-/** Anything listed on Watch. Presentations and Devotionals join this union. */
-export type WatchItem = { kind: "sermon" } & Sermon;
+export type Devotional = z.infer<typeof devotionalSchema>;
+
+/** Anything listed on Watch. Presentations join this union. Devotionals
+ * carry no Topics, so a Topic filter leaves them out. */
+export type WatchItem =
+  | ({ kind: "sermon" } & Sermon)
+  | ({ kind: "devotional"; topics: Topic[] } & Devotional);
 
 export type Catalogue = {
   /** Every Sermon, newest first. */
   sermons(): Sermon[];
   /** The Sermon with this slug, if there is one. */
   sermon(slug: string): Sermon | undefined;
+  /** Every Devotional, newest first. */
+  devotionals(): Devotional[];
   /** Every Topic in the curated list, in its order. */
   topics(): Topic[];
   /** Everything listed on Watch, newest first; only the items with the
@@ -366,19 +381,33 @@ export function createCatalogue(source: ContentSource): Catalogue {
     }
     works.push({ ...work, source: { kind: "republished", markdown, outlet } });
   }
+  const devotionals = parseFiles(
+    source.devotionals,
+    devotionalSchema,
+    problems,
+  ).map(({ value }) => value);
 
   if (problems.length > 0) throw new ContentError(problems);
 
   sermons.sort((a, b) => b.date.localeCompare(a.date));
   works.sort((a, b) => b.date.localeCompare(a.date));
+  devotionals.sort((a, b) => b.date.localeCompare(a.date));
 
   return {
     sermons: () => [...sermons],
     sermon: (slug) => sermons.find((sermon) => sermon.slug === slug),
+    devotionals: () => [...devotionals],
     topics: () => [...topics],
     watchItems: (topicSlug) =>
-      filterByTopic(
-        sermons.map((sermon) => ({ kind: "sermon" as const, ...sermon })),
+      filterByTopic<WatchItem>(
+        [
+          ...sermons.map((sermon) => ({ kind: "sermon" as const, ...sermon })),
+          ...devotionals.map((devotional) => ({
+            kind: "devotional" as const,
+            ...devotional,
+            topics: [],
+          })),
+        ].sort((a, b) => b.date.localeCompare(a.date)),
         topicSlug,
       ),
     alsoPreachedAt: ({ slug, title }) =>

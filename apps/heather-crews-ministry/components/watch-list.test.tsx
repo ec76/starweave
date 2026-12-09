@@ -66,4 +66,32 @@ describe("WatchList", () => {
       "Teach Us to Pray",
     ]);
   });
+
+  it("plays Devotionals in place, and leaves them out under a Topic since they have none", async () => {
+    const user = userEvent.setup();
+    const devotional: WatchItem = {
+      kind: "devotional",
+      slug: "stand-firm-2021-04-19",
+      title: "Stand firm",
+      date: "2021-04-19",
+      recording: {
+        platform: "youtube",
+        videoId: "BCtmMFwooEg",
+        language: "en",
+      },
+      topics: [],
+    };
+    renderWithProviders(
+      <WatchList topics={[hope]} items={[items[0]!, devotional]} />,
+    );
+
+    const devotionals = screen.getByRole("region", { name: "Devotionals" });
+    expect(
+      within(devotionals).getByRole("link", { name: "Play Stand firm" }),
+    ).toHaveAttribute("href", "https://www.youtube.com/watch?v=BCtmMFwooEg");
+
+    await user.click(screen.getByRole("button", { name: "Hope" }));
+
+    expect(screen.queryByRole("region", { name: "Devotionals" })).toBeNull();
+  });
 });

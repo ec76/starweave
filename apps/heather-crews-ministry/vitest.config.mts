@@ -4,7 +4,11 @@ export default defineConfig({
   oxc: { jsx: { runtime: "automatic" } },
   test: {
     environment: "node",
-    include: ["catalogue/**/*.test.ts", "components/**/*.test.tsx"],
+    include: [
+      "catalogue/**/*.test.ts",
+      "components/**/*.test.tsx",
+      "operators/**/*.test.ts",
+    ],
     setupFiles: ["./test/setup.ts"],
   },
 });

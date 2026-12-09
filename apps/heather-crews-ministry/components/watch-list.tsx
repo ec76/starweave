@@ -12,7 +12,9 @@ import { SiteAnchor } from "@repo/ui/site-anchor";
 import { useState, useSyncExternalStore } from "react";
 import type { WatchItem } from "../catalogue/catalogue";
 import { filterByTopic, type Topic } from "../catalogue/topic-filter";
+import { formatDate } from "../formatting/formatting";
 import { SermonOccasion } from "./sermon-occasion";
+import { RecordingPlayer } from "./recording-player";
 
 export type WatchListProps = {
   /** The Topics to offer, in display order. */
@@ -21,9 +23,15 @@ export type WatchListProps = {
   items: WatchItem[];
 };
 
-/** Watch's parts, in page order. Presentations and Devotionals add theirs. */
-const sections: { kind: WatchItem["kind"]; heading: string }[] = [
+/** Watch's parts, in page order. Presentations add theirs. A grid suits
+ * kinds shown with their player, such as the short Devotionals. */
+const sections: {
+  kind: WatchItem["kind"];
+  heading: string;
+  grid?: boolean;
+}[] = [
   { kind: "sermon", heading: "Sermons" },
+  { kind: "devotional", heading: "Devotionals", grid: true },
 ];
 
 const noSubscription = () => () => {};
@@ -67,7 +75,7 @@ export function WatchList({ topics, items }: WatchListProps) {
           ))}
         </ToggleButtonGroup>
       )}
-      {sections.map(({ kind, heading }) => {
+      {sections.map(({ kind, heading, grid }) => {
         const sectionItems = shown.filter((item) => item.kind === kind);
         if (sectionItems.length === 0) return null;
         const headingId = `${kind}-heading`;
@@ -81,17 +89,25 @@ export function WatchList({ topics, items }: WatchListProps) {
             >
               {heading}
             </Typography>
-            <Stack
+            <Box
               component="ul"
-              spacing={2}
-              sx={{ listStyle: "none", p: 0, m: 0 }}
+              sx={{
+                listStyle: "none",
+                p: 0,
+                m: 0,
+                display: "grid",
+                gap: grid ? 3 : 2,
+                gridTemplateColumns: grid
+                  ? "repeat(auto-fill, minmax(16rem, 1fr))"
+                  : "1fr",
+              }}
             >
               {sectionItems.map((item) => (
                 <Box component="li" key={item.slug}>
                   <WatchItemSummary item={item} />
                 </Box>
               ))}
-            </Stack>
+            </Box>
           </Box>
         );
       })}
@@ -112,6 +128,22 @@ function WatchItemSummary({ item }: { item: WatchItem }) {
             {item.title}
           </SiteAnchor>
           <SermonOccasion sermon={item} variant="body2" />
+        </>
+      );
+    case "devotional":
+      return (
+        <>
+          <RecordingPlayer recording={item.recording} title={item.title} />
+          <Typography
+            component="h3"
+            variant="subtitle1"
+            sx={{ mt: 1, fontWeight: 600 }}
+          >
+            {item.title}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            <time dateTime={item.date}>{formatDate(item.date)}</time>
+          </Typography>
         </>
       );
   }

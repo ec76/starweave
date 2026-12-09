@@ -6,7 +6,7 @@ import { preacherName } from "../../site";
 
 export const metadata: Metadata = {
   title: "Watch",
-  description: `Sermons preached by ${preacherName}.`,
+  description: `Sermons and Devotionals by ${preacherName}.`,
 };
 
 export default function WatchPage() {
