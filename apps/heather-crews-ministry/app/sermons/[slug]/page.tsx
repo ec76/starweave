@@ -5,7 +5,8 @@ import { Box, Stack, Typography } from "@mui/material";
 import { SiteAnchor } from "@repo/ui/site-anchor";
 import { loadCatalogue } from "../../../catalogue/load-catalogue";
 import { SermonOccasion } from "../../../components/sermon-occasion";
-import { YouTubePlayer } from "../../../components/youtube-player";
+import { OtherRecordings } from "../../../components/other-recordings";
+import { RecordingPlayer } from "../../../components/recording-player";
 import { formatDate, formatLocation } from "../../../formatting/formatting";
 import { preacherName } from "../../../site";
 
@@ -61,7 +62,13 @@ export default async function SermonPage({ params }: SermonPageProps) {
           </Typography>
         )}
       </Stack>
-      <YouTubePlayer videoId={recording.videoId} title={sermon.title} />
+      <Stack spacing={1}>
+        <RecordingPlayer recording={recording} title={sermon.title} />
+        <OtherRecordings
+          recordings={catalogue.otherRecordings(sermon)}
+          primaryLanguage={recording.language}
+        />
+      </Stack>
       {otherOccasions.length > 0 && (
         <Box component="section" aria-labelledby="also-preached-at-heading">
           <Typography

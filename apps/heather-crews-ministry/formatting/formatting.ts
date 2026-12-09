@@ -30,3 +30,10 @@ export function formatWorkDate(date: string): string {
 export function formatLocation(location: Location): string {
   return `${location.name}, ${location.city}, ${location.state}`;
 }
+
+const languageNames = new Intl.DisplayNames("en", { type: "language" });
+
+/** "Portuguese" for the language tag "pt". */
+export function formatLanguage(language: string): string {
+  return languageNames.of(language) ?? language;
+}
