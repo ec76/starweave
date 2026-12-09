@@ -25,7 +25,6 @@ const kindHeadings: Record<PositionKind, string> = {
 const bannerPhoto = "campus-regalia";
 const portraitPhoto = "portrait-outdoors";
 const galleryPhotos = [
-  "pulpit-2022",
   "effective-communication",
   "regalia-among-books",
   "portrait-red",
