@@ -16,7 +16,7 @@ const contentRoot = "content";
  * Markdown read beside Works and the approved copy. */
 type Kind = Exclude<
   keyof ContentSource,
-  "topics" | "workTexts" | "copyTexts" | "pullQuote"
+  "topics" | "workTexts" | "copyTexts" | "pullQuote" | "highlightedSermons"
 >;
 
 /** The approved copy's folder: Markdown and the pull quote. */
@@ -77,6 +77,7 @@ export function loadCatalogue(): Catalogue {
     coverage: readKind("coverage"),
     copyTexts: readTexts(copyFolder),
     pullQuote: readFile(`${contentRoot}/${copyFolder}/pull-quote.json`),
+    highlightedSermons: readFile(`${contentRoot}/highlighted-sermons.json`),
   });
   return catalogue;
 }
