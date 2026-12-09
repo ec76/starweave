@@ -1,8 +1,8 @@
 # Heather Crews Ministry
 
-The personal ministry site of Dr. Heather Ripley Crews: it gathers her preaching,
-videos and writing in one place, chiefly for pastors and for organizers who may
-invite her to speak.
+Pastoral Pointers is the personal ministry site of Dr. Heather Ripley Crews: it
+gathers her preaching, videos and writing in one place, chiefly for pastors and
+for organizers who may invite her to speak.
 
 ## Preaching
 
