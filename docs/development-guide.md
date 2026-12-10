@@ -133,7 +133,8 @@ Both transpile `@repo/ui`. The test website retains Next.js static export in
 `apps/web/out`; serve that directory with a static file server for production preview.
 Called Together uses Next.js standalone server output in
 `apps/called-together/.next/standalone` and requires a Node.js server.
-The Validate and Deploy workflow publishes `apps/web/out` to Cloudflare, subject
+The Validate and Deploy workflow publishes `apps/web/out` and
+`apps/heather-crews-ministry/out` to Cloudflare, subject
 to the selective deployment decisions documented below. It also triggers the
 Called Together demo build on Render when selection includes that application.
 
@@ -495,6 +496,45 @@ In VS Code, install the recommended **Prettier - Code formatter** extension
 Shared `.vscode` settings enable format on save, require a Prettier config,
 and select Prettier for the project's supported languages.
 
+## Cloudflare deployment for Pastoral Pointers
+
+`apps/heather-crews-ministry` deploys the same way as `apps/web`, to its own
+worker, with the same Cloudflare secrets.
+
+| Setting       | Value                                                                           |
+| ------------- | ------------------------------------------------------------------------------- |
+| Worker        | `pastoral-pointers` (served at its own `workers.dev` address)                   |
+| Configuration | `apps/heather-crews-ministry/wrangler.jsonc`                                    |
+| Assets        | `./out`; `404-page`; `auto-trailing-slash` serves `watch.html` at `/watch`      |
+| CI            | `pastoral-pointers-static` artifact, **Deploy Pastoral Pointers to Cloudflare** |
+
+Validate runs `npm run build:heather-crews-ministry` and
+`npm run verify:heather-crews-ministry` before uploading the artifact. Force a
+deployment with `deploy_target` `pastoral-pointers`.
+
+### Pastoral Pointers operators
+
+They live in `apps/heather-crews-ministry/operators/` and run with Node's type
+stripping (no build step).
+
+- `resize-photos.ts` writes each photo in `content/photos/` at the widths in
+  `photos/photo-sizes.ts` to `public/photos/` (untracked), and copies photos
+  marked `"download": true` unchanged. It runs automatically before `dev` and
+  `build`, checks each image's recorded width and height, and keeps files
+  newer than their source.
+- `fetch-thumbnails.ts` self-hosts the still of every YouTube Recording, so
+  pages load no images from YouTube. It runs after `resize-photos.ts`,
+  downloads each `hqdefault.jpg` once into `.thumbnail-cache/` (untracked) and
+  writes a 480 x 270 WebP to `public/thumbnails/` (untracked). A failed
+  download only warns: that player shows the plain play panel and the page's
+  preview uses the site's own photo. `verify:heather-crews-ministry` fails if
+  an exported page references `i.ytimg.com` or `img.youtube.com`.
+- `import-devotionals.ts` adds new videos from the Daily Devotional YouTube
+  playlist as `content/devotionals/*.json`. Run it by hand on a maintainer's
+  machine with `npm run import-devotionals:heather-crews-ministry`, then review
+  and commit the new files. It needs no API key and skips videos already
+  imported, so running it again only adds new ones.
+
 ## Continuous integration
 
 The workflow in `.github/workflows/validate-deploy.yml` runs on pushes to
@@ -511,7 +551,8 @@ Validate uses Node.js 24 and npm 11.19.1, bootstrapped from `runner.temp`
 before repository npm commands. It caches npm downloads using the root lockfile,
 runs `npm ci`, formatting checks, lint, TypeScript checks, unit tests,
 `npm run build:web`, `npm run package:called-together`,
-`npm run verify:called-together`, and the Storybook build.
+`npm run verify:called-together`, `npm run build:heather-crews-ministry`,
+`npm run verify:heather-crews-ministry`, and the Storybook build.
 Lint and TypeScript checks include both websites through their workspace scripts.
 Each website builds independently, so the overlapping `npm run build` does not
 run again. Validation verifies the test website's exported `index.html` and
@@ -539,7 +580,8 @@ for baseline discovery; validation has no Actions history access.
 
 View results under **Actions > Validate and Deploy**, or the pull request's
 **Checks** tab. Manual runs are available through **Run workflow**. The jobs
-are **Validate**, **Select deployments**, **Deploy Test to Cloudflare**, and
+are **Validate**, **Select deployments**, **Deploy Test to Cloudflare**,
+**Deploy Pastoral Pointers to Cloudflare**, and
 **Deploy Called Together Demo to Render**.
 Branch protection should require Validate, not the deployment job, which is
 intentionally skipped on pull requests.
@@ -557,8 +599,10 @@ The deployed applications are listed in `applications` in
 `scripts/deployment-decisions.mjs`.
 `web-cloudflare` uses workspace `web` and output `deploy-web-cloudflare`.
 `called-together-render` uses workspace `called-together` and output
-`deploy-called-together-render`. Successes of the retired Azure jobs (`Deploy Test`,
-`Deploy`, `Deploy Called Together`) are ignored. Overall run success is not used,
+`deploy-called-together-render`. `pastoral-pointers-cloudflare` uses workspace
+`heather-crews-ministry` and output `deploy-pastoral-pointers-cloudflare`.
+Successes of the retired Azure jobs (`Deploy Test`, `Deploy`,
+`Deploy Called Together`) are ignored. Overall run success is not used,
 and skipped, cancelled, and failed deployment jobs do not advance a baseline.
 Keep the deployment job names stable. For Render the job baseline marks hook
 acceptance. If the subsequent build or deploy fails, fix it and force a new
@@ -588,15 +632,16 @@ graph exported by Validate is used without installing dependencies in selection.
 Git provides the per-application SHA ranges; explicit path classification prevents
 Turbo's default documentation hashing from triggering unnecessary deployments.
 
-| Change since the website's successful deployment                                                                                                          | Automatic result            |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `apps/web` source/config/assets                                                                                                                           | Deploy                      |
-| Workspace dependency of `web`, including transitive dependency                                                                                            | Deploy                      |
-| Root lockfile, root configuration, workflow, selection logic, or uncertain input                                                                          | Deploy (conservative)       |
-| `apps/called-together` or its packaging/smoke scripts only                                                                                                | Deploy Called Together only |
-| Conventional documentation or Claude Code configuration (`.claude/`, `CLAUDE.md`) only, with no pending application changes                               | No deploy                   |
-| Local developer scripts only (`scripts/local-database.mjs`, `scripts/local-runtime-permissions.mjs` and their tests), with no pending application changes | No deploy                   |
-| `apps/storybook` only, with no website dependency on it                                                                                                   | No deploy                   |
+| Change since the website's successful deployment                                                                                                          | Automatic result              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `apps/web` source/config/assets                                                                                                                           | Deploy                        |
+| Workspace dependency of `web`, including transitive dependency                                                                                            | Deploy                        |
+| Root lockfile, root configuration, workflow, selection logic, or uncertain input                                                                          | Deploy (conservative)         |
+| `apps/called-together` or its packaging/smoke scripts only                                                                                                | Deploy Called Together only   |
+| `apps/heather-crews-ministry` or `scripts/verify-heather-crews-ministry.mjs` only                                                                         | Deploy Pastoral Pointers only |
+| Conventional documentation or Claude Code configuration (`.claude/`, `CLAUDE.md`) only, with no pending application changes                               | No deploy                     |
+| Local developer scripts only (`scripts/local-database.mjs`, `scripts/local-runtime-permissions.mjs` and their tests), with no pending application changes | No deploy                     |
+| `apps/storybook` only, with no website dependency on it                                                                                                   | No deploy                     |
 
 Documentation exclusions cover conventional README/changelog/contribution/license/
 agent documents at root or workspace roots, their `docs/` directories, root text
@@ -621,7 +666,8 @@ For recovery, open **Actions > Validate and Deploy > Run workflow**, select bran
 - `auto` (default): compare against the last successful deployment baseline.
 - `test`: force the test website deployment after full validation.
 - `called-together`: force the Render hook after full validation.
-- `both`: force both deployment jobs after full validation.
+- `pastoral-pointers`: force the Pastoral Pointers deployment after full validation.
+- `both`: force every deployment job after full validation.
 
 Manual forced choices override missing history and change selection, but do not
 bypass validation or the main-branch restriction. Use them after an out-of-band

@@ -34,3 +34,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# resized photos, written before each build by operators/resize-photos.ts
+/public/photos/
+
+# Coverage content (articles about Heather), not test coverage, which the
+# root .gitignore ignores by name
+!/content/coverage/
+
+# self-hosted YouTube stills, written before each build by
+# operators/fetch-thumbnails.ts, and its download cache
+/public/thumbnails/
+/.thumbnail-cache/

@@ -1,5 +1,7 @@
 # Recording candidates
 
+On 2026-12-09 the owner approved for launch the title-named Sermons with a known Location and the training Presentations.
+
 Videos that may show Heather preaching or presenting, found on 2026-12-09 for
 the first content import. Nothing here is published yet: tick a row once you
 or Heather confirm it, then it can become a **Sermon**, **Presentation** or
@@ -14,18 +16,18 @@ Guest preaching found by searching YouTube for her name.
 
 | Done | Date       | Recording                                                                                                                    | Length | Location                                   | Notes                                                                                                               |
 | ---- | ---------- | ---------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| [ ]  | 2021-05-29 | [His Label Said Thankful](https://www.youtube.com/watch?v=R-pQ-tqsu18)                                                       | 67 min | Manassas SDA, VA                           | Also uploaded as [0nT7wmdUhyw](https://www.youtube.com/watch?v=0nT7wmdUhyw) (71 min) and a 20-second stub; pick one |
+| [x]  | 2021-05-29 | [His Label Said Thankful](https://www.youtube.com/watch?v=R-pQ-tqsu18)                                                       | 67 min | Manassas SDA, VA                           | Also uploaded as [0nT7wmdUhyw](https://www.youtube.com/watch?v=0nT7wmdUhyw) (71 min) and a 20-second stub; pick one |
 | [ ]  | 2021-10-07 | [Lessons from an Unliked Hero](https://www.youtube.com/watch?v=EavfkfTUzZs)                                                  | 77 min | _?_ (online, Community Prayer Revival #39) | Event: Community Prayer Revival                                                                                     |
 | [ ]  | 2021-12-10 | [Heroes](https://www.youtube.com/watch?v=Ep6UMExc-fI)                                                                        | 41 min | Solid Rock SDA, _?_                        |                                                                                                                     |
-| [ ]  | 2022-05-21 | [Pastor Heather Crews, Associated Director](https://www.youtube.com/watch?v=DYxtC0j53FM)                                     | 32 min | Newport News SDA, VA                       | Title unknown; Eric's photo IMG_7688 is from this service                                                           |
-| [ ]  | 2022-05-28 | [His Label Said Thankful](https://www.youtube.com/watch?v=Dne71qWU0_E)                                                       | 40 min | Fredericksburg SDA, VA                     | Also preached at Manassas                                                                                           |
-| [ ]  | 2022-09-17 | [The Journey with Jesus](https://www.youtube.com/watch?v=glMxv1DzNTA)                                                        | 65 min | Petersburg SDA, VA                         |                                                                                                                     |
+| [x]  | 2022-05-21 | [Pastor Heather Crews, Associated Director](https://www.youtube.com/watch?v=DYxtC0j53FM)                                     | 32 min | Newport News SDA, VA                       | Title unknown; Eric's photo IMG_7688 is from this service                                                           |
+| [x]  | 2022-05-28 | [His Label Said Thankful](https://www.youtube.com/watch?v=Dne71qWU0_E)                                                       | 40 min | Fredericksburg SDA, VA                     | Also preached at Manassas                                                                                           |
+| [x]  | 2022-09-17 | [The Journey with Jesus](https://www.youtube.com/watch?v=glMxv1DzNTA)                                                        | 65 min | Petersburg SDA, VA                         |                                                                                                                     |
 | [ ]  | 2022-10-01 | [Sermon, 1 Oct 2022](https://www.youtube.com/watch?v=p34yURgrPig)                                                            | 31 min | Arlington Church, _?_                      | Title unknown                                                                                                       |
 | [ ]  | 2022-11-05 | [Jornada com Cristo](https://www.youtube.com/watch?v=BowBF6ERTEA)                                                            | 95 min | RBCC, _?_                                  | Portuguese interpretation; same sermon as Petersburg                                                                |
 | [ ]  | 2023-04-15 | [Message de Heather Crews](https://www.youtube.com/watch?v=rjHygPuQSuc)                                                      | 44 min | _?_, Montreal, QC                          | French interpretation (Alberto Sosa); title unknown                                                                 |
-| [ ]  | 2023-07-29 | [Pray and Do Not Lose Heart](https://www.youtube.com/watch?v=ISbhCX7sLTc)                                                    | 93 min | Patterson Avenue SDA, Richmond, VA         | Also on [Vimeo](https://vimeo.com/847597024)                                                                        |
-| [ ]  | 2023-09-10 | [Keeping Hope Alive](https://www.youtube.com/watch?v=YQGoSahNHH0)                                                            | 28 min | Lawai Valley SDA, Kauai, HI                | Eric has a photo from this service                                                                                  |
-| [ ]  | 2025-11-29 | [Sermon, 29 Nov 2025](https://www.youtube.com/watch?v=wkHwj9xr470)                                                           | 26 min | Newport News SDA, VA                       | Title blank on YouTube                                                                                              |
+| [x]  | 2023-07-29 | [Pray and Do Not Lose Heart](https://www.youtube.com/watch?v=ISbhCX7sLTc)                                                    | 93 min | Patterson Avenue SDA, Richmond, VA         | Also on [Vimeo](https://vimeo.com/847597024)                                                                        |
+| [x]  | 2023-09-10 | [Keeping Hope Alive](https://www.youtube.com/watch?v=YQGoSahNHH0)                                                            | 28 min | Lawai Valley SDA, Kauai, HI                | Eric has a photo from this service                                                                                  |
+| [x]  | 2025-11-29 | [Sermon, 29 Nov 2025](https://www.youtube.com/watch?v=wkHwj9xr470)                                                           | 26 min | Newport News SDA, VA                       | Title blank on YouTube                                                                                              |
 | [ ]  | 2019       | [Our Mission as a Church: Building Bridges Back to God](https://spectrummagazine.org/views/monday-meditation-heather-crews/) |        | Courthouse Road SDA, VA                    | Vimeo, embedded in a Spectrum article; video ID still needed                                                        |
 
 ## Camp meeting 2019
@@ -35,12 +37,12 @@ Manitoba-Saskatchewan Camp Meeting, July 2019 (uploaded 2022). Five
 
 | Done | Date       | Recording                                                                             | Length | Notes         |
 | ---- | ---------- | ------------------------------------------------------------------------------------- | ------ | ------------- |
-| [ ]  | 2019-07-08 | [Devotional Life of Early Adventists, 1](https://www.youtube.com/watch?v=mTFRue9sGvc) | 56 min | Series part 1 |
-| [ ]  | 2019-07-09 | [Devotional Life of Early Adventists, 2](https://www.youtube.com/watch?v=WTb6v3540Ho) | 53 min | Series part 2 |
-| [ ]  | 2019-07-10 | [Devotional Life of Early Adventists, 3](https://www.youtube.com/watch?v=yilbYIXqT88) | 53 min | Series part 3 |
-| [ ]  | 2019-07-11 | [Devotional Life of Early Adventists, 4](https://www.youtube.com/watch?v=Juun7GM5SJ0) | 51 min | Series part 4 |
-| [ ]  | 2019-07-12 | [Devotional Life of Early Adventists, 5](https://www.youtube.com/watch?v=P0wwEP7skAs) | 48 min | Series part 5 |
-| [ ]  | 2019-07-12 | [Compassion Sabbath](https://www.youtube.com/watch?v=aJS_iSlAb7s)                     | 45 min | Sermon        |
+| [x]  | 2019-07-08 | [Devotional Life of Early Adventists, 1](https://www.youtube.com/watch?v=mTFRue9sGvc) | 56 min | Series part 1 |
+| [x]  | 2019-07-09 | [Devotional Life of Early Adventists, 2](https://www.youtube.com/watch?v=WTb6v3540Ho) | 53 min | Series part 2 |
+| [x]  | 2019-07-10 | [Devotional Life of Early Adventists, 3](https://www.youtube.com/watch?v=yilbYIXqT88) | 53 min | Series part 3 |
+| [x]  | 2019-07-11 | [Devotional Life of Early Adventists, 4](https://www.youtube.com/watch?v=Juun7GM5SJ0) | 51 min | Series part 4 |
+| [x]  | 2019-07-12 | [Devotional Life of Early Adventists, 5](https://www.youtube.com/watch?v=P0wwEP7skAs) | 48 min | Series part 5 |
+| [x]  | 2019-07-12 | [Compassion Sabbath](https://www.youtube.com/watch?v=aJS_iSlAb7s)                     | 45 min | Sermon        |
 
 ## Presentations
 
@@ -49,22 +51,34 @@ Training videos, mostly from NAD Multiply.
 | Done | Date       | Recording                                                                                           | Length | Notes                                                                                                                                                                 |
 | ---- | ---------- | --------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [ ]  | 2021-11    | Church revitalization training                                                                      |        | Pictured in [NAD News](https://www.nadadventist.org/news/historic-training-hosted-nad-ministerial-association-focuses-church-revitalization/); no recording found yet |
-| [ ]  | 2022-04-29 | [Connecting Links](https://www.youtube.com/watch?v=VncqHkYEkNA)                                     | 6 min  | Pastor Evangelist Bootcamp                                                                                                                                            |
-| [ ]  | 2022-06-19 | [How to Manage Time](https://vimeo.com/722023834)                                                   | 12 min | Event: AWL Virtual Mentor Series (online). Vimeo, posted by Celeste Blyden; a 1-min [teaser](https://vimeo.com/701229023) is not needed                               |
-| [ ]  | 2023-04-20 | [Seven Things My Parents Did to Keep Me in the Church](https://www.youtube.com/watch?v=RVysFYxMJgY) | 37 min | Also on [NAD Ministerial](https://nadministerial.com/stories/g395t5ha9fqock0fz7ilxoehp4yadb)                                                                          |
-| [ ]  | 2023-06-29 | [Creative Community Connections](https://www.youtube.com/watch?v=vNbgdLnc9nc)                       | 39 min | Also on NAD Ministerial and NAD Multiply                                                                                                                              |
-| [ ]  | 2026-01-18 | [Revitalizing Your Church through Your Families](https://www.youtube.com/watch?v=2c-Dx-UrF_E)       | 34 min | Spanish Recording: [Revitalizando tu Iglesia…](https://www.youtube.com/watch?v=C6s5jqIYHFs)                                                                           |
-| [ ]  | 2026-03-19 | [What Happens After Baptism](https://www.youtube.com/watch?v=JA1ONmeaVmU)                           | 19 min |                                                                                                                                                                       |
+| [x]  | 2022-04-29 | [Connecting Links](https://www.youtube.com/watch?v=VncqHkYEkNA)                                     | 6 min  | Pastor Evangelist Bootcamp                                                                                                                                            |
+| [x]  | 2022-06-19 | [How to Manage Time](https://vimeo.com/722023834)                                                   | 12 min | Event: AWL Virtual Mentor Series (online). Vimeo, posted by Celeste Blyden; a 1-min [teaser](https://vimeo.com/701229023) is not needed                               |
+| [x]  | 2023-04-20 | [Seven Things My Parents Did to Keep Me in the Church](https://www.youtube.com/watch?v=RVysFYxMJgY) | 37 min | Also on [NAD Ministerial](https://nadministerial.com/stories/g395t5ha9fqock0fz7ilxoehp4yadb)                                                                          |
+| [x]  | 2023-06-29 | [Creative Community Connections](https://www.youtube.com/watch?v=vNbgdLnc9nc)                       | 39 min | Also on NAD Ministerial and NAD Multiply                                                                                                                              |
+| [x]  | 2026-01-18 | [Revitalizing Your Church through Your Families](https://www.youtube.com/watch?v=2c-Dx-UrF_E)       | 34 min | Spanish Recording: [Revitalizando tu Iglesia…](https://www.youtube.com/watch?v=C6s5jqIYHFs)                                                                           |
+| [x]  | 2026-03-19 | [What Happens After Baptism](https://www.youtube.com/watch?v=JA1ONmeaVmU)                           | 19 min |                                                                                                                                                                       |
 
 ## Interviews and appearances
 
-Her own story or interviews: **Works**, not Sermons or Presentations.
+Video conversations and appearances: **Interviews** on Watch, not Sermons,
+Presentations or Works.
 
 | Done | Date       | Recording                                                                                                 | Length | Notes                                                                                                       |
 | ---- | ---------- | --------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
-| [ ]  | 2017-03-06 | [Cultivate interview 2](https://vimeo.com/207082127)                                                      | 22 min | Vimeo, WeCultivate.org; part 2, so look for part 1                                                          |
-| [ ]  | 2022-05-01 | [Called 2022 Heather Crews](https://vimeo.com/705204889)                                                  | 15 min | Vimeo, posted by David Brillhart for TEAM; her story as the first woman pastor of the Williamsburg District |
-| [ ]  | 2024-09-23 | [Personal evangelistic ministry: Making the next step clear](https://www.youtube.com/watch?v=uvwZ12z6hsQ) | 15 min | Ministry Magazine                                                                                           |
+| [x]  | 2017-03-06 | [Cultivate interview 2](https://vimeo.com/207082127)                                                      | 22 min | Vimeo, WeCultivate.org; part 2, so look for part 1                                                          |
+| [x]  | 2022-05-01 | [Called 2022 Heather Crews](https://vimeo.com/705204889)                                                  | 15 min | Vimeo, posted by David Brillhart for TEAM; her story as the first woman pastor of the Williamsburg District |
+| [x]  | 2024-09-23 | [Personal evangelistic ministry: Making the next step clear](https://www.youtube.com/watch?v=uvwZ12z6hsQ) | 15 min | Ministry Magazine                                                                                           |
+
+## Writing and the dissertation
+
+Written **Works**. The first two are on the site already so the Read page
+could be built (#125); Heather should still confirm the blog post choice.
+
+| Done | Date       | Work                                                                                        | Notes                                                                                                    |
+| ---- | ---------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [x]  | 2016-02    | [Spiritual Disciplines of Early Adventists](https://digitalcommons.georgefox.edu/dmin/139/) | DMin dissertation, George Fox University; links out                                                      |
+| [x]  | 2017-02-01 | [Pray the Scriptures](https://pastorheathercrews.blogspot.com/2017/02/pray-scriptures.html) | Republished verbatim from her blog                                                                       |
+| [ ]  | 2015–2017  | [Pastor Heather Crews blog](https://pastorheathercrews.blogspot.com/)                       | About 83 posts (2015–2017); choose which to republish. Many are church announcements, so leave those out |
 
 ## Devotionals
 

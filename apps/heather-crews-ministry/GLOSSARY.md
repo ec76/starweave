@@ -44,6 +44,14 @@ _Avoid_: Sermon, workshop (as the general term)
 A short video Heather made herself for social media, tied to no **Location**.
 _Avoid_: Short, reel, clip
 
+## Interviews
+
+**Interview**:
+A video conversation or appearance featuring Heather, hosted and published by
+someone else (its outlet), such as TEAM's "Called 2022". Listed on Watch, with
+no **Location** or **Topics**.
+_Avoid_: Appearance (as the general term), Work, Coverage
+
 ## Classification
 
 **Topic**:
@@ -59,7 +67,8 @@ _Avoid_: Text, verse (as the general term)
 
 **Work**:
 Something Heather created other than preaching, such as her dissertation, an
-article, a blog post, a podcast or an interview in which she tells her story.
+article, a blog post, a podcast or a print interview in which she tells her
+story. A video interview is an **Interview**, not a Work.
 A Work either links to where it was published or, like her chosen blog posts,
 is republished on this site.
 _Avoid_: Publication, resource

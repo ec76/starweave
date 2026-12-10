@@ -1,152 +1,259 @@
-import { z } from "zod";
+import { copyReader, parseAbout, positionKinds } from "./about";
+import type {
+  CopyName,
+  Coverage,
+  Photo,
+  Position,
+  PositionKind,
+  PullQuote,
+} from "./about";
+import { ContentError, type ContentFile, type TextFile } from "./content-files";
+import { parseHighlightedSermons, speakingSummary } from "./invite";
+import {
+  otherRecordings,
+  parseDevotionals,
+  parseInterviews,
+  parsePreaching,
+  primaryRecording,
+  sermonTitleKey,
+  type Devotional,
+  type Event,
+  type Interview,
+  type Location,
+  type Presentation,
+  type Recorded,
+  type Recording,
+  type Series,
+  type SeriesPart,
+  type SeriesPlace,
+  type Sermon,
+} from "./preaching";
+import { filterByTopic, type Topic } from "./topic-filter";
+import { parseWorks, workGroups, type Work, type WorkGroup } from "./works";
 
-/** One content file as read from disk: its repository path and parsed JSON. */
-export type ContentFile = { path: string; data: unknown };
+/* The Catalogue: every piece of content, validated and cross-referenced,
+ * with the queries the pages use. Schemas and parsing live beside it, one
+ * module per area: preaching (Watch), works (Read), about and invite. */
+
+export { positionKinds } from "./about";
+export type {
+  CopyName,
+  Coverage,
+  Photo,
+  Position,
+  PositionKind,
+  PullQuote,
+} from "./about";
+export { ContentError, type ContentFile, type TextFile } from "./content-files";
+export { recordingSchema } from "./preaching";
+export type {
+  Devotional,
+  Event,
+  Interview,
+  Location,
+  Platform,
+  Presentation,
+  Recorded,
+  Recording,
+  Series,
+  SeriesPart,
+  SeriesPlace,
+  Sermon,
+} from "./preaching";
+export type { Topic } from "./topic-filter";
+export { workGroups } from "./works";
+export type { Work, WorkGroup, WorkSource } from "./works";
 
 /** Every content file, grouped by kind. */
 export type ContentSource = {
+  /** The one file listing every Topic, in display order. */
+  topics: ContentFile;
   locations: ContentFile[];
+  events: ContentFile[];
   sermons: ContentFile[];
+  works: ContentFile[];
+  /** The Markdown files that republished Works name, from the same folder. */
+  workTexts: TextFile[];
+  devotionals: ContentFile[];
+  interviews: ContentFile[];
+  presentations: ContentFile[];
+  series: ContentFile[];
+  photos: ContentFile[];
+  positions: ContentFile[];
+  coverage: ContentFile[];
+  /** The approved copy's Markdown files, such as `content/copy/long-bio.md`. */
+  copyTexts: TextFile[];
+  /** The About page's pull quote, naming the Coverage it comes from. */
+  pullQuote?: ContentFile;
+  /** The Sermons the Invite page highlights: a list of Sermon slugs. */
+  highlightedSermons?: ContentFile;
 };
-
-const slugSchema = z
-  .string()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "must be lowercase words joined by -");
-
-const locationSchema = z.object({
-  slug: slugSchema,
-  name: z.string().min(1),
-  city: z.string().min(1),
-  state: z.string().min(1),
-});
-
-/** Platforms a Recording may be hosted on, most preferred first. */
-const platformsByPreference = ["youtube"] as const;
-
-/** The language a Primary Recording is chosen in when the Sermon has one. */
-const primaryLanguage = "en";
-
-const recordingSchema = z.object({
-  platform: z.enum(platformsByPreference),
-  videoId: z.string().min(1),
-  language: z.string().min(2),
-});
-
-const sermonSchema = z.object({
-  slug: slugSchema,
-  title: z.string().min(1),
-  date: z.iso.date(),
-  location: slugSchema,
-  recordings: z.array(recordingSchema).min(1),
-});
-
-export type Location = z.infer<typeof locationSchema>;
-export type Recording = z.infer<typeof recordingSchema>;
-export type Sermon = Omit<z.infer<typeof sermonSchema>, "location"> & {
-  location: Location;
-};
+/** Anything listed on Watch. Devotionals and Interviews carry no Topics,
+ * so a Topic filter leaves them out. */
+export type WatchItem =
+  | ({ kind: "sermon" } & Sermon)
+  | ({ kind: "presentation" } & Presentation)
+  | ({ kind: "devotional"; topics: Topic[] } & Devotional)
+  | ({ kind: "interview"; topics: Topic[] } & Interview);
 
 export type Catalogue = {
   /** Every Sermon, newest first. */
   sermons(): Sermon[];
   /** The Sermon with this slug, if there is one. */
   sermon(slug: string): Sermon | undefined;
+  /** Every Presentation, newest first. */
+  presentations(): Presentation[];
+  /** The Presentation with this slug, if there is one. */
+  presentation(slug: string): Presentation | undefined;
+  /** Every Series, in title order. */
+  allSeries(): Series[];
+  /** The Series with this slug, if there is one. */
+  series(slug: string): Series | undefined;
+  /** The Series a Sermon or Presentation is part of, with its number and
+   * the parts before and after it; undefined when it is in none. */
+  seriesPlace(part: Pick<SeriesPart, "kind" | "slug">): SeriesPlace | undefined;
+  /** Every Devotional, newest first. */
+  devotionals(): Devotional[];
+  /** Every Interview, newest first. */
+  interviews(): Interview[];
+  /** Every Topic in the curated list, in its order. */
+  topics(): Topic[];
+  /** Everything listed on Watch, newest first; only the items with the
+   * given Topic when one is given. */
+  watchItems(topicSlug?: string): WatchItem[];
+  /** Other Sermons with the same title (ignoring case, punctuation and
+   * spacing), newest first: the same Sermon preached elsewhere. */
+  alsoPreachedAt(sermon: Sermon): Sermon[];
   /** The Recording to show first: English if there is one, then by
    * platform preference (YouTube, then Vimeo, then Facebook). */
-  primaryRecording(sermon: Sermon): Recording;
+  primaryRecording(recorded: Recorded): Recording;
+  /** Every Work, newest first. */
+  works(): Work[];
+  /** The Works of each group that has any, in Read page order, newest first. */
+  worksByGroup(): { group: WorkGroup; works: Work[] }[];
+  /** The Work with this slug, if there is one. */
+  work(slug: string): Work | undefined;
+  /** Every Recording but the Primary one, in the same order of preference. */
+  otherRecordings(recorded: Recorded): Recording[];
+  /** The photo with this slug, if there is one. */
+  photo(slug: string): Photo | undefined;
+  /** Every photo. */
+  photos(): Photo[];
+  /** Positions grouped into ministry then service roles, leaving out a kind
+   * with none. Newest first: current Positions, then by end year (a missing
+   * end counts as the start year), then the later start (a missing start
+   * counts as the end year); Positions with no known years last, in content
+   * order. */
+  positionsByKind(): { kind: PositionKind; positions: Position[] }[];
+  /** Every Coverage item, newest first. */
+  coverage(): Coverage[];
+  /** The About page's pull quote with its source, if there is one. */
+  pullQuote(): PullQuote | undefined;
+  /** A piece of approved copy as Markdown. Throws, naming the file, if it is
+   * missing. */
+  copy(name: CopyName): string;
+  /** The Events and Locations of Heather's Sermons and Presentations, each
+   * once, by name. */
+  spokenAt(): { events: Event[]; locations: Location[] };
+  /** The Topics of Heather's Sermons and Presentations, in Topic list
+   * order. */
+  speakingTopics(): Topic[];
+  /** The Sermons the Invite page highlights, in the order listed. */
+  highlightedSermons(): Sermon[];
 };
-
-/** Invalid content. The message lists every problem, one per line, each
- * starting with the file it was found in. */
-export class ContentError extends Error {
-  constructor(readonly problems: string[]) {
-    super(`Invalid content:\n${problems.map((p) => `  ${p}`).join("\n")}`);
-    this.name = "ContentError";
-  }
-}
-
-/** A content file that passed validation, with the path it came from. */
-type ParsedFile<T> = { path: string; value: T };
-
-/** Validates each file against its kind's schema and checks that slugs are
- * unique within the kind. Problems are collected rather than thrown so one
- * build reports every mistake. */
-function parseFiles<T extends { slug: string }>(
-  files: ContentFile[],
-  schema: z.ZodType<T>,
-  problems: string[],
-): ParsedFile<T>[] {
-  const parsed: ParsedFile<T>[] = [];
-  const pathsBySlug = new Map<string, string>();
-  for (const file of files) {
-    const result = schema.safeParse(file.data);
-    if (result.success) {
-      const { slug } = result.data;
-      const earlier = pathsBySlug.get(slug);
-      if (earlier) {
-        problems.push(
-          `${file.path}: slug: "${slug}" is already used by ${earlier}`,
-        );
-        continue;
-      }
-      pathsBySlug.set(slug, file.path);
-      parsed.push({ path: file.path, value: result.data });
-    } else {
-      for (const issue of result.error.issues) {
-        const field = issue.path.join(".") || "(file)";
-        problems.push(`${file.path}: ${field}: ${issue.message}`);
-      }
-    }
-  }
-  return parsed;
-}
-
-function primaryRecording({ recordings }: Sermon): Recording {
-  const languageRank = (recording: Recording) =>
-    recording.language === primaryLanguage ? 0 : 1;
-  const platformRank = (recording: Recording) =>
-    platformsByPreference.indexOf(recording.platform);
-  const [primary] = [...recordings].sort(
-    (a, b) =>
-      languageRank(a) - languageRank(b) || platformRank(a) - platformRank(b),
-  );
-  if (!primary) throw new Error("A Sermon has at least one Recording");
-  return primary;
-}
 
 export function createCatalogue(source: ContentSource): Catalogue {
   const problems: string[] = [];
-
-  const locations = new Map(
-    parseFiles(source.locations, locationSchema, problems).map(({ value }) => [
-      value.slug,
-      value,
-    ]),
-  );
-
-  const sermons: Sermon[] = [];
-  for (const { path, value } of parseFiles(
-    source.sermons,
-    sermonSchema,
+  const { photos, photosBySlug, positions, coverage, pullQuote } = parseAbout(
+    source,
     problems,
-  )) {
-    const location = locations.get(value.location);
-    if (!location) {
-      problems.push(
-        `${path}: location: no Location has the slug "${value.location}"`,
-      );
-      continue;
-    }
-    sermons.push({ ...value, location });
-  }
+  );
+  const { topics, sermons, presentations, allSeries, seriesPlace } =
+    parsePreaching(source, problems, photosBySlug);
+  const works = parseWorks(source.works, source.workTexts, problems);
+  const devotionals = parseDevotionals(source.devotionals, problems);
+  const interviews = parseInterviews(source.interviews, problems);
+  const highlightedSermons = parseHighlightedSermons(
+    source.highlightedSermons,
+    sermons,
+    problems,
+  );
+  const copy = copyReader(source.copyTexts);
 
   if (problems.length > 0) throw new ContentError(problems);
 
-  sermons.sort((a, b) => b.date.localeCompare(a.date));
+  const { spokenAt, speakingTopics } = speakingSummary(
+    [...sermons, ...presentations],
+    topics,
+  );
 
   return {
     sermons: () => [...sermons],
     sermon: (slug) => sermons.find((sermon) => sermon.slug === slug),
+    presentations: () => [...presentations],
+    presentation: (slug) =>
+      presentations.find((presentation) => presentation.slug === slug),
+    allSeries: () => [...allSeries],
+    series: (slug) => allSeries.find((series) => series.slug === slug),
+    seriesPlace,
+    devotionals: () => [...devotionals],
+    interviews: () => [...interviews],
+    topics: () => [...topics],
+    watchItems: (topicSlug) =>
+      filterByTopic<WatchItem>(
+        [
+          ...sermons.map((sermon) => ({ kind: "sermon" as const, ...sermon })),
+          ...presentations.map((presentation) => ({
+            kind: "presentation" as const,
+            ...presentation,
+          })),
+          ...devotionals.map((devotional) => ({
+            kind: "devotional" as const,
+            ...devotional,
+            topics: [],
+          })),
+          ...interviews.map((interview) => ({
+            kind: "interview" as const,
+            ...interview,
+            topics: [],
+          })),
+        ].sort((a, b) => b.date.localeCompare(a.date)),
+        topicSlug,
+      ),
+    alsoPreachedAt: ({ slug, title }) =>
+      sermons.filter(
+        (other) =>
+          other.slug !== slug &&
+          sermonTitleKey(other.title) === sermonTitleKey(title),
+      ),
     primaryRecording,
+    works: () => [...works],
+    worksByGroup: () =>
+      workGroups
+        .map((group) => ({
+          group,
+          works: works.filter((work) => work.group === group),
+        }))
+        .filter(({ works }) => works.length > 0),
+    work: (slug) => works.find((work) => work.slug === slug),
+    otherRecordings,
+    photo: (slug) => photosBySlug.get(slug),
+    photos: () => [...photos],
+    positionsByKind: () =>
+      positionKinds
+        .map((kind) => ({
+          kind,
+          positions: positions.filter((position) => position.kind === kind),
+        }))
+        .filter(({ positions }) => positions.length > 0),
+    coverage: () => [...coverage],
+    pullQuote: () => pullQuote,
+    spokenAt: () => ({
+      events: [...spokenAt.events],
+      locations: [...spokenAt.locations],
+    }),
+    speakingTopics: () => [...speakingTopics],
+    highlightedSermons: () => [...highlightedSermons],
+    copy,
   };
 }

@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
-import NextLink from "next/link";
+import { Outfit } from "next/font/google";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
-import { Box, Container, Stack } from "@mui/material";
-import { SiteAnchor } from "@repo/ui/site-anchor";
-import { ThemeProvider } from "@repo/ui/theme-provider";
-import { siteDescription, siteName } from "../site";
+import { Box, Container } from "@mui/material";
+import { SiteFooter } from "../components/site-footer";
+import { SiteHeader } from "../components/site-header";
+import { SiteThemeProvider } from "../components/site-theme-provider";
+import { siteMetadata } from "../seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: {
-    default: siteName,
-    template: `%s | ${siteName}`,
-  },
-  description: siteDescription,
-};
+const outfit = Outfit({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-outfit",
+  display: "swap",
+});
+
+export const metadata: Metadata = siteMetadata();
 
 export default function RootLayout({
   children,
@@ -20,44 +22,28 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={outfit.variable}>
       <body>
         <AppRouterCacheProvider>
-          <ThemeProvider>
+          <SiteThemeProvider>
             <Box
-              component="header"
-              sx={{ borderBottom: 1, borderColor: "divider" }}
+              sx={{
+                minHeight: "100vh",
+                display: "flex",
+                flexDirection: "column",
+              }}
             >
-              <Container maxWidth="md">
-                <Stack
-                  component="nav"
-                  aria-label="Main"
-                  direction="row"
-                  spacing={3}
-                  sx={{ py: 2, alignItems: "center" }}
-                >
-                  <SiteAnchor
-                    href="/"
-                    LinkComponent={NextLink}
-                    underline="none"
-                    sx={{ fontWeight: 700, mr: "auto" }}
-                  >
-                    {siteName}
-                  </SiteAnchor>
-                  <SiteAnchor href="/watch" LinkComponent={NextLink}>
-                    Watch
-                  </SiteAnchor>
-                </Stack>
+              <SiteHeader />
+              <Container
+                component="main"
+                maxWidth="md"
+                sx={{ py: { xs: 4, md: 6 } }}
+              >
+                {children}
               </Container>
+              <SiteFooter />
             </Box>
-            <Container
-              component="main"
-              maxWidth="md"
-              sx={{ py: { xs: 4, md: 6 } }}
-            >
-              {children}
-            </Container>
-          </ThemeProvider>
+          </SiteThemeProvider>
         </AppRouterCacheProvider>
       </body>
     </html>

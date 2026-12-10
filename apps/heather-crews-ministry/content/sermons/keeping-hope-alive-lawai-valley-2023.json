@@ -3,7 +3,12 @@
   "title": "Keeping Hope Alive",
   "date": "2023-09-10",
   "location": "lawai-valley-sda",
+  "topics": ["hope"],
   "recordings": [
-    { "platform": "youtube", "videoId": "YQGoSahNHH0", "language": "en" }
+    {
+      "platform": "youtube",
+      "videoId": "YQGoSahNHH0",
+      "language": "en"
+    }
   ]
 }
