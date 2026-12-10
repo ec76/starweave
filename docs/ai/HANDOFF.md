@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-09 by Claude Code (Pastoral Pointers #118, PR #131)
+Updated: 2026-12-10 by Claude Code (Pastoral Pointers v1, PR #133)
 
 ## Current state
 
@@ -22,11 +22,13 @@ Updated: 2026-12-09 by Claude Code (Pastoral Pointers #118, PR #131)
   review, withdraw on edit, `/admin/article-reviews` (Request changes only;
   approval is #29). Storage keeps `ArticleRevisions` until E6. Not yet clicked
   through in a browser against SQL.
-- **Pastoral Pointers** (`apps/heather-crews-ministry`, pastoralpointers.com):
-  spec #117, tickets #118–#130. #118 merged (#131): static export with Home,
-  Watch and Sermon pages, a content catalogue (JSON + zod, errors name the file),
-  click-to-load YouTube player. `npm run build:heather-crews-ministry` then
-  `verify:heather-crews-ministry`; dev on port 3002. Not in CI or deployed yet (#119).
+- **Pastoral Pointers** (`apps/heather-crews-ministry`): v1 merged (#133; spec
+  #117 and #118–#130 closed). Live at https://pastoral-pointers.eric-crews.workers.dev
+  (worker `pastoral-pointers`, own CI target); domain not connected yet (P5, P6).
+  Navy look C; Watch has card categories (Series, Sermons, Presentations,
+  Devotionals, Interviews) with "Show all"; Topic list is a draft. Dev:
+  `npm run dev:heather-crews-ministry` at **http**://localhost:3002 (the build
+  fetches YouTube stills; offline builds fall back to play panels).
 - Review loop: when the owner says a PR was reviewed, use `process-pr-review`.
 - Local dev: Docker SQL `called_together` at 0019; `db:*` take
   `--env-file=.env.local` (relative to `apps/called-together`). HTTPS dev server:
@@ -46,8 +48,8 @@ Updated: 2026-12-09 by Claude Code (Pastoral Pointers #118, PR #131)
 
 1. Owner: click through #28 on the demo (Writer submits, Approver requests
    changes, Writer resubmits; editing while submitted withdraws). Triage #96.
-2. Claude: Pastoral Pointers P7, `/mattpocock-skills:implement-spec #117`
-   (#119 deploy and #120 visual identity first). Owner: P2 and P3 content.
+2. Owner with Heather: Pastoral Pointers content checks (TASKS P8), then P5
+   email alias and P6 DNS; Claude connects pastoralpointers.com (P9).
 3. Claude: E4 #29 approve and publish (notes in TASKS E4); fold in E2d. E6 follows E4.
 
 ## Owner checklists
