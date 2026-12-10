@@ -274,20 +274,16 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
 
 - [x] **P1 `[claude]` v1 spec and tickets.** Spec #117, tickets #118–#130;
       #118 scaffold and first Sermon merged in #131.
-- [ ] **P7 `[claude]` v1 tickets #119–#130.** Run
-      `/mattpocock-skills:implement-spec #117` for the open frontier (#119 deploy,
-      #120 visual identity first). #119: check Cloudflare serves `watch.html` at
-      `/watch`; add `build:`/`verify:heather-crews-ministry` to CI. #129: SEO
-      additions in its comments (JSON-LD, canonicals).
+- [x] **P7 `[claude]` v1 tickets #119–#130.** Merged in #133 (2026-12-10);
+      live on workers.dev.
 - [ ] **P2 `[owner]` Confirm recording candidates.** Tick rows in
       `docs/recording-candidates.md`, starting with the Courthouse Road services
       marked unclear; ask Heather about "To Be Content" (2016) and her final Keene
       Sermon (June 2014); fill the Locations marked _?_.
-- [ ] **P3 `[owner]` Keep the chosen photos.** They are in the owner's Downloads
-      (IMG_7688.jpg, IMG_7570.HEIC, IMG_3009.jpg, IMG_3363.jpg,
-      "HCrews NADEI Headshot.jpg", "Heather HQ.jpg", "Photos (4)–(8).zip"); copy
-      them into the app for #126 (photos and About). Ask for originals of the
-      "Effective Communication" stage photo and the Keene sermon photo.
+- [ ] **P3 `[owner]` Photo originals.** Photos are in `content/photos/` (#126).
+      Ask for originals of "Effective Communication" (IMG_3009) and the Keene 2014
+      sermon photo, and confirm the Keene photo's JVL Expressions credit. The green
+      "Heather HQ.jpg" headshot stays out until confirmed recent.
 - [ ] **P4 `[either]` Find missing recordings.** Coleman/Santa Anna SDA (TX);
       Cultivate "interview 1" (WeCultivate.org, Vimeo); the Vimeo ID of the 2019
       "Building Bridges Back to God" Sermon in Spectrum's Monday Meditation; any
@@ -299,3 +295,19 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
       at Squarespace Domains (registration stays there); copy the four MX
       records, SPF and the `google._domainkey` DKIM record exactly; send a test
       email afterwards.
+- [ ] **P8 `[owner]` Content checks with Heather.** Draft Topics
+      (`content/topics.json`, tags in `content/sermons/`, `content/presentations/`);
+      Position years and conferences (`content/positions/`); "Pray the Scriptures"
+      (`content/works/`) and its typos; titles of the two Newport News Sermons
+      (dated 2022-05-21, 2025-11-29); the sermon start time of "Pray and Do Not Lose
+      Heart" (`startSeconds`); which Courthouse Road recordings form Series; more
+      places she has spoken; Yale SDA as a Position?
+- [ ] **P9 `[claude]` Connect pastoralpointers.com.** After P6, add the custom
+      domain to the `pastoral-pointers` worker (`apps/heather-crews-ministry/wrangler.jsonc`
+      routes) and check `siteOrigin` in `site.ts`.
+- [ ] **P10 `[either]` Next.js 16.5.1.** Move all three apps (`apps/*/package.json`,
+      now 16.4.3 and 16.4.6) to one version; full validation.
+- [ ] **P11 `[either]` Optional: drop the announcement Devotional**
+      (`content/devotionals/how-to-continue-to-join-the-daily-devotionals-2021-05-03.json`)
+      and add a skip list to `operators/import-devotionals.ts` so a re-import does not
+      bring it back.
