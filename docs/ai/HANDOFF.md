@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-10 by Codex (P10, `codex/p10-next-16-5`)
+Updated: 2026-12-10 by Claude Code (P6 DNS on Cloudflare, P9 pastoralpointers.com live)
 
 ## Current state
 
@@ -22,8 +22,8 @@ Updated: 2026-12-10 by Codex (P10, `codex/p10-next-16-5`)
   approval is #29). Storage keeps `ArticleRevisions` until E6. Not yet clicked
   through in a browser against SQL.
 - **Pastoral Pointers** (`apps/heather-crews-ministry`): v1 merged (#133; spec
-  #117 and #118–#130 closed). Live at https://pastoral-pointers.eric-crews.workers.dev
-  (worker `pastoral-pointers`, own CI target); domain not connected yet (P5, P6).
+  #117 and #118–#130 closed). Live at https://pastoralpointers.com
+  (worker `pastoral-pointers`, own CI target; DNS on Cloudflare, mail on Google).
   Navy look C; Watch has card categories (Series, Sermons, Presentations,
   Devotionals, Interviews) with "Show all"; Topic list is a draft. Dev:
   `npm run dev:heather-crews-ministry` at **http**://localhost:3002 (the build
@@ -39,17 +39,16 @@ Updated: 2026-12-10 by Codex (P10, `codex/p10-next-16-5`)
 
 ## In progress
 
-| Task                      | Owner | Branch                | Notes                                   |
-| ------------------------- | ----- | --------------------- | --------------------------------------- |
-| #96 lost edits (E1e)      | owner | —                     | Triage: flush, warn or both             |
-| P10 Next.js 16.5.1 (#135) | owner | `codex/p10-next-16-5` | Claude reviewed; merge when CI is green |
+| Task                 | Owner | Branch | Notes                       |
+| -------------------- | ----- | ------ | --------------------------- |
+| #96 lost edits (E1e) | owner | —      | Triage: flush, warn or both |
 
 ## Next
 
 1. Owner: click through #28 on the demo (Writer submits, Approver requests
    changes, Writer resubmits; editing while submitted withdraws). Triage #96.
-2. Owner with Heather: Pastoral Pointers content checks (TASKS P8), then P5
-   email alias and P6 DNS; Claude connects pastoralpointers.com (P9).
+2. Owner: send a test email to invite@pastoralpointers.com (closes P5); then
+   Pastoral Pointers content checks with Heather (TASKS P8).
 3. Claude: E4 #29 approve and publish (notes in TASKS E4); fold in E2d. E6 follows E4.
 
 ## Owner checklists
