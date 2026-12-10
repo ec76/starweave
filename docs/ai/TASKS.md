@@ -305,8 +305,8 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
 - [ ] **P9 `[claude]` Connect pastoralpointers.com.** After P6, add the custom
       domain to the `pastoral-pointers` worker (`apps/heather-crews-ministry/wrangler.jsonc`
       routes) and check `siteOrigin` in `site.ts`.
-- [ ] **P10 `[either]` Next.js 16.5.1.** Move all three apps (`apps/*/package.json`,
-      now 16.4.3 and 16.4.6) to one version; full validation.
+- [x] **P10 `[either]` Next.js 16.5.1.** All three apps pin 16.5.1 on
+      `codex/p10-next-16-5`. Full local validation passed.
 - [ ] **P11 `[either]` Optional: drop the announcement Devotional**
       (`content/devotionals/how-to-continue-to-join-the-daily-devotionals-2021-05-03.json`)
       and add a skip list to `operators/import-devotionals.ts` so a re-import does not

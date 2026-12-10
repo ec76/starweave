@@ -1,9 +1,12 @@
 # Handoff
 
-Updated: 2026-12-10 by Claude Code (Pastoral Pointers v1, PR #133)
+Updated: 2026-12-10 by Codex (P10, `codex/p10-next-16-5`)
 
 ## Current state
 
+- P10 (Codex): all three apps pin Next.js 16.5.1. Clean install, formatting,
+  lint, types, tests, Storybook, both static exports, and the isolated Called
+  Together production smoke test passed locally. Next: review the PR to `main`.
 - Repo at `C:\dev\starweave`. Shared AI context: `AGENTS.md` (source of truth),
   `CLAUDE.md`, `docs/ai/` (briefs in `docs/ai/briefs/`), `docs/adr/`, `.claude/`.
   Codex and Claude share one checkout: give Codex its own worktree
