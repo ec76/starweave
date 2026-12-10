@@ -289,7 +289,7 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
       "Building Bridges Back to God" Sermon in Spectrum's Monday Meditation; any
       recording of the 2021 NAD revitalization training. Update
       `docs/recording-candidates.md`.
-- [ ] **P5 `[owner]` Before launch: email alias.** Add `invite@pastoralpointers.com`
+- [x] **P5 `[owner]` Before launch: email alias.** Add `invite@pastoralpointers.com`
       as an alias of Heather's Google Workspace mailbox.
 - [x] **P6 `[owner]` At launch: move DNS to Cloudflare.** Change the name servers
       at Squarespace Domains (registration stays there); copy the four MX

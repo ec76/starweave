@@ -47,8 +47,7 @@ Updated: 2026-12-10 by Claude Code (P6 DNS on Cloudflare, P9 pastoralpointers.co
 
 1. Owner: click through #28 on the demo (Writer submits, Approver requests
    changes, Writer resubmits; editing while submitted withdraws). Triage #96.
-2. Owner: send a test email to invite@pastoralpointers.com (closes P5); then
-   Pastoral Pointers content checks with Heather (TASKS P8).
+2. Owner with Heather: Pastoral Pointers content checks (TASKS P8).
 3. Claude: E4 #29 approve and publish (notes in TASKS E4); fold in E2d. E6 follows E4.
 
 ## Owner checklists
