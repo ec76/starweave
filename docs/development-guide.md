@@ -501,16 +501,24 @@ and select Prettier for the project's supported languages.
 `apps/heather-crews-ministry` deploys the same way as `apps/web`, to its own
 worker, with the same Cloudflare secrets.
 
-| Setting       | Value                                                                           |
-| ------------- | ------------------------------------------------------------------------------- |
-| Worker        | `pastoral-pointers` (served at its own `workers.dev` address)                   |
-| Configuration | `apps/heather-crews-ministry/wrangler.jsonc`                                    |
-| Assets        | `./out`; `404-page`; `auto-trailing-slash` serves `watch.html` at `/watch`      |
-| CI            | `pastoral-pointers-static` artifact, **Deploy Pastoral Pointers to Cloudflare** |
+| Setting       | Value                                                                                |
+| ------------- | ------------------------------------------------------------------------------------ |
+| Worker        | `pastoral-pointers`, at https://pastoralpointers.com (and its `workers.dev` address) |
+| Configuration | `apps/heather-crews-ministry/wrangler.jsonc`                                         |
+| Assets        | `./out`; `404-page`; `auto-trailing-slash` serves `watch.html` at `/watch`           |
+| CI            | `pastoral-pointers-static` artifact, **Deploy Pastoral Pointers to Cloudflare**      |
 
 Validate runs `npm run build:heather-crews-ministry` and
 `npm run verify:heather-crews-ministry` before uploading the artifact. Force a
 deployment with `deploy_target` `pastoral-pointers`.
+
+The custom domains `pastoralpointers.com` and `www.pastoralpointers.com` are
+attached to the worker in the Cloudflare dashboard (**Settings > Domains &
+Routes**), not in `wrangler.jsonc`: the CI token has only **Workers Scripts:
+Edit**. Don't add `routes` to the configuration without also giving the token
+zone permissions. The domain is registered at Squarespace Domains with
+Cloudflare name servers; mail stays on Google Workspace (MX, SPF and DKIM
+records in Cloudflare DNS, DNS only).
 
 ### Pastoral Pointers operators
 

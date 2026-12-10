@@ -289,9 +289,9 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
       "Building Bridges Back to God" Sermon in Spectrum's Monday Meditation; any
       recording of the 2021 NAD revitalization training. Update
       `docs/recording-candidates.md`.
-- [ ] **P5 `[owner]` Before launch: email alias.** Add `invite@pastoralpointers.com`
+- [x] **P5 `[owner]` Before launch: email alias.** Add `invite@pastoralpointers.com`
       as an alias of Heather's Google Workspace mailbox.
-- [ ] **P6 `[owner]` At launch: move DNS to Cloudflare.** Change the name servers
+- [x] **P6 `[owner]` At launch: move DNS to Cloudflare.** Change the name servers
       at Squarespace Domains (registration stays there); copy the four MX
       records, SPF and the `google._domainkey` DKIM record exactly; send a test
       email afterwards.
@@ -302,9 +302,8 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
       (dated 2022-05-21, 2025-11-29); the sermon start time of "Pray and Do Not Lose
       Heart" (`startSeconds`); which Courthouse Road recordings form Series; more
       places she has spoken; Yale SDA as a Position?
-- [ ] **P9 `[claude]` Connect pastoralpointers.com.** After P6, add the custom
-      domain to the `pastoral-pointers` worker (`apps/heather-crews-ministry/wrangler.jsonc`
-      routes) and check `siteOrigin` in `site.ts`.
+- [x] **P9 `[claude]` Connect pastoralpointers.com.** Done 2026-12-10: custom
+      domains attached in the Cloudflare dashboard (see `docs/development-guide.md`).
 - [x] **P10 `[either]` Next.js 16.5.1.** All three apps pin 16.5.1 on
       `codex/p10-next-16-5`. Full local validation passed.
 - [ ] **P11 `[either]` Optional: drop the announcement Devotional**
