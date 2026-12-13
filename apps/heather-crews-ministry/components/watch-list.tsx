@@ -208,21 +208,23 @@ function Still({ thumbnail }: { thumbnail?: string }) {
 }
 
 /** A card's title as its one link, stretched over the whole card and
- * named by the title. */
+ * named by the title. SiteAnchor wraps the Next.js link in a span, so the
+ * stretched area must hang off the inner `a`: on the span it would cover the
+ * card without being a link. */
 function CardLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <SiteAnchor
       href={href}
       LinkComponent={NextLink}
       sx={{
-        "&::after": {
+        "& > a::after": {
           content: '""',
           position: "absolute",
           inset: 0,
           borderRadius: 1,
         },
-        "&:focus-visible": { outline: "none" },
-        "&:focus-visible::after": {
+        "& > a:focus-visible": { outline: "none" },
+        "& > a:focus-visible::after": {
           outline: "3px solid",
           outlineColor: "primary.main",
           outlineOffset: -3,
