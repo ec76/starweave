@@ -12,10 +12,14 @@ export function formatDate(isoDate: string): string {
 
 /** "July 8 – 12, 2019" for two ISO dates; a single date when they match. */
 export function formatDateRange(firstIsoDate: string, lastIsoDate: string) {
-  return dateFormat.formatRange(
-    new Date(`${firstIsoDate}T00:00:00Z`),
-    new Date(`${lastIsoDate}T00:00:00Z`),
-  );
+  // Node and browsers differ in the spaces ICU puts around the dash (thin,
+  // narrow no-break or plain); plain ones keep server and browser text equal.
+  return dateFormat
+    .formatRange(
+      new Date(`${firstIsoDate}T00:00:00Z`),
+      new Date(`${lastIsoDate}T00:00:00Z`),
+    )
+    .replace(/[  ]/g, " ");
 }
 
 const monthFormat = new Intl.DateTimeFormat("en-US", {

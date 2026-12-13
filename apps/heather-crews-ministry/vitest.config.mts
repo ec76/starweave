@@ -11,6 +11,7 @@ export default defineConfig({
       "invite/**/*.test.ts",
       "seo/**/*.test.ts",
       "thumbnails/**/*.test.ts",
+      "formatting/**/*.test.ts",
     ],
     setupFiles: ["./test/setup.ts"],
   },
