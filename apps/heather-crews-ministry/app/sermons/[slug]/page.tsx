@@ -49,7 +49,10 @@ export async function generateMetadata({
 }
 
 function describe(sermon: Sermon): string {
-  return `${sermon.title}, preached by ${preacherName} on ${formatDate(sermon.date)} at ${formatLocation(sermon.location)}.`;
+  const where = sermon.location
+    ? `at ${formatLocation(sermon.location)}`
+    : `online for the ${sermon.event?.name ?? "online gathering"}`;
+  return `${sermon.title}, preached by ${preacherName} on ${formatDate(sermon.date)} ${where}.`;
 }
 
 export default async function SermonPage({ params }: SermonPageProps) {
@@ -146,7 +149,7 @@ export default async function SermonPage({ params }: SermonPageProps) {
                   href={`/sermons/${other.slug}`}
                   LinkComponent={NextLink}
                 >
-                  {other.event?.name ?? other.location.name}
+                  {other.event?.name ?? other.location?.name ?? other.title}
                 </SiteAnchor>
                 <GivenAtLine given={other} variant="body2" />
               </Box>
