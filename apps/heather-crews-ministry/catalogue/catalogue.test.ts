@@ -161,6 +161,18 @@ describe("content catalogue", () => {
     });
   });
 
+  it("takes an online Sermon with an Event and no Location", () => {
+    const online = sermonFile("lessons-from-an-unliked-hero", {
+      event: "manitoba-saskatchewan-camp-meeting-2019",
+    });
+    delete (online.data as Record<string, unknown>).location;
+
+    const [sermon] = createCatalogue(source({ sermons: [online] })).sermons();
+
+    expect(sermon?.location).toBeUndefined();
+    expect(sermon?.event?.name).toBe("Manitoba-Saskatchewan Camp Meeting 2019");
+  });
+
   it("gives a Sermon its Event, defined once and referred to by slug", () => {
     const catalogue = createCatalogue(
       source({
@@ -687,7 +699,7 @@ describe("content catalogue", () => {
   });
 
   describe("rejects invalid content, naming the file", () => {
-    it("a Sermon without a Location", () => {
+    it("a Sermon with neither a Location nor an Event", () => {
       const withoutLocation = sermonFile("keeping-hope-alive-lawai");
       delete (withoutLocation.data as Record<string, unknown>).location;
 

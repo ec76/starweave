@@ -68,19 +68,29 @@ export const recordingSchema = z.discriminatedUnion("platform", [
 
 export type Platform = (typeof platformsByPreference)[number];
 
-const sermonSchema = z.object({
-  slug: slugSchema,
-  title: z.string().min(1),
-  date: z.iso.date(),
-  location: slugSchema,
-  event: slugSchema.optional(),
-  topics: z.array(slugSchema).default([]),
-  /** Bible references the Sermon is based on, such as "Luke 17:11-19". */
-  scripturePassages: z.array(z.string().min(1)).default([]),
-  recordings: z.array(recordingSchema).min(1),
-  /** A photo of this Sermon, by slug, shown beside its video. */
-  photo: slugSchema.optional(),
-});
+/** A Sermon is given at a Location; one preached online, such as over Zoom,
+ * has an Event and no Location instead. */
+const sermonSchema = z
+  .object({
+    slug: slugSchema,
+    title: z.string().min(1),
+    date: z.iso.date(),
+    location: slugSchema.optional(),
+    event: slugSchema.optional(),
+    topics: z.array(slugSchema).default([]),
+    /** Bible references the Sermon is based on, such as "Luke 17:11-19". */
+    scripturePassages: z.array(z.string().min(1)).default([]),
+    recordings: z.array(recordingSchema).min(1),
+    /** A photo of this Sermon, by slug, shown beside its video. */
+    photo: slugSchema.optional(),
+  })
+  .refine(
+    (sermon) => sermon.location !== undefined || sermon.event !== undefined,
+    {
+      path: ["location"],
+      message: "needs a Location, or an Event when the Sermon was online",
+    },
+  );
 
 /** A Presentation (a training, seminar or workshop) may name a Location and
  * an Event, and needs neither. Otherwise it follows a Sermon's rules. */
@@ -127,7 +137,7 @@ export type Sermon = Omit<
   z.infer<typeof sermonSchema>,
   "location" | "event" | "topics" | "photo"
 > & {
-  location: Location;
+  location?: Location;
   event?: Event;
   topics: Topic[];
   photo?: Photo;
@@ -224,7 +234,7 @@ export function parsePreaching(
       references,
       problems,
     );
-    if (!location) continue;
+    if (value.location !== undefined && !location) continue;
     const topics = resolveTopics(path, value.topics, references, problems);
     const event = resolveEvent(path, value.event, references, problems);
     const { photo: photoSlug, ...sermon } = value;

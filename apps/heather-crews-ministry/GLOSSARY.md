@@ -7,8 +7,9 @@ for organizers who may invite her to speak.
 ## Preaching
 
 **Sermon**:
-One occasion of Heather preaching, at one **Location** on one date. Preaching
-the same sermon again elsewhere is another Sermon with the same title.
+One occasion of Heather preaching, at one **Location** on one date, or online
+(such as over Zoom) for an **Event**. Preaching the same sermon again elsewhere
+is another Sermon with the same title.
 _Avoid_: Message, talk, video
 
 **Recording**:
@@ -19,12 +20,12 @@ _Avoid_: Video (for a Sermon), stream, upload
 
 **Location**:
 A named place where Heather preaches or presents, such as a church, campground
-or conference center, with its city and state. Every **Sermon** has one; a
-**Presentation** may.
+or conference center, with its city and state. Every **Sermon** has one, unless it was preached
+online; a **Presentation** may.
 _Avoid_: Host, venue, church (as the general term)
 
 **Event**:
-A named gathering held at a **Location**, such as a camp meeting or conference,
+A named gathering held at a **Location** or online, such as a camp meeting or conference,
 that a **Sermon** or **Presentation** may belong to; ordinary weekly worship
 has none.
 _Avoid_: Occasion, meeting
