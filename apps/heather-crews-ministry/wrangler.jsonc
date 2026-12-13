@@ -1,4 +1,6 @@
 {
+  // pastoralpointers.com and www are attached as custom domains in the
+  // Cloudflare dashboard, not here; see docs/development-guide.md.
   "name": "pastoral-pointers",
   "compatibility_date": "2026-12-03",
   "assets": {
