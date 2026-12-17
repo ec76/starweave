@@ -86,12 +86,14 @@ function joinFilter(clip: ClipDefinition): string {
   const trims = parts.flatMap((part, i) => {
     const from = seconds(part.from - clip.start);
     const to = seconds(part.to - clip.start);
-    const fadeOut = seconds(part.to - part.from - joinFadeSeconds);
+    // a stretch shorter than both fades splits itself between them
+    const length = part.to - part.from;
+    const fade = Math.min(joinFadeSeconds, length / 2);
     return [
       `[v${i}in]trim=start=${from}:end=${to},setpts=PTS-STARTPTS[v${i}]`,
       `[a${i}in]atrim=start=${from}:end=${to},asetpts=PTS-STARTPTS,` +
-        `afade=t=in:d=${joinFadeSeconds},` +
-        `afade=t=out:st=${fadeOut}:d=${joinFadeSeconds}[a${i}]`,
+        `afade=t=in:d=${seconds(fade)},` +
+        `afade=t=out:st=${seconds(length - fade)}:d=${seconds(fade)}[a${i}]`,
     ];
   });
   const joined = parts.map((_, i) => `[v${i}][a${i}]`).join("");

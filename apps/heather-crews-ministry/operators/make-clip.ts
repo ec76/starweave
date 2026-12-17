@@ -31,6 +31,7 @@ import {
   clipWarnings,
   parseClipDefinition,
   parseTimestamp,
+  plainName,
   wholeMessageUrl,
 } from "../clips/clip-definition.ts";
 import { clipSubtitles } from "../clips/clip-subtitles.ts";
@@ -71,7 +72,11 @@ function readJson<T>(file: string): T {
 }
 
 function readSource(kind: ClipSourceKind, slug: string): SourceContent {
-  const file = path.join(contentFolder, sourceFolders[kind], `${slug}.json`);
+  const file = path.join(
+    contentFolder,
+    sourceFolders[kind],
+    `${plainName(slug)}.json`,
+  );
   if (!existsSync(file)) throw new Error(`No ${kind} named ${slug}`);
   return readJson<SourceContent>(file);
 }
@@ -102,7 +107,6 @@ function youtubeCaptions(videoId: string): unknown {
     run("yt-dlp", [
       "--skip-download",
       "--write-auto-subs",
-      "--write-subs",
       "--sub-langs",
       "en",
       "--sub-format",
@@ -190,7 +194,7 @@ function draft(kind: string, slug: string, startText: string, endText: string) {
 }
 
 async function render(name: string) {
-  const file = path.join(folders.definitions, `${name}.json`);
+  const file = path.join(folders.definitions, `${plainName(name)}.json`);
   if (!existsSync(file)) throw new Error(`No Clip definition named ${name}`);
   const clip = parseClipDefinition(readJson<unknown>(file));
   for (const warning of clipWarnings(clip)) console.warn(`Warning: ${warning}`);

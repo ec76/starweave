@@ -80,6 +80,19 @@ export function clipName(sourceSlug: string, start: number): string {
   return `${sourceSlug}-${time}`;
 }
 
+const plainNamePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A slug or Clip name made only of lowercase words joined by hyphens, so
+ * it names a file inside its folder and can never reach outside it. */
+export function plainName(text: string): string {
+  if (!plainNamePattern.test(text)) {
+    throw new Error(
+      `"${text}" is not a plain name such as heroes-solid-rock-2021-1m40s`,
+    );
+  }
+  return text;
+}
+
 const timestamp = z.string().transform((text, context) => {
   try {
     return parseTimestamp(text);
@@ -97,9 +110,14 @@ const clipSchema = (draft: boolean) =>
     .object({
       source: z.object({
         kind: z.enum(clipSourceKinds),
-        slug: z.string().min(1),
+        slug: z
+          .string()
+          .regex(plainNamePattern, "The slug is not a plain name"),
       }),
-      videoId: z.string().min(1),
+      // names the downloaded files, so only YouTube's own 11 characters
+      videoId: z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{11}$/, "That is not a YouTube video id"),
       start: timestamp,
       end: timestamp,
       framing: z.discriminatedUnion("kind", [
@@ -244,7 +262,8 @@ export function playedParts(clip: PlayedStretch): Stretch[] {
   const parts: Stretch[] = [];
   let from = clip.start;
   for (const skip of sortedSkips(clip.skips)) {
-    parts.push({ from, to: skip.from });
+    // a skip that starts where the last one ended leaves nothing between
+    if (skip.from > from) parts.push({ from, to: skip.from });
     from = skip.to;
   }
   parts.push({ from, to: clip.end });

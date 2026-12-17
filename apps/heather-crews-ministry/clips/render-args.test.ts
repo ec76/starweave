@@ -99,6 +99,29 @@ describe("renderArgs", () => {
     });
   });
 
+  it("keeps a stretch shorter than its join fades from fading before it starts", () => {
+    const graph = option(
+      renderArgs(
+        parseClipDefinition({
+          ...clipData,
+          end: "2:20",
+          skips: [
+            { from: "1:50", to: "1:52" },
+            { from: "1:52.02", to: "1:54" },
+          ],
+        }),
+        files,
+      ),
+      "-filter_complex",
+    );
+
+    expect(graph).toContain(
+      "atrim=start=12:end=12.02,asetpts=PTS-STARTPTS," +
+        "afade=t=in:d=0.01,afade=t=out:st=0.01:d=0.01",
+    );
+    expect(graph).not.toContain("st=-");
+  });
+
   it("can instead show the whole frame over a blurred copy", () => {
     const graph = option(
       renderArgs({ ...clip, framing: { kind: "blur" } }, files),

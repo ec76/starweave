@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   clipName,
   clipWarnings,
+  plainName,
   parseClipDefinition,
   playedLength,
   playedParts,
@@ -17,6 +18,20 @@ describe("clipName", () => {
     expect(clipName("heroes-solid-rock-2021", 3723)).toBe(
       "heroes-solid-rock-2021-1h02m03s",
     );
+  });
+});
+
+describe("plainName", () => {
+  it("accepts a Clip's name or a slug", () => {
+    expect(plainName("heroes-solid-rock-2021-1m40s")).toBe(
+      "heroes-solid-rock-2021-1m40s",
+    );
+  });
+
+  it("refuses anything that could reach outside its folder", () => {
+    for (const name of ["../../example", "a/b", "a\\b", "..", "", "C:x"]) {
+      expect(() => plainName(name)).toThrow(/not a plain name/);
+    }
   });
 });
 
@@ -42,6 +57,18 @@ describe("parseClipDefinition", () => {
     expect(clip.start).toBe(100);
     expect(clip.end).toBe(133.5);
     expect(clip.captions.map((caption) => caption.at)).toEqual([100, 106.2]);
+  });
+
+  it("refuses a video id or slug that is not a plain name", () => {
+    expect(() =>
+      parseClipDefinition({ ...heroes, videoId: "../Ep6UMExc-fI" }),
+    ).toThrow(/YouTube video id/);
+    expect(() =>
+      parseClipDefinition({
+        ...heroes,
+        source: { kind: "sermon", slug: "../heroes" },
+      }),
+    ).toThrow(/not a plain name/);
   });
 
   it("reads times past the hour", () => {
@@ -206,6 +233,22 @@ describe("skips", () => {
         ],
       }),
     ).toThrow(/"skipped" is in a skipped stretch/);
+  });
+
+  it("plays straight on where one skip ends as the next begins", () => {
+    const clip = parseClipDefinition({
+      ...heroes,
+      end: "2:20",
+      skips: [
+        { from: "1:50", to: "1:52" },
+        { from: "1:52", to: "1:54" },
+      ],
+    });
+
+    expect(playedParts(clip)).toEqual([
+      { from: 100, to: 110 },
+      { from: 114, to: 140 },
+    ]);
   });
 
   it("refuses a caption that would show for no time", () => {
