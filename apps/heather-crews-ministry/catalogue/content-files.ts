@@ -74,7 +74,7 @@ export function reportIssues(
 }
 
 /** Parses a single content file that is not one item of a kind, such as the
- * pull quote; undefined, with the problems reported, when it is invalid. */
+ * Quote the About page features; undefined, with the problems reported, when it is invalid. */
 export function parseSingleFile<T>(
   { path, data }: ContentFile,
   schema: z.ZodType<T>,

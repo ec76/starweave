@@ -2,15 +2,14 @@ import { z } from "zod";
 import {
   ContentError,
   parseFiles,
-  parseSingleFile,
   partialDateSchema,
   slugSchema,
   type ContentFile,
   type TextFile,
 } from "./content-files";
 
-/** What the About page shows: photos, Positions, Coverage, the pull quote
- * and the approved copy. */
+/** What the About page shows: photos, Positions, Coverage and the approved
+ * copy. */
 
 /** A photo's metadata. The image itself is `<slug>.jpg` beside it, resized
  * at build time; width and height are the image's own. */
@@ -79,12 +78,6 @@ const coverageSchema = z.strictObject({
   url: z.url({ protocol: /^https?$/ }),
 });
 
-const pullQuoteSchema = z.strictObject({
-  text: z.string().min(1),
-  /** The Coverage the quote comes from, by slug. */
-  coverage: slugSchema,
-});
-
 /** The pieces of approved copy, each a Markdown file in `content/copy/`. */
 export type CopyName = "ministry-vision" | "short-bio" | "long-bio";
 const copyFolder = "content/copy";
@@ -94,7 +87,6 @@ export type Position = Omit<z.infer<typeof positionSchema>, "photo"> & {
   photo?: Photo;
 };
 export type Coverage = z.infer<typeof coverageSchema>;
-export type PullQuote = { text: string; source: Coverage };
 
 export type About = {
   photos: Photo[];
@@ -103,17 +95,15 @@ export type About = {
   positions: Position[];
   /** Newest first. */
   coverage: Coverage[];
-  pullQuote?: PullQuote;
 };
 
-/** Parses photos, Positions, Coverage and the pull quote, in that order,
- * collecting problems. */
+/** Parses photos, Positions and Coverage, in that order, collecting
+ * problems. */
 export function parseAbout(
   source: {
     photos: ContentFile[];
     positions: ContentFile[];
     coverage: ContentFile[];
-    pullQuote?: ContentFile;
   },
   problems: string[],
 ): About {
@@ -145,24 +135,9 @@ export function parseAbout(
     ({ value }) => value,
   );
 
-  let pullQuote: PullQuote | undefined;
-  if (source.pullQuote) {
-    const { path } = source.pullQuote;
-    const quote = parseSingleFile(source.pullQuote, pullQuoteSchema, problems);
-    const quoteSource =
-      quote && coverage.find(({ slug }) => slug === quote.coverage);
-    if (quote && quoteSource) {
-      pullQuote = { text: quote.text, source: quoteSource };
-    } else if (quote) {
-      problems.push(
-        `${path}: coverage: no Coverage has the slug "${quote.coverage}"`,
-      );
-    }
-  }
-
   positions.sort(byRecency);
   coverage.sort((a, b) => b.date.localeCompare(a.date));
-  return { photos, photosBySlug, positions, coverage, pullQuote };
+  return { photos, photosBySlug, positions, coverage };
 }
 
 /** Reads a piece of approved copy from the copy files. Throws, naming the

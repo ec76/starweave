@@ -78,6 +78,14 @@ _Avoid_: Publication, resource
 Something others published about Heather, such as a profile or announcement.
 _Avoid_: Press, news (as the general term), Work
 
+**Quote**:
+Words Heather said or wrote in one of her **Sermons**, **Devotionals**,
+**Presentations**, **Interviews** or **Works**, or in **Coverage** of her,
+credited to that source and shown as she approved them: she may tidy slips of
+speech but not change the meaning. Scripture she reads aloud is a **Scripture
+Passage**, never a Quote; Heather approves every Quote before it is shown.
+_Avoid_: Saying, excerpt, pull quote
+
 ## About Heather
 
 **Position**:

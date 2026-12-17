@@ -17,6 +17,7 @@ function source(overrides: Partial<ContentSource> = {}): ContentSource {
     positions: [],
     coverage: [],
     copyTexts: [],
+    quotes: [],
     ...overrides,
   };
 }
@@ -266,41 +267,6 @@ describe("Coverage", () => {
     );
 
     expect(slugs(catalogue.coverage())).toEqual(["newer", "older"]);
-  });
-
-  it("links the pull quote to the Coverage it comes from", () => {
-    const catalogue = createCatalogue(
-      source({
-        coverage: [coverageFile("nad-news-revitalization")],
-        pullQuote: {
-          path: "content/copy/pull-quote.json",
-          data: {
-            text: "This is the church I choose.",
-            coverage: "nad-news-revitalization",
-          },
-        },
-      }),
-    );
-
-    expect(catalogue.pullQuote()).toEqual({
-      text: "This is the church I choose.",
-      source: expect.objectContaining({
-        url: "https://www.nadadventist.org/news/historic-training",
-      }),
-    });
-  });
-
-  it("rejects a pull quote naming Coverage that does not exist", () => {
-    expect(() =>
-      createCatalogue(
-        source({
-          pullQuote: {
-            path: "content/copy/pull-quote.json",
-            data: { text: "Quote", coverage: "missing" },
-          },
-        }),
-      ),
-    ).toThrow(/content\/copy\/pull-quote\.json: coverage: .*"missing"/);
   });
 });
 

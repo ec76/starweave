@@ -79,6 +79,7 @@ function source(overrides: Partial<ContentSource> = {}): ContentSource {
     positions: [],
     coverage: [],
     copyTexts: [],
+    quotes: [],
     ...overrides,
   };
 }

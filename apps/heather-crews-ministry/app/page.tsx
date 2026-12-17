@@ -6,6 +6,8 @@ import type { Photo } from "../catalogue/catalogue";
 import { loadCatalogue } from "../catalogue/load-catalogue";
 import { ButtonLink } from "../components/button-link";
 import { MarkdownText } from "../components/markdown-text";
+import { QuoteBand } from "../components/quote-band";
+import { quoteCredit } from "../components/quote-credit";
 import { GivenAtLine } from "../components/given-at";
 import { SitePhoto } from "../components/site-photo";
 import { navy } from "../components/site-theme";
@@ -46,6 +48,7 @@ function requirePhoto(slug: string): Photo {
 export default function Home() {
   const catalogue = loadCatalogue();
   const latestSermons = catalogue.sermons().slice(0, latestSermonCount);
+  const quotes = catalogue.quotes();
 
   const headshot = requirePhoto(personPhoto);
 
@@ -174,6 +177,16 @@ export default function Home() {
           }}
         />
       </Box>
+
+      {quotes.length > 0 ? (
+        <QuoteBand
+          quotes={quotes.map((quote) => ({
+            slug: quote.slug,
+            text: quote.text,
+            credit: quoteCredit(quote),
+          }))}
+        />
+      ) : null}
 
       <Box
         component="section"
