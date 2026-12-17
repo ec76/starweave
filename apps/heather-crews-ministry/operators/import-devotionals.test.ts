@@ -132,6 +132,22 @@ describe("importDevotionals", () => {
     ]);
   });
 
+  it("leaves out videos on the skip list", async () => {
+    const result = await importDevotionals(
+      folder,
+      fakePlaylist([
+        { videoId: "eKefJRUwpKM", title: "They cried out", date: "2021-04-29" },
+        { videoId: "PVLh_OHUW6s", title: "How to join", date: "2021-05-03" },
+      ]),
+      new Set(["PVLh_OHUW6s"]),
+    );
+
+    expect(result.added).toEqual(["they-cried-out-2021-04-29.json"]);
+    expect(Object.keys(readFolder(folder))).toEqual([
+      "they-cried-out-2021-04-29.json",
+    ]);
+  });
+
   it("gives two videos with the same title and date different slugs", async () => {
     await importDevotionals(
       folder,

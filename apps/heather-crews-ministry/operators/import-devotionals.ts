@@ -7,7 +7,8 @@
  *
  * Idempotent: a video already imported (matched by its YouTube video ID, not
  * by file name) is skipped, so running it again only adds new videos and
- * leaves edited or renamed files alone. It needs no API key: it reads the
+ * leaves edited or renamed files alone. Videos on the skip list (for example
+ * the playlist's announcement) are never imported. It needs no API key: it reads the
  * data YouTube embeds in the public playlist and watch pages.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,6 +17,11 @@ import { pathToFileURL } from "node:url";
 
 const playlistId = "PLGkb2YhYydTmtQC7XlmASJ9KvUK6WmR5G";
 const devotionalsFolder = "content/devotionals";
+
+/** Playlist videos that are not Devotionals, so a re-import leaves them out. */
+const skippedVideoIds: ReadonlySet<string> = new Set([
+  "PVLh_OHUW6s", // "How to continue to join the daily devotionals" (announcement)
+]);
 
 /** One video as listed in the playlist. */
 export type PlaylistEntry = { videoId: string; title: string };
@@ -31,7 +37,8 @@ export type PlaylistSource = {
 export type ImportResult = {
   /** File names written by this run. */
   added: string[];
-  /** Playlist videos skipped because a Devotional already has them. */
+  /** Playlist videos skipped because a Devotional already has them or the
+   * skip list names them. */
   skipped: number;
 };
 
@@ -67,10 +74,12 @@ function readExisting(folder: string): {
   return { slugs, videoIds };
 }
 
-/** Writes a Devotional file for each playlist video the folder lacks. */
+/** Writes a Devotional file for each playlist video the folder lacks, except
+ * those whose video IDs are in `skip`. */
 export async function importDevotionals(
   folder: string,
   playlist: PlaylistSource,
+  skip: ReadonlySet<string> = new Set(),
 ): Promise<ImportResult> {
   mkdirSync(folder, { recursive: true });
   const existing = readExisting(folder);
@@ -78,7 +87,7 @@ export async function importDevotionals(
   let skipped = 0;
 
   for (const { videoId, title } of await playlist.entries()) {
-    if (existing.videoIds.has(videoId)) {
+    if (existing.videoIds.has(videoId) || skip.has(videoId)) {
       skipped += 1;
       continue;
     }
@@ -160,7 +169,7 @@ async function fetchPage(url: string): Promise<string> {
 }
 
 /** The playlist as YouTube serves it to a signed-out visitor. The page lists
- * the first 100 videos, which covers the 77 Devotionals. */
+ * the first 100 videos, which covers the playlist's 77 videos. */
 export function youTubePlaylist(id: string): PlaylistSource {
   return {
     entries: async () =>
@@ -181,6 +190,7 @@ if (
   const { added, skipped } = await importDevotionals(
     devotionalsFolder,
     youTubePlaylist(playlistId),
+    skippedVideoIds,
   );
   for (const name of added) console.log(`added ${devotionalsFolder}/${name}`);
   console.log(`${added.length} added, ${skipped} already imported.`);
