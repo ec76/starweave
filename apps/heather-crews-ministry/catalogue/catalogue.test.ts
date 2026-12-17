@@ -1213,6 +1213,25 @@ describe("content catalogue", () => {
         );
       });
 
+      it("a republished Work whose photo line shares a block with text", () => {
+        expect(() =>
+          createCatalogue(
+            source({
+              photos: [startOfMinistry],
+              works: [prayTheScriptures],
+              workTexts: [
+                {
+                  ...prayTheScripturesText,
+                  text: "Opening paragraph.\n![At the start](photo:start-of-ministry)\n",
+                },
+              ],
+            }),
+          ),
+        ).toThrow(
+          /content\/works\/pray-the-scriptures\.md: photo: .*"start-of-ministry".*blank line/,
+        );
+      });
+
       it("a Work without a summary", () => {
         expect(() =>
           createCatalogue(

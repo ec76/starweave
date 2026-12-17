@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Box, Link, Stack, Typography } from "@mui/material";
 import type { Photo } from "../catalogue/catalogue";
-import { photoLinePattern } from "../catalogue/works";
+import { markdownBlocks, photoBlock } from "../catalogue/works";
 import { SitePhoto } from "./site-photo";
 
 export type MarkdownTextProps = {
@@ -49,12 +49,11 @@ const headingVariants = ["h4", "h5", "h6"] as const;
 
 /** A block of photo lines: its photos side by side, each with its caption. */
 function renderPhotos(
-  lines: string[],
+  lines: { caption: string; slug: string }[],
   photos: readonly Photo[],
   key: number,
 ): ReactNode {
-  const shown = lines.flatMap((line) => {
-    const [, caption, slug] = photoLinePattern.exec(line.trim()) ?? [];
+  const shown = lines.flatMap(({ caption, slug }) => {
     const photo = photos.find((candidate) => candidate.slug === slug);
     return photo ? [{ photo, caption: caption || undefined }] : [];
   });
@@ -86,10 +85,9 @@ function renderBlock(
   key: number,
   photos: readonly Photo[],
 ): ReactNode {
+  const photoLines = photoBlock(block);
+  if (photoLines) return renderPhotos(photoLines, photos, key);
   const lines = block.split("\n");
-  if (lines.every((line) => photoLinePattern.test(line.trim()))) {
-    return renderPhotos(lines, photos, key);
-  }
   const heading = /^(#{1,3})\s+(.*)$/.exec(block);
   if (heading && lines.length === 1) {
     const level = heading[1]?.length ?? 1;
@@ -166,11 +164,7 @@ export function MarkdownText({
   photos = [],
   className,
 }: MarkdownTextProps) {
-  const blocks = markdown
-    .replace(/\r\n/g, "\n")
-    .split(/\n\s*\n/)
-    .map((block) => block.trim())
-    .filter((block) => block.length > 0);
+  const blocks = markdownBlocks(markdown);
   return (
     <Stack spacing={2} className={className}>
       {blocks.map((block, key) => renderBlock(block, key, photos))}

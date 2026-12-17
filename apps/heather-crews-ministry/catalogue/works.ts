@@ -58,20 +58,33 @@ const workSchema = z
  * A block of such lines shows its photos side by side. */
 export const photoLinePattern = /^!\[([^\]]*)\]\(photo:([a-z0-9-]+)\)$/;
 
-/** The slugs of the photos a Work's Markdown shows, in order. */
-function photoSlugs(markdown: string): string[] {
+/** A Work's Markdown as blocks: the text between blank lines, trimmed. */
+export function markdownBlocks(markdown: string): string[] {
   return markdown
-    .split(/\r?\n/)
-    .map((line) => photoLinePattern.exec(line.trim())?.[2])
-    .filter((slug) => slug !== undefined);
+    .replace(/\r\n/g, "\n")
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter((block) => block.length > 0);
+}
+
+/** The photos a block shows, as caption and slug, when every line of it is
+ * a photo line; otherwise undefined. The catalogue and the page both read
+ * photos this way, so a photo the catalogue accepts is one the page shows. */
+export function photoBlock(
+  block: string,
+): { caption: string; slug: string }[] | undefined {
+  const photos = block.split("\n").map((line) => {
+    const [, caption = "", slug] = photoLinePattern.exec(line.trim()) ?? [];
+    return slug === undefined ? undefined : { caption, slug };
+  });
+  return photos.every((photo) => photo !== undefined) ? photos : undefined;
 }
 
 /** Minutes to read a Work's Markdown at 200 words a minute, rounded up.
- * Photo lines and Markdown marks such as `#` are not words. */
+ * Photo blocks and Markdown marks such as `#` are not words. */
 function readingMinutes(markdown: string): number {
-  const words = markdown
-    .split(/\r?\n/)
-    .filter((line) => !photoLinePattern.test(line.trim()))
+  const words = markdownBlocks(markdown)
+    .filter((block) => photoBlock(block) === undefined)
     .join(" ")
     .split(/\s+/)
     .filter((word) => /[\p{L}\p{N}]/u.test(word));
@@ -124,10 +137,26 @@ export function parseWorks(
       continue;
     }
     const photos: Photo[] = [];
-    for (const slug of photoSlugs(markdown)) {
-      const photo = photosBySlug.get(slug);
-      if (photo) photos.push(photo);
-      else problems.push(`${textPath}: photo: no photo has the slug "${slug}"`);
+    for (const block of markdownBlocks(markdown)) {
+      const shown = photoBlock(block);
+      if (shown === undefined) {
+        // A photo line among text would show as Markdown, not as a photo.
+        for (const line of block.split("\n")) {
+          const slug = photoLinePattern.exec(line.trim())?.[2];
+          if (slug !== undefined) {
+            problems.push(
+              `${textPath}: photo: the line for "${slug}" shares a block with text; put a blank line before and after its photos`,
+            );
+          }
+        }
+        continue;
+      }
+      for (const { slug } of shown) {
+        const photo = photosBySlug.get(slug);
+        if (photo) photos.push(photo);
+        else
+          problems.push(`${textPath}: photo: no photo has the slug "${slug}"`);
+      }
     }
     works.push({
       ...work,

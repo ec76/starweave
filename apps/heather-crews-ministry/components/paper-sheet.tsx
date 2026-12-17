@@ -38,6 +38,11 @@ export function PaperSheet({ children }: { children: ReactNode }) {
         sx={{
           position: "relative",
           mx: { xs: 0.5, sm: 0 },
+          // A turned page reaches further sideways the taller the article,
+          // so clip the pages behind a little outside the sheet rather than
+          // let a long article scroll sideways on a phone.
+          overflow: "clip",
+          overflowClipMargin: "16px",
           "&::before": pageBehindStyle("-1.6deg", "-6px", pageBehind),
           "&::after": pageBehindStyle("1deg", "8px", pageBetween),
         }}
