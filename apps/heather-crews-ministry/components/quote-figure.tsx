@@ -38,16 +38,30 @@ export function QuoteFigure({
           “{text}”
         </Typography>
       </Box>
-      <Typography component="figcaption" sx={{ mt: 2 }}>
+      <Typography
+        component="figcaption"
+        sx={{
+          mt: 2,
+          // A site link is inline-flex, which lets the line break before the
+          // comma after it; as plain inline text the comma stays with it.
+          "& .MuiLink-root > a": { display: "inline" },
+        }}
+      >
         — Heather Crews, in {credit.kind ? `${credit.kind} ` : ""}
-        <SiteAnchor
-          href={credit.href}
-          LinkComponent={credit.external ? "a" : NextLink}
-          sx={{ color: "common.white", fontWeight: 700 }}
-        >
-          {credit.title}
-        </SiteAnchor>
-        , {credit.date}
+        {/* The source and its date stay on one line except on small screens. */}
+        <Box component="span" sx={{ whiteSpace: { md: "nowrap" } }}>
+          <SiteAnchor
+            href={credit.href}
+            LinkComponent={credit.external ? "a" : NextLink}
+            sx={{ color: "common.white", fontWeight: 700 }}
+          >
+            {credit.title}
+          </SiteAnchor>
+          ,{" "}
+          <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+            {credit.date}
+          </Box>
+        </Box>
       </Typography>
     </Box>
   );
