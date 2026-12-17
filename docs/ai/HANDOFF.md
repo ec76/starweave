@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-17 by Claude Code (P12 Quotes: band in PR #141, candidates for Heather)
+Updated: 2026-12-17 by Claude Code (P12 Quote band live; H13 Playwright added)
 
 ## Current state
 
@@ -25,7 +25,9 @@ Updated: 2026-12-17 by Claude Code (P12 Quotes: band in PR #141, candidates for 
   #117 and #118–#130 closed). Live at https://pastoralpointers.com
   (worker `pastoral-pointers`, own CI target; DNS on Cloudflare, mail on Google).
   Navy look C; Watch has card categories (Series, Sermons, Presentations,
-  Devotionals, Interviews) with "Show all"; Topic list is a draft. Dev:
+  Devotionals, Interviews) with "Show all"; Topic list is a draft. Home rotates
+  Quotes (#141; `content/quotes/`, 4 live, About's via `about-quote.json`).
+  Devotionals are mostly readings of _Streams in the Desert_: not Quotes. Dev:
   `npm run dev:heather-crews-ministry` at **http**://localhost:3002 (the build
   fetches YouTube stills; offline builds fall back to play panels).
 - Local dev: Docker SQL `called_together` at 0019; `db:*` take
@@ -34,28 +36,24 @@ Updated: 2026-12-17 by Claude Code (P12 Quotes: band in PR #141, candidates for 
   Mailpit at http://127.0.0.1:8025. Fixture runs: fresh `*_migration_test`
   database, `SQL_DATABASE=<db> … migrate --apply`, then `db:prepare-verification`
   scripts (`10-profiles`, `30-articles`, races `31`–`33` and `34`–`38`) via `sqlcmd -I`.
-- Review loop: when the owner says a PR was reviewed, use `process-pr-review`.
-  Auto mode refuses some database writes; the owner runs them with `!`.
+- Review loop: `process-pr-review`; the owner runs refused database writes with `!`.
 
 ## In progress
 
-| Task                 | Owner | Branch             | Notes                                           |
-| -------------------- | ----- | ------------------ | ----------------------------------------------- |
-| #96 lost edits (E1e) | owner | —                  | Triage: flush, warn or both                     |
-| P12 Quotes (#140)    | owner | `claude/pp-quotes` | PR #141 (band); Heather reviews candidate Sheet |
+| Task                 | Owner | Branch | Notes                                         |
+| -------------------- | ----- | ------ | --------------------------------------------- |
+| #96 lost edits (E1e) | owner | —      | Triage: flush, warn or both                   |
+| P12 Quotes (#140)    | owner | —      | Heather reviews 38 candidates (rows 1–3 live) |
 
 ## Next
 
-1. Owner: click through #28 on the demo (Writer submits, Approver requests
-   changes, Writer resubmits; editing while submitted withdraws). Triage #96.
-2. Owner with Heather: Pastoral Pointers content checks (TASKS P8).
-3. Owner: eyeball PR #141's Quote band at localhost:3002, merge; import the
-   candidate CSV into a Google Sheet for Heather. Then Claude adds approved
-   Quotes to `content/quotes/` (content-only PR) and closes #140/P12.
-4. Claude: E4 #29 approve and publish (notes in TASKS E4); fold in E2d. E6 follows E4.
+1. Owner: share the Quote Sheet with Heather; send Claude her decisions. Claude
+   adds approved Quotes to `content/quotes/` (content-only PR), closes #140/P12.
+2. Owner: click through #28 on the demo; triage #96; P8 content checks.
+3. Claude: E4 #29 approve and publish (TASKS E4; fold in E2d), or H13 #142
+   Playwright smoke tests.
 
 ## Owner checklists
 
 - Azure cleanup (A10): [`azure-cleanup-checklist.md`](azure-cleanup-checklist.md).
 - Hosted demo operations: [`hosted-demo-setup.md`](hosted-demo-setup.md).
-- Prerequisites (Docker, Cloudflare secrets, Render and Azure SQL): all done.

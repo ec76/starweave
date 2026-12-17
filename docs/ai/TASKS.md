@@ -317,5 +317,5 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
       file removed; `skippedVideoIds` in `operators/import-devotionals.ts` keeps a
       re-import from bringing it back.
 - [ ] **P12 `[claude]` Rotating Quotes on the homepage.** Spec in [#140](https://github.com/ec76/starweave/issues/140);
-      branch `claude/pp-quotes`. Band first (NAD News Quote only), candidates
-      to a Google Sheet for Heather, then approved Quotes in a content-only PR.
+      band live 2026-12-17 (#141) with 4 Quotes. Left: Heather's Sheet decisions
+      (38 candidates), then approved Quotes in a content-only PR.
