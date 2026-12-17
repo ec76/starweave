@@ -153,7 +153,7 @@ in `AGENTS.md` before opening a PR.
       Together / Dashboard / page); below `md` an Account menu holds the name and
       Sign out; below `sm` only the page name sits beside Menu, and the drawer
       has a "Called Together home" link. Owner checks 320, 390 and 768px.
-- [ ] **H13 `[claude]` [#142](https://github.com/ec76/starweave/issues/142)
+- [x] **H13 `[claude]` [#142](https://github.com/ec76/starweave/issues/142)
       Playwright smoke tests.** Root `@playwright/test` (Chromium). For `apps/web`
       and Pastoral Pointers: serve `out/`, visit every sitemap page at 390 and
       1280px, fail on console, page or hydration errors, check internal links;
