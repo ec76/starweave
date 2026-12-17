@@ -8,6 +8,7 @@
 import { navy } from "../components/site-theme.ts";
 import {
   type ClipDefinition,
+  cropPoints,
   playedLength,
   playedParts,
 } from "./clip-definition.ts";
@@ -23,11 +24,31 @@ export type RenderFiles = {
   output: string;
 };
 
-function framingFilter(framing: ClipDefinition["framing"]): string {
-  if (framing.kind === "crop") {
+/** The crop's centre, 0 to 1 across the frame, as an ffmpeg expression of
+ * the played time t: the same easing as cropCentreAt. */
+function centreExpression(clip: ClipDefinition): string {
+  const points = cropPoints(clip);
+  let expression = String(points.at(-1)!.centre);
+  for (let index = points.length - 1; index > 0; index--) {
+    const from = points[index - 1]!;
+    const to = points[index]!;
+    const span = seconds(to.at - from.at);
+    const glide =
+      `${from.centre}+${seconds(to.centre - from.centre)}` +
+      `*(1-cos(PI*(t-${seconds(from.at)})/${span}))/2`;
+    expression = `if(lt(t,${seconds(to.at)}),${glide},${expression})`;
+  }
+  return points.length > 1
+    ? `if(lt(t,${seconds(points[0]!.at)}),${points[0]!.centre},${expression})`
+    : expression;
+}
+
+function framingFilter(clip: ClipDefinition): string {
+  const { framing } = clip;
+  if (framing.kind !== "blur") {
     return (
       "[joined]scale=-2:1920," +
-      `crop=1080:1920:x='max(0,min(iw-1080,iw*${framing.centre}-540))'` +
+      `crop=1080:1920:x='max(0,min(iw-1080,iw*(${centreExpression(clip)})-540))'` +
       "[framed]"
     );
   }
@@ -87,7 +108,7 @@ export function renderArgs(clip: ClipDefinition, files: RenderFiles): string[] {
   const cardColour = `0x${navy.slice(1)}`;
   const graph = [
     joinFilter(clip),
-    framingFilter(clip.framing),
+    framingFilter(clip),
     "[framed]setsar=1," +
       `fade=t=in:d=${fadeSeconds},` +
       `fade=t=out:st=${fadeOutAt}:d=${fadeSeconds}:color=${cardColour},` +

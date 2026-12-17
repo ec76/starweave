@@ -9,6 +9,7 @@ const clip = parseClipDefinition({
   end: "2:10",
   framing: { kind: "crop", centre: 0.3 },
   captions: [{ at: "1:40", text: "I'm going to start with a confession" }],
+  closingQuote: "The victory belongs to God.",
   approval: "pending",
 });
 
@@ -40,7 +41,7 @@ describe("renderArgs", () => {
 
     expect(graph).toContain("scale=-2:1920");
     expect(graph).toContain(
-      "crop=1080:1920:x='max(0,min(iw-1080,iw*0.3-540))'",
+      "crop=1080:1920:x='max(0,min(iw-1080,iw*(0.3)-540))'",
     );
   });
 
@@ -59,9 +60,9 @@ describe("renderArgs", () => {
 
     expect(graph).toContain("loudnorm=I=-14");
     expect(graph).toContain(
-      "tpad=stop_mode=add:stop_duration=3:color=0x0F1B33",
+      "tpad=stop_mode=add:stop_duration=4:color=0x0F1B33",
     );
-    expect(graph).toContain("apad=pad_dur=3");
+    expect(graph).toContain("apad=pad_dur=4");
   });
 
   it("burns in the subtitles with the downloaded fonts", () => {
@@ -81,6 +82,7 @@ describe("renderArgs", () => {
       skips: [{ from: "1:50", to: "1:55" }],
       framing: { kind: "crop", centre: 0.5 },
       captions: [{ at: "1:40", text: "before the skip" }],
+      closingQuote: "The victory belongs to God.",
       approval: "pending",
     });
 
@@ -110,5 +112,27 @@ describe("renderArgs", () => {
     expect(option(renderArgs(clip, files), "-filter_complex")).not.toContain(
       "decimate",
     );
+  });
+
+  it("moves the crop over time when it follows her", () => {
+    const graph = option(
+      renderArgs(
+        {
+          ...clip,
+          framing: {
+            kind: "follow",
+            points: [
+              { at: 105, centre: 0.4 },
+              { at: 115, centre: 0.6 },
+            ],
+          },
+        },
+        files,
+      ),
+      "-filter_complex",
+    );
+
+    expect(graph).toContain("crop=1080:1920:x='max(0,min(iw-1080,iw*(");
+    expect(graph).toContain("cos(PI*(t-5)/10)");
   });
 });

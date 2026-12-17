@@ -31,12 +31,12 @@ import {
   clipWarnings,
   parseClipDefinition,
   parseTimestamp,
+  wholeMessageUrl,
 } from "../clips/clip-definition.ts";
-import { clipSubtitles, type ClosingCard } from "../clips/clip-subtitles.ts";
+import { clipSubtitles } from "../clips/clip-subtitles.ts";
 import { draftCaptions } from "../clips/draft-captions.ts";
 import { renderArgs } from "../clips/render-args.ts";
 import { watchUrl } from "../components/recording-urls.ts";
-import { formatDate, formatLocation } from "../formatting/formatting.ts";
 
 const appFolder = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const contentFolder = path.join(appFolder, "content");
@@ -63,10 +63,6 @@ const fontUrl = (file: string) =>
   `https://github.com/Outfitio/Outfit-Fonts/raw/main/fonts/ttf/${file}`;
 
 type SourceContent = {
-  title: string;
-  date: string;
-  location?: string;
-  outlet?: string;
   recordings?: Array<{ platform: string; videoId: string }>;
 };
 
@@ -150,21 +146,6 @@ async function ensureFonts() {
   }
 }
 
-function closingCard(kind: ClipSourceKind, slug: string): ClosingCard {
-  const source = readSource(kind, slug);
-  const where = source.location
-    ? formatLocation(
-        readJson(
-          path.join(contentFolder, "locations", `${source.location}.json`),
-        ),
-      )
-    : source.outlet;
-  return {
-    title: source.title,
-    details: [...(where ? [where] : []), formatDate(source.date)],
-  };
-}
-
 function draft(kind: string, slug: string, startText: string, endText: string) {
   if (!isClipSourceKind(kind)) {
     throw new Error(
@@ -190,12 +171,14 @@ function draft(kind: string, slug: string, startText: string, endText: string) {
     end: endText,
     framing: { kind: "crop", centre: 0.5 },
     captions: draftCaptions(youtubeCaptions(recording.videoId), start, end),
+    closingQuote: "",
     approval: "pending",
   };
-  parseClipDefinition(definition);
+  // the closing quote is chosen by hand; check everything else now
+  parseClipDefinition({ ...definition, closingQuote: "to be chosen" });
   writeFileSync(file, `${JSON.stringify(definition, null, 2)}\n`);
   console.log(
-    `Drafted ${path.relative(appFolder, file)}: correct its captions, framing, hook and skips, then render ${name}`,
+    `Drafted ${path.relative(appFolder, file)}: correct its captions, framing, hook and skips, choose its closing quote, then render ${name}`,
   );
 }
 
@@ -208,10 +191,7 @@ async function render(name: string) {
   await ensureFonts();
 
   const subtitles = `renders/${name}.ass`;
-  writeFileSync(
-    path.join(clipsFolder, subtitles),
-    clipSubtitles(clip, closingCard(clip.source.kind, clip.source.slug)),
-  );
+  writeFileSync(path.join(clipsFolder, subtitles), clipSubtitles(clip));
   const output = `renders/${name}.mp4`;
   run(
     "ffmpeg",
@@ -224,6 +204,9 @@ async function render(name: string) {
   );
   console.log(
     `Rendered ${path.relative(appFolder, path.join(clipsFolder, output))} (approval: ${clip.approval})`,
+  );
+  console.log(
+    `The whole message, for the post: ${wholeMessageUrl(clip.source)}`,
   );
 }
 

@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   clipName,
   clipWarnings,
+  cropCentreAt,
   parseClipDefinition,
   playedLength,
   playedParts,
   playedTime,
+  wholeMessageUrl,
 } from "./clip-definition";
 
 describe("clipName", () => {
@@ -30,6 +32,7 @@ const heroes = {
     { at: "1:40", text: "I'm going to start with a confession" },
     { at: "1:46.2", text: "I don't like Samson" },
   ],
+  closingQuote: "The victory belongs to God.",
   approval: "pending",
 };
 
@@ -83,6 +86,16 @@ describe("parseClipDefinition", () => {
     expect(() => parseClipDefinition({ ...heroes, end: "3:20" })).toThrow(
       /longer than 90 seconds/,
     );
+  });
+
+  it("refuses a closing quote too long for the card", () => {
+    expect(() =>
+      parseClipDefinition({
+        ...heroes,
+        closingQuote:
+          "Because the victory does not belong to you, the victory belongs to God, amen and amen",
+      }),
+    ).toThrow(/closing quote is too long/);
   });
 
   it("refuses a caption outside the Clip", () => {
@@ -180,5 +193,80 @@ describe("skips", () => {
     expect(() =>
       parseClipDefinition({ ...heroes, sourceFrameRate: 24 }),
     ).toThrow();
+  });
+});
+
+describe("wholeMessageUrl", () => {
+  it("is the page of the Sermon or Presentation the Clip is cut from", () => {
+    expect(
+      wholeMessageUrl({ kind: "sermon", slug: "heroes-solid-rock-2021" }),
+    ).toBe("https://pastoralpointers.com/sermons/heroes-solid-rock-2021");
+    expect(
+      wholeMessageUrl({ kind: "presentation", slug: "connecting-links" }),
+    ).toBe("https://pastoralpointers.com/presentations/connecting-links");
+  });
+
+  it("is the Watch page for an Interview, which has no page of its own", () => {
+    expect(
+      wholeMessageUrl({
+        kind: "interview",
+        slug: "called-2022-team-interview",
+      }),
+    ).toBe("https://pastoralpointers.com/watch");
+  });
+});
+
+describe("closingQuote", () => {
+  it("asks for a closing quote when none is chosen yet", () => {
+    expect(() => parseClipDefinition({ ...heroes, closingQuote: "" })).toThrow(
+      /Choose the closing quote/,
+    );
+  });
+});
+
+describe("cropCentreAt", () => {
+  const following = parseClipDefinition({
+    ...heroes,
+    framing: {
+      kind: "follow",
+      points: [
+        { at: "1:45", centre: 0.4 },
+        { at: "1:55", centre: 0.6 },
+      ],
+    },
+  });
+
+  it("holds the first centre until the first point", () => {
+    expect(cropCentreAt(following, 0)).toBe(0.4);
+    expect(cropCentreAt(following, 5)).toBe(0.4);
+  });
+
+  it("glides between points, easing in and out", () => {
+    expect(cropCentreAt(following, 10)).toBeCloseTo(0.5);
+    expect(cropCentreAt(following, 7)).toBeCloseTo(0.4191, 3);
+  });
+
+  it("holds the last centre after the last point", () => {
+    expect(cropCentreAt(following, 15)).toBe(0.6);
+    expect(cropCentreAt(following, 30)).toBe(0.6);
+  });
+
+  it("is the fixed centre of a crop", () => {
+    expect(cropCentreAt(parseClipDefinition(heroes), 12)).toBe(0.5);
+  });
+
+  it("refuses follow points out of order", () => {
+    expect(() =>
+      parseClipDefinition({
+        ...heroes,
+        framing: {
+          kind: "follow",
+          points: [
+            { at: "1:55", centre: 0.4 },
+            { at: "1:45", centre: 0.6 },
+          ],
+        },
+      }),
+    ).toThrow(/in order/);
   });
 });

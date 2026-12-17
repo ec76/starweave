@@ -50,8 +50,10 @@ _Avoid_: Short, reel
 **Clip**:
 A short portion cut from one **Recording** of a **Sermon**, **Presentation** or
 **Interview**, made by others (not Heather) for posting on social media.
-Heather approves every Clip before it is posted; she may decline one but not
-change what she said in it.
+It is about what she says, not about her or where she said it: it ends on a
+**Quote** from it, credited to her, and points to where the whole message can
+be heard. Heather approves every Clip before it is posted; she may decline one
+but not change what she said in it.
 _Avoid_: Short, reel
 
 ## Interviews

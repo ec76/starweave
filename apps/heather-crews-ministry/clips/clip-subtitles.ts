@@ -10,7 +10,7 @@ import {
   mist as siteMist,
   navy as siteNavy,
 } from "../components/site-theme.ts";
-import { siteOrigin } from "../site.ts";
+import { preacherName, siteOrigin } from "../site.ts";
 import {
   type ClipDefinition,
   playedLength,
@@ -21,12 +21,10 @@ import {
 export const hookSeconds = 4;
 
 /** How long the closing card is shown after the Clip. */
-export const cardSeconds = 3;
+export const cardSeconds = 4;
 
 /** The font the captions and card are set in, as the site's own. */
 export const fontName = "Outfit";
-
-export type ClosingCard = { title: string; details: string[] };
 
 /** ASS colours are &HAABBGGRR. */
 function assColour(hex: string): string {
@@ -69,8 +67,9 @@ ScaledBorderAndShadow: yes
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Caption,${fontName},76,${white},${white},&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,90,90,520,1
 Style: Hook,${fontName},68,${white},${white},${navy},${navy},-1,0,0,0,100,100,0,0,3,18,0,8,90,90,240,1
-Style: CardTitle,${fontName},112,${white},${white},${navy},${navy},-1,0,0,0,100,100,0,0,1,0,0,5,90,90,0,1
-Style: CardDetail,${fontName},54,${mist},${mist},${navy},${navy},0,0,0,0,100,100,0,0,1,0,0,5,90,90,0,1
+Style: CardQuote,${fontName},84,${white},${white},${navy},${navy},-1,0,0,0,100,100,0,0,1,0,0,2,110,110,0,1
+Style: CardName,${fontName},50,${mist},${mist},${navy},${navy},0,0,0,0,100,100,0,0,1,0,0,8,90,90,0,1
+Style: CardMore,${fontName},50,${mist},${mist},${navy},${navy},0,0,0,0,100,100,0,0,1,0,0,5,90,90,0,1
 Style: CardSite,${fontName},58,${lightRed},${lightRed},${navy},${navy},-1,0,0,0,100,100,0,0,1,0,0,5,90,90,0,1
 
 [Events]
@@ -78,7 +77,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
 
 /** The ASS subtitle file for a Clip and its closing card. */
-export function clipSubtitles(clip: ClipDefinition, card: ClosingCard): string {
+export function clipSubtitles(clip: ClipDefinition): string {
   const duration = playedLength(clip);
   const lines: string[] = [];
 
@@ -101,26 +100,19 @@ export function clipSubtitles(clip: ClipDefinition, card: ClosingCard): string {
   }
 
   const cardEnd = duration + cardSeconds;
-  lines.push(
-    dialogue(
-      duration,
-      cardEnd,
-      "CardTitle",
-      `{\\pos(540,820)}${plain(card.title)}`,
-    ),
-    dialogue(
-      duration,
-      cardEnd,
-      "CardDetail",
-      `{\\pos(540,990)}${card.details.map(plain).join("\\N")}`,
-    ),
-    dialogue(
-      duration,
-      cardEnd,
-      "CardSite",
-      `{\\pos(540,1180)}${new URL(siteOrigin).host}`,
-    ),
-  );
+  // the quote grows upwards from its baseline, so a long one that wraps
+  // never runs into the name below it
+  const card: Array<[style: string, position: string, text: string]> = [
+    ["CardQuote", "540,880", `\u201c${plain(clip.closingQuote)}\u201d`],
+    ["CardName", "540,920", `\u2014 ${preacherName}`],
+    ["CardMore", "540,1150", "Hear the whole message"],
+    ["CardSite", "540,1230", new URL(siteOrigin).host],
+  ];
+  for (const [style, position, text] of card) {
+    lines.push(
+      dialogue(duration, cardEnd, style, `{\\pos(${position})}${text}`),
+    );
+  }
 
   return `${header}${lines.join("\n")}\n`;
 }

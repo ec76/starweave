@@ -547,12 +547,15 @@ stripping (no build step).
   and `yt-dlp` on the PATH (`winget install Gyan.FFmpeg yt-dlp.yt-dlp`).
   `npm run clip:heather-crews-ministry -- draft sermon <slug> <start> <end>`
   writes a definition from YouTube's automatic captions to correct by hand
-  (captions, framing, hook, `skips` to leave stretches out, and
+  (captions; framing as a fixed `crop`, a `follow` crop that glides between
+  points, or `blur`; hook; the `closingQuote` for the card; `skips` to leave
+  stretches out; and
   `"sourceFrameRate": 25` when YouTube repeated every sixth frame of a 25 fps
   stream, so the render drops the repeats);
   `npm run clip:heather-crews-ministry -- render <clip name>` renders a
   1080 x 1920 video with burned-in captions, an optional hook and a closing
-  card. Sources, definitions, renders and the Outfit font stay in the
+  card of her quote, her name and the site, and prints the whole message's
+  page for the post. End a Clip on a natural pause of a second or more. Sources, definitions, renders and the Outfit font stay in the
   untracked `.clips/` folder; nothing it makes is committed.
 
 ## Continuous integration

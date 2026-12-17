@@ -6,10 +6,26 @@
  * and read into seconds of the Recording.
  */
 import { z } from "zod";
+import { siteOrigin } from "../site.ts";
 
 /** What a Clip can be cut from. */
 export const clipSourceKinds = ["sermon", "presentation", "interview"] as const;
 export type ClipSourceKind = (typeof clipSourceKinds)[number];
+
+/** Where the whole message a Clip is cut from can be heard on the site:
+ * its Sermon's or Presentation's page, or Watch for an Interview. */
+export function wholeMessageUrl(source: {
+  kind: ClipSourceKind;
+  slug: string;
+}): string {
+  const path =
+    source.kind === "sermon"
+      ? `/sermons/${source.slug}`
+      : source.kind === "presentation"
+        ? `/presentations/${source.slug}`
+        : "/watch";
+  return `${siteOrigin}${path}`;
+}
 
 /** A Clip runs 30 to 60 seconds; up to 90 is allowed, with a warning, so one
  * strong moment is not refused over a few seconds. */
@@ -19,6 +35,9 @@ export const longestClipSeconds = 90;
 
 /** The most characters one caption shows, so it stays within two lines. */
 export const longestCaptionCharacters = 42;
+
+/** The most characters of the closing quote, so it fits on the card. */
+export const longestClosingQuoteCharacters = 70;
 
 const timestampPattern = /^(?:(\d+):)?(\d{1,2}):(\d{2}(?:\.\d+)?)$/;
 
@@ -81,6 +100,14 @@ const clipSchema = z
       z.object({ kind: z.literal("crop"), centre: z.number().min(0).max(1) }),
       // the whole wide frame over a blurred copy of itself
       z.object({ kind: z.literal("blur") }),
+      // a crop that glides to each point's centre by its time, easing in and
+      // out like a camera pan, and holds between them
+      z.object({
+        kind: z.literal("follow"),
+        points: z
+          .array(z.object({ at: timestamp, centre: z.number().min(0).max(1) }))
+          .min(2),
+      }),
     ]),
     // stretches inside the Clip left out of it, joined with a jump cut
     skips: z.array(z.object({ from: timestamp, to: timestamp })).default([]),
@@ -88,6 +115,10 @@ const clipSchema = z
     // 30 by repeating every fifth frame; the render drops the repeats
     sourceFrameRate: z.literal(25).optional(),
     hook: z.string().min(1).optional(),
+    // her own words from the Clip, shown on the closing card
+    closingQuote: z
+      .string()
+      .min(1, "Choose the closing quote: a line she says in this Clip"),
     captions: z
       .array(z.object({ at: timestamp, text: z.string().min(1) }))
       .min(1),
@@ -100,6 +131,15 @@ const clipSchema = z
         message: "The Clip ends before it starts",
       });
       return;
+    }
+    if (clip.framing.kind === "follow") {
+      const times = clip.framing.points.map((point) => point.at);
+      if (times.some((at, index) => index > 0 && at <= times[index - 1]!)) {
+        context.addIssue({
+          code: "custom",
+          message: "The follow points must be in order of time",
+        });
+      }
     }
     const skips = sortedSkips(clip.skips);
     for (const [index, skip] of skips.entries()) {
@@ -131,6 +171,12 @@ const clipSchema = z
       context.addIssue({
         code: "custom",
         message: `The Clip is longer than ${longestClipSeconds} seconds`,
+      });
+    }
+    if (clip.closingQuote.length > longestClosingQuoteCharacters) {
+      context.addIssue({
+        code: "custom",
+        message: `The closing quote is too long for the card (${longestClosingQuoteCharacters} characters at most)`,
       });
     }
     for (const caption of clip.captions) {
@@ -218,4 +264,36 @@ export function clipWarnings(clip: ClipDefinition): string[] {
         `The Clip runs ${seconds} seconds; aim for ${shortestClipSeconds} to ${aimedClipSeconds}`,
       ]
     : [];
+}
+
+/** A follow point in seconds into the played Clip. */
+export type CropPoint = { at: number; centre: number };
+
+/** Where the crop is centred over the Clip: fixed, or following her. */
+export function cropPoints(clip: ClipDefinition): CropPoint[] {
+  const { framing } = clip;
+  if (framing.kind === "crop") return [{ at: 0, centre: framing.centre }];
+  if (framing.kind === "blur") return [{ at: 0, centre: 0.5 }];
+  return framing.points.map((point) => ({
+    at: playedTime(clip, point.at),
+    centre: point.centre,
+  }));
+}
+
+/** How far across the wide frame, 0 to 1, the crop is centred at a moment
+ * of the played Clip. Between follow points it eases in and out. */
+export function cropCentreAt(clip: ClipDefinition, played: number): number {
+  const points = cropPoints(clip);
+  const first = points[0]!;
+  if (played <= first.at) return first.centre;
+  for (let index = 1; index < points.length; index++) {
+    const from = points[index - 1]!;
+    const to = points[index]!;
+    if (played < to.at) {
+      const progress = (played - from.at) / (to.at - from.at);
+      const eased = (1 - Math.cos(Math.PI * progress)) / 2;
+      return from.centre + (to.centre - from.centre) * eased;
+    }
+  }
+  return points.at(-1)!.centre;
 }

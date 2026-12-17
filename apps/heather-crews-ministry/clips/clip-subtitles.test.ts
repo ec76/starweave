@@ -13,13 +13,9 @@ const clip = parseClipDefinition({
     { at: "1:40", text: "I'm going to start with a confession" },
     { at: "1:46.25", text: "I don't like Samson" },
   ],
+  closingQuote: "The victory belongs to God.",
   approval: "pending",
 });
-
-const card = {
-  title: "Heroes",
-  details: ["Solid Rock SDA, Arlington, VA", "28 Aug 2021"],
-};
 
 /** The Dialogue events of an ASS file, as start, end, style and text. */
 function events(subtitles: string) {
@@ -44,7 +40,7 @@ function events(subtitles: string) {
 
 describe("clipSubtitles", () => {
   it("shows each caption from its time until the next, counted from the Clip's start", () => {
-    const captions = events(clipSubtitles(clip, card)).filter(
+    const captions = events(clipSubtitles(clip)).filter(
       (event) => event.style === "Caption",
     );
 
@@ -65,7 +61,7 @@ describe("clipSubtitles", () => {
   });
 
   it("shows the hook for the first four seconds", () => {
-    const hooks = events(clipSubtitles(clip, card)).filter(
+    const hooks = events(clipSubtitles(clip)).filter(
       (event) => event.style === "Hook",
     );
 
@@ -83,25 +79,27 @@ describe("clipSubtitles", () => {
     const withoutHook = { ...clip, hook: undefined };
 
     expect(
-      events(clipSubtitles(withoutHook, card)).some(
+      events(clipSubtitles(withoutHook)).some(
         (event) => event.style === "Hook",
       ),
     ).toBe(false);
   });
 
-  it("shows the closing card for three seconds after the Clip", () => {
-    const cardEvents = events(clipSubtitles(clip, card)).filter((event) =>
+  it("closes on her words, who said them and where to hear more, for four seconds", () => {
+    const cardEvents = events(clipSubtitles(clip)).filter((event) =>
       event.style.startsWith("Card"),
     );
 
     expect(cardEvents.map((event) => [event.start, event.end])).toEqual([
-      ["0:00:30.00", "0:00:33.00"],
-      ["0:00:30.00", "0:00:33.00"],
-      ["0:00:30.00", "0:00:33.00"],
+      ["0:00:30.00", "0:00:34.00"],
+      ["0:00:30.00", "0:00:34.00"],
+      ["0:00:30.00", "0:00:34.00"],
+      ["0:00:30.00", "0:00:34.00"],
     ]);
     expect(cardEvents.map((event) => event.text)).toEqual([
-      "Heroes",
-      "Solid Rock SDA, Arlington, VA\\N28 Aug 2021",
+      "“The victory belongs to God.”",
+      "— Dr. Heather Ripley Crews",
+      "Hear the whole message",
       "pastoralpointers.com",
     ]);
   });
@@ -112,7 +110,7 @@ describe("clipSubtitles", () => {
       captions: [{ at: 100, text: "the {Lord} is good" }],
     };
 
-    const [caption] = events(clipSubtitles(braces, card)).filter(
+    const [caption] = events(clipSubtitles(braces)).filter(
       (event) => event.style === "Caption",
     );
 
@@ -131,10 +129,11 @@ describe("clipSubtitles", () => {
         { at: "1:40", text: "before the skip" },
         { at: "1:55", text: "after the skip" },
       ],
+      closingQuote: "The victory belongs to God.",
       approval: "pending",
     });
 
-    const timed = events(clipSubtitles(skipping, card)).map((event) => [
+    const timed = events(clipSubtitles(skipping)).map((event) => [
       event.style,
       event.start,
       event.end,
@@ -142,6 +141,6 @@ describe("clipSubtitles", () => {
 
     expect(timed).toContainEqual(["Caption", "0:00:00.00", "0:00:10.00"]);
     expect(timed).toContainEqual(["Caption", "0:00:10.00", "0:00:35.00"]);
-    expect(timed).toContainEqual(["CardTitle", "0:00:35.00", "0:00:38.00"]);
+    expect(timed).toContainEqual(["CardQuote", "0:00:35.00", "0:00:39.00"]);
   });
 });
