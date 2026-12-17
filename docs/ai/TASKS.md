@@ -319,3 +319,13 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
 - [ ] **P12 `[claude]` Rotating Quotes on the homepage.** Spec in [#140](https://github.com/ec76/starweave/issues/140);
       band live 2026-12-17 (#141) with 4 Quotes. Left: Heather's Sheet decisions
       (38 candidates), then approved Quotes in a content-only PR.
+- [x] **P13 `[claude]` Four articles and article pages.** Merged in #145
+      (2026-12-17): 20 Years In, Visitation, Preaching Online, Quitting; Work
+      `summary`; photos in Work text; paper-sheet pages with Pull Quotes.
+- [ ] **P14 `[owner]` "Prayer and Fellowship on Zoom".** Ask Heather to answer
+      question 3 (or drop it) and send the Zoom picture; then Claude adds it to
+      `content/works/` like the #145 articles.
+- [ ] **P15 `[owner]` Article checks with Heather.** In `content/works/`: the
+      typo fixes listed in #145, estimated dates (2019, 2020, 2022), the six
+      `summary` lines and the five Pull Quotes (`> >` lines); the "VL
+      Expressions" credit in `content/photos/twenty-years-in.json`.
