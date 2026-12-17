@@ -97,6 +97,7 @@ function source(): ContentSource {
     positions: [],
     coverage: [],
     copyTexts: [],
+    quotes: [],
   };
 }
 

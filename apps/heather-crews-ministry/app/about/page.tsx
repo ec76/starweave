@@ -5,6 +5,8 @@ import type { Photo, Position, PositionKind } from "../../catalogue/catalogue";
 import { loadCatalogue } from "../../catalogue/load-catalogue";
 import { formatWorkDate } from "../../formatting/formatting";
 import { MarkdownText } from "../../components/markdown-text";
+import { quoteCredit } from "../../components/quote-credit";
+import { QuoteFigure, quotePanelSx } from "../../components/quote-figure";
 import { SitePhoto } from "../../components/site-photo";
 import { navy, red } from "../../components/site-theme";
 import { pageMetadata } from "../../seo/page-metadata";
@@ -98,7 +100,7 @@ export default function AboutPage() {
   const catalogue = loadCatalogue();
   const positionGroups = catalogue.positionsByKind();
   const coverage = catalogue.coverage();
-  const pullQuote = catalogue.pullQuote();
+  const aboutQuote = catalogue.aboutQuote();
 
   return (
     <Stack spacing={6}>
@@ -142,39 +144,12 @@ export default function AboutPage() {
         />
       </Box>
 
-      {pullQuote ? (
-        <Box
-          component="figure"
-          sx={{
-            m: 0,
-            bgcolor: "background.paper",
-            color: "common.white",
-            borderRadius: 4,
-            px: { xs: 3, md: 6 },
-            py: { xs: 4, md: 5 },
-            "& :focus-visible": { outlineColor: "common.white" },
-          }}
-        >
-          <Box component="blockquote" sx={{ m: 0 }}>
-            <Typography
-              sx={{
-                fontSize: { xs: "1.3rem", md: "1.6rem" },
-                fontWeight: 600,
-                lineHeight: 1.35,
-              }}
-            >
-              “{pullQuote.text}”
-            </Typography>
-          </Box>
-          <Typography component="figcaption" sx={{ mt: 2 }}>
-            — Heather Crews, in{" "}
-            <SiteAnchor
-              href={pullQuote.source.url}
-              sx={{ color: "common.white", fontWeight: 700 }}
-            >
-              {pullQuote.source.outlet}, {formatWorkDate(pullQuote.source.date)}
-            </SiteAnchor>
-          </Typography>
+      {aboutQuote ? (
+        <Box sx={quotePanelSx}>
+          <QuoteFigure
+            text={aboutQuote.text}
+            credit={quoteCredit(aboutQuote)}
+          />
         </Box>
       ) : null}
 

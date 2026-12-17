@@ -5,7 +5,6 @@ import type {
   Photo,
   Position,
   PositionKind,
-  PullQuote,
 } from "./about";
 import { ContentError, type ContentFile, type TextFile } from "./content-files";
 import { parseHighlightedSermons, speakingSummary } from "./invite";
@@ -28,6 +27,7 @@ import {
   type SeriesPlace,
   type Sermon,
 } from "./preaching";
+import { parseAboutQuote, parseQuotes, type Quote } from "./quotes";
 import { filterByTopic, type Topic } from "./topic-filter";
 import { parseWorks, workGroups, type Work, type WorkGroup } from "./works";
 
@@ -42,10 +42,10 @@ export type {
   Photo,
   Position,
   PositionKind,
-  PullQuote,
 } from "./about";
 export { ContentError, type ContentFile, type TextFile } from "./content-files";
 export { recordingSchema } from "./preaching";
+export type { Quote, QuoteSource } from "./quotes";
 export type {
   Devotional,
   Event,
@@ -83,8 +83,9 @@ export type ContentSource = {
   coverage: ContentFile[];
   /** The approved copy's Markdown files, such as `content/copy/long-bio.md`. */
   copyTexts: TextFile[];
-  /** The About page's pull quote, naming the Coverage it comes from. */
-  pullQuote?: ContentFile;
+  quotes: ContentFile[];
+  /** The Quote the About page features, by slug. */
+  aboutQuote?: ContentFile;
   /** The Sermons the Invite page highlights: a list of Sermon slugs. */
   highlightedSermons?: ContentFile;
 };
@@ -147,8 +148,10 @@ export type Catalogue = {
   positionsByKind(): { kind: PositionKind; positions: Position[] }[];
   /** Every Coverage item, newest first. */
   coverage(): Coverage[];
-  /** The About page's pull quote with its source, if there is one. */
-  pullQuote(): PullQuote | undefined;
+  /** Every Quote, in slug order. */
+  quotes(): Quote[];
+  /** The Quote the About page features, if there is one. */
+  aboutQuote(): Quote | undefined;
   /** A piece of approved copy as Markdown. Throws, naming the file, if it is
    * missing. */
   copy(name: CopyName): string;
@@ -164,7 +167,7 @@ export type Catalogue = {
 
 export function createCatalogue(source: ContentSource): Catalogue {
   const problems: string[] = [];
-  const { photos, photosBySlug, positions, coverage, pullQuote } = parseAbout(
+  const { photos, photosBySlug, positions, coverage } = parseAbout(
     source,
     problems,
   );
@@ -178,6 +181,12 @@ export function createCatalogue(source: ContentSource): Catalogue {
     sermons,
     problems,
   );
+  const quotes = parseQuotes(
+    source.quotes,
+    { sermons, presentations, devotionals, interviews, works, coverage },
+    problems,
+  );
+  const aboutQuote = parseAboutQuote(source.aboutQuote, quotes, problems);
   const copy = copyReader(source.copyTexts);
 
   if (problems.length > 0) throw new ContentError(problems);
@@ -247,7 +256,8 @@ export function createCatalogue(source: ContentSource): Catalogue {
         }))
         .filter(({ positions }) => positions.length > 0),
     coverage: () => [...coverage],
-    pullQuote: () => pullQuote,
+    quotes: () => [...quotes],
+    aboutQuote: () => aboutQuote,
     spokenAt: () => ({
       events: [...spokenAt.events],
       locations: [...spokenAt.locations],

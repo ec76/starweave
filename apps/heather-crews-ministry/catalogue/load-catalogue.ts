@@ -16,10 +16,10 @@ const contentRoot = "content";
  * Markdown read beside Works and the approved copy. */
 type Kind = Exclude<
   keyof ContentSource,
-  "topics" | "workTexts" | "copyTexts" | "pullQuote" | "highlightedSermons"
+  "topics" | "workTexts" | "copyTexts" | "aboutQuote" | "highlightedSermons"
 >;
 
-/** The approved copy's folder: Markdown and the pull quote. */
+/** The approved copy's Markdown folder. */
 const copyFolder = "copy";
 
 /** Reads one JSON file, given its path relative to the app folder. */
@@ -77,7 +77,8 @@ export function loadCatalogue(): Catalogue {
     positions: readKind("positions"),
     coverage: readKind("coverage"),
     copyTexts: readTexts(copyFolder),
-    pullQuote: readFile(`${contentRoot}/${copyFolder}/pull-quote.json`),
+    quotes: readKind("quotes"),
+    aboutQuote: readFile(`${contentRoot}/about-quote.json`),
     highlightedSermons: readFile(`${contentRoot}/highlighted-sermons.json`),
   });
   return catalogue;
