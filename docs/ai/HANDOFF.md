@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-17 by Claude Code (Zoom article merged, #149)
+Updated: 2026-12-17 by Claude Code (Zoom article #149 merged; handoff)
 
 ## Current state
 
@@ -24,7 +24,8 @@ Updated: 2026-12-17 by Claude Code (Zoom article merged, #149)
   Devotionals, Interviews) with "Show all"; Topic list is a draft. Home rotates
   Quotes (#141; `content/quotes/`, 4 live); Devotionals are not Quotes.
   Read (#145): every Work needs a `summary`; article pages are a paper sheet
-  with Pull Quotes (`> >`), `#` points and `![caption](photo:slug)` blocks; dev
+  with Pull Quotes (`> >`), `#` points and `![caption](photo:slug)` blocks (a
+  lone landscape photo spans the column uncropped, #149); dev
   caches content, so restart after editing a Work. Dev:
   `npm run dev:heather-crews-ministry` at **http**://localhost:3002 (the build
   fetches YouTube stills; offline builds fall back to play panels).
@@ -33,11 +34,9 @@ Updated: 2026-12-17 by Claude Code (Zoom article merged, #149)
   Everything it makes stays in the ignored `.clips/` folder. Paused: four
   local definitions need a `closingQuote`, and `…-11m45s` has a caption to split.
 - Local dev: Docker SQL `called_together` at 0019; `db:*` take
-  `--env-file=.env.local` (relative to `apps/called-together`). HTTPS dev server:
-  `npm run dev --workspace=called-together -- --experimental-https` (port 3001);
-  Mailpit at http://127.0.0.1:8025. Fixture runs: fresh `*_migration_test`
-  database, `SQL_DATABASE=<db> … migrate --apply`, then `db:prepare-verification`
-  scripts (`10-profiles`, `30-articles`, races `31`–`33` and `34`–`38`) via `sqlcmd -I`.
+  `--env-file=.env.local`; HTTPS dev and Mailpit per `docs/development-guide.md`.
+  Fixture runs: fresh `*_migration_test` database, `migrate --apply`, then
+  `db:prepare-verification` scripts (`10`, `30`, `31`–`38`) via `sqlcmd -I`.
 
 ## In progress
 
@@ -56,7 +55,5 @@ Updated: 2026-12-17 by Claude Code (Zoom article merged, #149)
 3. Claude: E4 #29 approve and publish (TASKS E4; fold in E2d), or H13 #142
    Playwright smoke tests.
 
-## Owner checklists
-
-- Azure cleanup (A10): [`azure-cleanup-checklist.md`](azure-cleanup-checklist.md).
-- Hosted demo operations: [`hosted-demo-setup.md`](hosted-demo-setup.md).
+Owner checklists: [Azure cleanup (A10)](azure-cleanup-checklist.md),
+[hosted demo operations](hosted-demo-setup.md).
