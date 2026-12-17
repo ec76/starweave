@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-10 by Claude Code (P6 DNS on Cloudflare, P9 pastoralpointers.com live)
+Updated: 2026-12-17 by Claude Code (P12 Quotes: band in PR #141, candidates for Heather)
 
 ## Current state
 
@@ -39,16 +39,20 @@ Updated: 2026-12-10 by Claude Code (P6 DNS on Cloudflare, P9 pastoralpointers.co
 
 ## In progress
 
-| Task                 | Owner | Branch | Notes                       |
-| -------------------- | ----- | ------ | --------------------------- |
-| #96 lost edits (E1e) | owner | —      | Triage: flush, warn or both |
+| Task                 | Owner | Branch             | Notes                                           |
+| -------------------- | ----- | ------------------ | ----------------------------------------------- |
+| #96 lost edits (E1e) | owner | —                  | Triage: flush, warn or both                     |
+| P12 Quotes (#140)    | owner | `claude/pp-quotes` | PR #141 (band); Heather reviews candidate Sheet |
 
 ## Next
 
 1. Owner: click through #28 on the demo (Writer submits, Approver requests
    changes, Writer resubmits; editing while submitted withdraws). Triage #96.
 2. Owner with Heather: Pastoral Pointers content checks (TASKS P8).
-3. Claude: E4 #29 approve and publish (notes in TASKS E4); fold in E2d. E6 follows E4.
+3. Owner: eyeball PR #141's Quote band at localhost:3002, merge; import the
+   candidate CSV into a Google Sheet for Heather. Then Claude adds approved
+   Quotes to `content/quotes/` (content-only PR) and closes #140/P12.
+4. Claude: E4 #29 approve and publish (notes in TASKS E4); fold in E2d. E6 follows E4.
 
 ## Owner checklists
 
