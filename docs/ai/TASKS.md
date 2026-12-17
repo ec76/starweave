@@ -160,6 +160,12 @@ in `AGENTS.md` before opening a PR.
       plus the Quote band and Watch "Show all". Runs in Validate and Deploy
       without counting as a deploy input (H6, H9). No screenshot diffs; Called
       Together later.
+- [ ] **H14 `[claude]` [#153](https://github.com/ec76/starweave/issues/153)
+      Called Together sitemap and robots.** `app/sitemap.ts` lists the home
+      page and published articles (`listPublishedArticles`) per request, plus
+      a site URL setting and `app/robots.ts` (disallow `/admin`, `/api`).
+      Owner decides first whether the demo should be indexed. Precedes the
+      Called Together Playwright suite.
 
 ## Called Together editorial milestone ([#23](https://github.com/ec76/starweave/issues/23))
 
