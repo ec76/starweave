@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-17 by Claude Code (P13 four articles and paper-sheet article pages merged, #145)
+Updated: 2026-12-17 by Claude Code (clip maker merged, #147)
 
 ## Current state
 
@@ -28,6 +28,10 @@ Updated: 2026-12-17 by Claude Code (P13 four articles and paper-sheet article pa
   caches content, so restart after editing a Work. Dev:
   `npm run dev:heather-crews-ministry` at **http**://localhost:3002 (the build
   fetches YouTube stills; offline builds fall back to play panels).
+- Clip maker (#147): `npm run clip:heather-crews-ministry -- draft|render`
+  cuts vertical Clips; needs `ffmpeg`, `ffprobe` and `yt-dlp` on the PATH.
+  Everything it makes stays in the ignored `.clips/` folder. Paused: four
+  local definitions need a `closingQuote`, and `…-11m45s` has a caption to split.
 - Local dev: Docker SQL `called_together` at 0019; `db:*` take
   `--env-file=.env.local` (relative to `apps/called-together`). HTTPS dev server:
   `npm run dev --workspace=called-together -- --experimental-https` (port 3001);
@@ -37,19 +41,18 @@ Updated: 2026-12-17 by Claude Code (P13 four articles and paper-sheet article pa
 
 ## In progress
 
-| Task                 | Owner | Branch              | Notes                                          |
-| -------------------- | ----- | ------------------- | ---------------------------------------------- |
-| #96 lost edits (E1e) | owner | —                   | Triage: flush, warn or both                    |
-| P12 Quotes (#140)    | owner | —                   | Heather reviews 38 candidates (rows 1–3 live)  |
-| P14/P15 articles     | owner | —                   | Heather: Zoom Q3 and picture; check #145 edits |
-| Clip maker (#147)    | owner | `claude/clip-maker` | Fourth review round fixed; owner merges        |
+| Task                 | Owner | Branch | Notes                                          |
+| -------------------- | ----- | ------ | ---------------------------------------------- |
+| #96 lost edits (E1e) | owner | —      | Triage: flush, warn or both                    |
+| P12 Quotes (#140)    | owner | —      | Heather reviews 38 candidates (rows 1–3 live)  |
+| P14/P15 articles     | owner | —      | Heather: Zoom Q3 and picture; check #145 edits |
 
 ## Next
 
 1. Owner: share the Quote Sheet with Heather; send Claude her decisions. Claude
    adds approved Quotes to `content/quotes/` (content-only PR), closes #140/P12.
 2. Owner: P15 article checks with Heather (with P8); click through #28 on the
-   demo; triage #96. Merge #147 (clip maker) once its re-review is clean.
+   demo; triage #96.
 3. Claude: E4 #29 approve and publish (TASKS E4; fold in E2d), or H13 #142
    Playwright smoke tests.
 
