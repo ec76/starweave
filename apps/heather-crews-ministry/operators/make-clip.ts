@@ -9,7 +9,8 @@
  *   .clips/fonts/        the site's font, Outfit, for the captions
  *
  * Draft a Clip's definition from YouTube's automatic captions, then correct
- * its caption text and framing by hand:
+ * its caption text and framing by hand, add a hook, and list any `skips`
+ * (stretches to leave out, such as a church named by name):
  *
  *   npm run clip:heather-crews-ministry -- draft sermon heroes-solid-rock-2021 1:40 2:13
  *
@@ -194,7 +195,7 @@ function draft(kind: string, slug: string, startText: string, endText: string) {
   parseClipDefinition(definition);
   writeFileSync(file, `${JSON.stringify(definition, null, 2)}\n`);
   console.log(
-    `Drafted ${path.relative(appFolder, file)}: correct its captions, framing and hook, then render ${name}`,
+    `Drafted ${path.relative(appFolder, file)}: correct its captions, framing, hook and skips, then render ${name}`,
   );
 }
 

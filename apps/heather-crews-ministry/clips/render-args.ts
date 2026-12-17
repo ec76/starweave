@@ -6,7 +6,7 @@
  * ffmpeg's filter syntax cannot take a Windows drive letter's colon unescaped.
  */
 import { navy } from "../components/site-theme.ts";
-import type { ClipDefinition } from "./clip-definition.ts";
+import { type ClipDefinition, playedParts } from "./clip-definition.ts";
 import { cardSeconds } from "./clip-subtitles.ts";
 
 /** Integrated loudness social platforms normalise to, in LUFS. */
@@ -22,13 +22,13 @@ export type RenderFiles = {
 function framingFilter(framing: ClipDefinition["framing"]): string {
   if (framing.kind === "crop") {
     return (
-      "[0:v]scale=-2:1920," +
+      "[joined]scale=-2:1920," +
       `crop=1080:1920:x='max(0,min(iw-1080,iw*${framing.centre}-540))'` +
       "[framed]"
     );
   }
   return (
-    "[0:v]split[back][front];" +
+    "[joined]split[back][front];" +
     "[back]scale=1080:1920:force_original_aspect_ratio=increase," +
     "crop=1080:1920,boxblur=30:3[blurred];" +
     "[front]scale=1080:-2[wide];" +
@@ -36,14 +36,50 @@ function framingFilter(framing: ClipDefinition["framing"]): string {
   );
 }
 
+/** How long the sound fades out and in at each join, in seconds. */
+const joinFadeSeconds = 0.03;
+
+/** Seconds as ffmpeg reads them, without floating-point noise. */
+function seconds(value: number): string {
+  return String(Math.round(value * 1000) / 1000);
+}
+
+/** The Clip's played stretches, trimmed from the input (which starts at the
+ * Clip's start) and joined into [joined] video and [spoken] sound. */
+function joinFilter(clip: ClipDefinition): string {
+  const parts = playedParts(clip);
+  const n = parts.length;
+  const videoInputs = parts.map((_, i) => `[v${i}in]`).join("");
+  const audioInputs = parts.map((_, i) => `[a${i}in]`).join("");
+  const trims = parts.flatMap((part, i) => {
+    const from = seconds(part.from - clip.start);
+    const to = seconds(part.to - clip.start);
+    const fadeOut = seconds(part.to - part.from - joinFadeSeconds);
+    return [
+      `[v${i}in]trim=start=${from}:end=${to},setpts=PTS-STARTPTS[v${i}]`,
+      `[a${i}in]atrim=start=${from}:end=${to},asetpts=PTS-STARTPTS,` +
+        `afade=t=in:d=${joinFadeSeconds},` +
+        `afade=t=out:st=${fadeOut}:d=${joinFadeSeconds}[a${i}]`,
+    ];
+  });
+  const joined = parts.map((_, i) => `[v${i}][a${i}]`).join("");
+  return [
+    `[0:v]split=${n}${videoInputs}`,
+    `[0:a]asplit=${n}${audioInputs}`,
+    ...trims,
+    `${joined}concat=n=${n}:v=1:a=1[joined][spoken]`,
+  ].join(";");
+}
+
 /** ffmpeg's arguments to render a Clip. */
 export function renderArgs(clip: ClipDefinition, files: RenderFiles): string[] {
   const graph = [
+    joinFilter(clip),
     framingFilter(clip.framing),
     "[framed]setsar=1,fps=30," +
       `tpad=stop_mode=add:stop_duration=${cardSeconds}:color=0x${navy.slice(1)},` +
       `subtitles=filename=${files.subtitles}:fontsdir=${files.fonts}[video]`,
-    `[0:a]loudnorm=I=${targetLoudness}:TP=-1.5:LRA=11,aresample=48000,` +
+    `[spoken]loudnorm=I=${targetLoudness}:TP=-1.5:LRA=11,aresample=48000,` +
       `apad=pad_dur=${cardSeconds}[audio]`,
   ].join(";");
 

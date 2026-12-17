@@ -82,6 +82,8 @@ const clipSchema = z
       // the whole wide frame over a blurred copy of itself
       z.object({ kind: z.literal("blur") }),
     ]),
+    // stretches inside the Clip left out of it, joined with a jump cut
+    skips: z.array(z.object({ from: timestamp, to: timestamp })).default([]),
     hook: z.string().min(1).optional(),
     captions: z
       .array(z.object({ at: timestamp, text: z.string().min(1) }))
@@ -96,13 +98,33 @@ const clipSchema = z
       });
       return;
     }
-    if (clip.end - clip.start < shortestClipSeconds) {
+    const skips = sortedSkips(clip.skips);
+    for (const [index, skip] of skips.entries()) {
+      if (skip.to <= skip.from) {
+        context.addIssue({
+          code: "custom",
+          message: "A skip ends before it starts",
+        });
+      }
+      if (skip.from <= clip.start || skip.to >= clip.end) {
+        context.addIssue({
+          code: "custom",
+          message: "A skip is outside the Clip",
+        });
+      }
+      const previous = skips[index - 1];
+      if (previous && skip.from < previous.to) {
+        context.addIssue({ code: "custom", message: "Two skips overlap" });
+      }
+    }
+    const length = playedLength({ ...clip, skips });
+    if (length < shortestClipSeconds) {
       context.addIssue({
         code: "custom",
         message: `The Clip is shorter than ${shortestClipSeconds} seconds`,
       });
     }
-    if (clip.end - clip.start > longestClipSeconds) {
+    if (length > longestClipSeconds) {
       context.addIssue({
         code: "custom",
         message: `The Clip is longer than ${longestClipSeconds} seconds`,
@@ -121,10 +143,52 @@ const clipSchema = z
           message: `The caption "${caption.text}" is outside the Clip`,
         });
       }
+      if (
+        skips.some((skip) => caption.at >= skip.from && caption.at < skip.to)
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: `The caption "${caption.text}" is in a skipped stretch`,
+        });
+      }
     }
   });
 
 export type ClipDefinition = z.infer<typeof clipSchema>;
+
+/** A stretch of the Recording, in seconds. */
+export type Stretch = { from: number; to: number };
+
+type PlayedStretch = Pick<ClipDefinition, "start" | "end" | "skips">;
+
+function sortedSkips(skips: Stretch[]): Stretch[] {
+  return [...skips].sort((a, b) => a.from - b.from);
+}
+
+/** The stretches of the Recording the Clip plays, in order. */
+export function playedParts(clip: PlayedStretch): Stretch[] {
+  const parts: Stretch[] = [];
+  let from = clip.start;
+  for (const skip of sortedSkips(clip.skips)) {
+    parts.push({ from, to: skip.from });
+    from = skip.to;
+  }
+  parts.push({ from, to: clip.end });
+  return parts;
+}
+
+/** How long the Clip plays, without its skips, in seconds. */
+export function playedLength(clip: PlayedStretch): number {
+  return playedParts(clip).reduce((sum, part) => sum + part.to - part.from, 0);
+}
+
+/** How far into the played Clip a moment of the Recording comes. */
+export function playedTime(clip: PlayedStretch, at: number): number {
+  return playedParts(clip).reduce(
+    (sum, part) => sum + Math.max(0, Math.min(at, part.to) - part.from),
+    0,
+  );
+}
 export type Caption = ClipDefinition["captions"][number];
 
 /** A Clip definition read from its JSON, with times in seconds; throws a
@@ -138,13 +202,14 @@ export function parseClipDefinition(data: unknown): ClipDefinition {
   }
   return {
     ...result.data,
+    skips: sortedSkips(result.data.skips),
     captions: [...result.data.captions].sort((a, b) => a.at - b.at),
   };
 }
 
 /** Things worth fixing in a valid Clip that do not stop it rendering. */
 export function clipWarnings(clip: ClipDefinition): string[] {
-  const seconds = Math.round(clip.end - clip.start);
+  const seconds = Math.round(playedLength(clip));
   return seconds > aimedClipSeconds
     ? [
         `The Clip runs ${seconds} seconds; aim for ${shortestClipSeconds} to ${aimedClipSeconds}`,

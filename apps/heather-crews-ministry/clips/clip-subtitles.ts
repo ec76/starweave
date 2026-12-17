@@ -2,7 +2,8 @@
  * Everything written over a Clip's video, as one ASS subtitle file that
  * ffmpeg burns in: the captions, the optional hook at the top, and the closing
  * card shown over the plain navy frames added after the Clip. Times are
- * seconds from the Clip's start; the frame is 1080 by 1920.
+ * seconds into the played Clip, its skips left out; the frame is 1080 by
+ * 1920.
  */
 import {
   lightRed as siteLightRed,
@@ -10,7 +11,11 @@ import {
   navy as siteNavy,
 } from "../components/site-theme.ts";
 import { siteOrigin } from "../site.ts";
-import type { ClipDefinition } from "./clip-definition.ts";
+import {
+  type ClipDefinition,
+  playedLength,
+  playedTime,
+} from "./clip-definition.ts";
 
 /** How long the hook stays at the top of the Clip. */
 export const hookSeconds = 4;
@@ -74,15 +79,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 /** The ASS subtitle file for a Clip and its closing card. */
 export function clipSubtitles(clip: ClipDefinition, card: ClosingCard): string {
-  const duration = clip.end - clip.start;
+  const duration = playedLength(clip);
   const lines: string[] = [];
 
   clip.captions.forEach((caption, index) => {
     const next = clip.captions[index + 1];
     lines.push(
       dialogue(
-        caption.at - clip.start,
-        (next?.at ?? clip.end) - clip.start,
+        playedTime(clip, caption.at),
+        playedTime(clip, next?.at ?? clip.end),
         "Caption",
         plain(caption.text),
       ),

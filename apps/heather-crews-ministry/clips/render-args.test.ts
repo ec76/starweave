@@ -71,4 +71,26 @@ describe("renderArgs", () => {
       "subtitles=filename=renders/heroes.ass:fontsdir=fonts",
     );
   });
+
+  it("joins the stretches either side of a skip, fading the sound at the join", () => {
+    const skipping = parseClipDefinition({
+      source: { kind: "sermon", slug: "heroes-solid-rock-2021" },
+      videoId: "Ep6UMExc-fI",
+      start: "1:40",
+      end: "2:20",
+      skips: [{ from: "1:50", to: "1:55" }],
+      framing: { kind: "crop", centre: 0.5 },
+      captions: [{ at: "1:40", text: "before the skip" }],
+      approval: "pending",
+    });
+
+    const args = renderArgs(skipping, files);
+    const graph = option(args, "-filter_complex");
+
+    expect(option(args, "-t")).toBe("40");
+    expect(graph).toContain("trim=start=0:end=10,");
+    expect(graph).toContain("trim=start=15:end=40,");
+    expect(graph).toContain("afade=t=out:st=9.97:d=0.03");
+    expect(graph).toContain("concat=n=2:v=1:a=1");
+  });
 });

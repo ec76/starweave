@@ -118,4 +118,30 @@ describe("clipSubtitles", () => {
 
     expect(caption?.text).toBe("the (Lord) is good");
   });
+
+  it("leaves a skipped stretch out of the captions' and card's times", () => {
+    const skipping = parseClipDefinition({
+      source: { kind: "sermon", slug: "heroes-solid-rock-2021" },
+      videoId: "Ep6UMExc-fI",
+      start: "1:40",
+      end: "2:20",
+      skips: [{ from: "1:50", to: "1:55" }],
+      framing: { kind: "crop", centre: 0.5 },
+      captions: [
+        { at: "1:40", text: "before the skip" },
+        { at: "1:55", text: "after the skip" },
+      ],
+      approval: "pending",
+    });
+
+    const timed = events(clipSubtitles(skipping, card)).map((event) => [
+      event.style,
+      event.start,
+      event.end,
+    ]);
+
+    expect(timed).toContainEqual(["Caption", "0:00:00.00", "0:00:10.00"]);
+    expect(timed).toContainEqual(["Caption", "0:00:10.00", "0:00:35.00"]);
+    expect(timed).toContainEqual(["CardTitle", "0:00:35.00", "0:00:38.00"]);
+  });
 });
