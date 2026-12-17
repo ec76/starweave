@@ -18,7 +18,8 @@
  *
  *   npm run clip:heather-crews-ministry -- render heroes-solid-rock-2021-1m40s
  *
- * Needs ffmpeg and yt-dlp on the PATH (winget install Gyan.FFmpeg yt-dlp.yt-dlp).
+ * Needs ffmpeg (with its ffprobe) and yt-dlp on the PATH (winget install
+ * Gyan.FFmpeg yt-dlp.yt-dlp).
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -28,6 +29,7 @@ import {
   clipName,
   clipSourceKinds,
   type ClipSourceKind,
+  checkWithinRecording,
   clipWarnings,
   parseClipDefinition,
   parseTimestamp,
@@ -197,12 +199,37 @@ function draft(kind: string, slug: string, startText: string, endText: string) {
   }
 }
 
+/** How long a downloaded Recording runs, in seconds, read by ffprobe,
+ * which comes with ffmpeg. */
+function recordingSeconds(source: string): number {
+  const output = execFileSync(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration",
+      "-of",
+      "default=noprint_wrappers=1:nokey=1",
+      source,
+    ],
+    { cwd: clipsFolder, encoding: "utf8" },
+  );
+  const seconds = Number(output.trim());
+  if (!Number.isFinite(seconds)) {
+    throw new Error(`Could not read how long ${source} runs`);
+  }
+  return seconds;
+}
+
 async function render(name: string) {
   const file = path.join(folders.definitions, `${plainName(name)}.json`);
   if (!existsSync(file)) throw new Error(`No Clip definition named ${name}`);
   const clip = parseClipDefinition(readJson<unknown>(file));
   for (const warning of clipWarnings(clip)) console.warn(`Warning: ${warning}`);
   requireTool("ffmpeg");
+  const source = sourceVideo(clip.videoId);
+  checkWithinRecording(clip, recordingSeconds(source));
   await ensureFonts();
 
   const subtitles = `renders/${name}.ass`;
@@ -211,7 +238,7 @@ async function render(name: string) {
   run(
     "ffmpeg",
     renderArgs(clip, {
-      source: sourceVideo(clip.videoId),
+      source,
       subtitles,
       fonts: "fonts",
       output,

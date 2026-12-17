@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseTimestamp } from "./clip-definition";
 import { draftCaptions } from "./draft-captions";
 
 /** YouTube's json3 caption format: events of timed word segments. */
@@ -53,6 +54,26 @@ describe("draftCaptions", () => {
     expect(draftCaptions(youtubeCaptions(words), 100, 140)).toEqual([
       { at: "1:40", text: "Amen" },
       { at: "2:19.987", text: "amen" },
+    ]);
+  });
+
+  it("keeps a word at the very start and leaves out one at the very end, past a minute", () => {
+    const words: Array<[number, string]> = [
+      [61_096, "first"],
+      [80_000, " middle"],
+      [91_096, " after"],
+    ];
+
+    // 1:01.096 reads as 61.096000000000004 seconds
+    expect(
+      draftCaptions(
+        youtubeCaptions(words),
+        parseTimestamp("1:01.096"),
+        parseTimestamp("1:31.096"),
+      ),
+    ).toEqual([
+      { at: "1:01.096", text: "first" },
+      { at: "1:20", text: "middle" },
     ]);
   });
 

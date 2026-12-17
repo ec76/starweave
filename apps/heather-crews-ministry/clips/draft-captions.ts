@@ -21,15 +21,19 @@ type YoutubeCaptions = {
   }>;
 };
 
-type Word = { at: number; text: string };
+/** A spoken word: when it starts, in whole milliseconds as YouTube gives
+ * it and in seconds, and its text. */
+type Word = { milliseconds: number; at: number; text: string };
 
 function timedWords(captions: YoutubeCaptions): Word[] {
   return (captions.events ?? []).flatMap((event) =>
     (event.segs ?? []).flatMap((segment) => {
       const text = (segment.utf8 ?? "").trim();
       if (!text || /^\[.*\]$/.test(text)) return [];
-      const at = ((event.tStartMs ?? 0) + (segment.tOffsetMs ?? 0)) / 1000;
-      return text.split(/\s+/).map((word) => ({ at, text: word }));
+      const milliseconds = (event.tStartMs ?? 0) + (segment.tOffsetMs ?? 0);
+      return text
+        .split(/\s+/)
+        .map((word) => ({ milliseconds, at: milliseconds / 1000, text: word }));
     }),
   );
 }
@@ -44,8 +48,10 @@ export function draftCaptions(
   start: number,
   end: number,
 ): Array<{ at: string; text: string }> {
+  // compared in whole milliseconds: 1:01.096 reads as 61.096000000000004
+  const [from, to] = [start, end].map((time) => Math.round(time * 1000));
   const words = timedWords(captions as YoutubeCaptions).filter(
-    (word) => word.at >= start && word.at < end,
+    (word) => word.milliseconds >= from! && word.milliseconds < to!,
   );
   const lines: Word[][] = [];
   let previous: Word | undefined;

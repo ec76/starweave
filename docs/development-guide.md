@@ -543,7 +543,7 @@ stripping (no build step).
   and commit the new files. It needs no API key and skips videos already
   imported, so running it again only adds new ones.
 - `make-clip.ts` cuts a Clip (see the app's `GLOSSARY.md`) for social media
-  from a YouTube Recording, on a maintainer's machine only. It needs `ffmpeg`
+  from a YouTube Recording, on a maintainer's machine only. It needs `ffmpeg` (with its `ffprobe`)
   and `yt-dlp` on the PATH (`winget install Gyan.FFmpeg yt-dlp.yt-dlp`).
   `npm run clip:heather-crews-ministry -- draft sermon <slug> <start> <end>`
   writes a definition from YouTube's automatic captions, and lists what

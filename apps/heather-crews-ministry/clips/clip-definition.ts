@@ -315,6 +315,20 @@ export function parseClipDefinition(
   };
 }
 
+/** Refuses a Clip that ends after its Recording does: the render would run
+ * out of footage early and the closing card, timed from the Clip's end,
+ * would never show. */
+export function checkWithinRecording(
+  clip: ClipDefinition,
+  recordingSeconds: number,
+): void {
+  if (Math.round(clip.end * 1000) > Math.round(recordingSeconds * 1000)) {
+    throw new Error(
+      `The Clip ends at ${formatTimestamp(clip.end)}, after the Recording ends at ${formatTimestamp(recordingSeconds)}`,
+    );
+  }
+}
+
 /** Things worth fixing in a valid Clip that do not stop it rendering. */
 export function clipWarnings(clip: ClipDefinition): string[] {
   const seconds = Math.round(playedLength(clip));

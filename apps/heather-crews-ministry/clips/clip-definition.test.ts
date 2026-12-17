@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   clipName,
   clipWarnings,
+  checkWithinRecording,
   plainName,
   youtubeVideoId,
   parseClipDefinition,
@@ -299,6 +300,21 @@ describe("skips", () => {
     expect(() =>
       parseClipDefinition({ ...heroes, sourceFrameRate: 24 }),
     ).toThrow();
+  });
+});
+
+describe("checkWithinRecording", () => {
+  it("accepts a Clip that ends by the end of the Recording", () => {
+    const clip = parseClipDefinition(heroes);
+
+    expect(() => checkWithinRecording(clip, 133.5)).not.toThrow();
+    expect(() => checkWithinRecording(clip, 2400)).not.toThrow();
+  });
+
+  it("refuses a Clip that ends after the Recording does, which would lose its closing card", () => {
+    expect(() =>
+      checkWithinRecording(parseClipDefinition(heroes), 120),
+    ).toThrow(/ends at 2:13.5, after the Recording ends at 2:00/);
   });
 });
 
