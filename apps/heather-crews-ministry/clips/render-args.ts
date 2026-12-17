@@ -6,7 +6,11 @@
  * ffmpeg's filter syntax cannot take a Windows drive letter's colon unescaped.
  */
 import { navy } from "../components/site-theme.ts";
-import { type ClipDefinition, playedParts } from "./clip-definition.ts";
+import {
+  type ClipDefinition,
+  playedLength,
+  playedParts,
+} from "./clip-definition.ts";
 import { cardSeconds } from "./clip-subtitles.ts";
 
 /** Integrated loudness social platforms normalise to, in LUFS. */
@@ -36,6 +40,12 @@ function framingFilter(framing: ClipDefinition["framing"]): string {
   );
 }
 
+/** How long the picture fades in from black and out to the card. */
+const fadeSeconds = 0.4;
+
+/** How long the sound eases in, short so the first word is kept whole. */
+const soundInSeconds = 0.15;
+
 /** How long the sound fades out and in at each join, in seconds. */
 const joinFadeSeconds = 0.03;
 
@@ -64,7 +74,7 @@ function joinFilter(clip: ClipDefinition): string {
   });
   const joined = parts.map((_, i) => `[v${i}][a${i}]`).join("");
   return [
-    `[0:v]split=${n}${videoInputs}`,
+    `[0:v]${clip.sourceFrameRate === 25 ? "decimate=cycle=6," : ""}split=${n}${videoInputs}`,
     `[0:a]asplit=${n}${audioInputs}`,
     ...trims,
     `${joined}concat=n=${n}:v=1:a=1[joined][spoken]`,
@@ -73,13 +83,19 @@ function joinFilter(clip: ClipDefinition): string {
 
 /** ffmpeg's arguments to render a Clip. */
 export function renderArgs(clip: ClipDefinition, files: RenderFiles): string[] {
+  const fadeOutAt = seconds(playedLength(clip) - fadeSeconds);
+  const cardColour = `0x${navy.slice(1)}`;
   const graph = [
     joinFilter(clip),
     framingFilter(clip.framing),
-    "[framed]setsar=1,fps=30," +
-      `tpad=stop_mode=add:stop_duration=${cardSeconds}:color=0x${navy.slice(1)},` +
+    "[framed]setsar=1," +
+      `fade=t=in:d=${fadeSeconds},` +
+      `fade=t=out:st=${fadeOutAt}:d=${fadeSeconds}:color=${cardColour},` +
+      `tpad=stop_mode=add:stop_duration=${cardSeconds}:color=${cardColour},` +
       `subtitles=filename=${files.subtitles}:fontsdir=${files.fonts}[video]`,
     `[spoken]loudnorm=I=${targetLoudness}:TP=-1.5:LRA=11,aresample=48000,` +
+      `afade=t=in:d=${soundInSeconds},` +
+      `afade=t=out:st=${fadeOutAt}:d=${fadeSeconds},` +
       `apad=pad_dur=${cardSeconds}[audio]`,
   ].join(";");
 

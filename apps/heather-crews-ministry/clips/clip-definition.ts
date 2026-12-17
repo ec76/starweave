@@ -84,6 +84,9 @@ const clipSchema = z
     ]),
     // stretches inside the Clip left out of it, joined with a jump cut
     skips: z.array(z.object({ from: timestamp, to: timestamp })).default([]),
+    // set when the Recording was 25 frames a second and YouTube stored it at
+    // 30 by repeating every fifth frame; the render drops the repeats
+    sourceFrameRate: z.literal(25).optional(),
     hook: z.string().min(1).optional(),
     captions: z
       .array(z.object({ at: timestamp, text: z.string().min(1) }))

@@ -172,4 +172,13 @@ describe("skips", () => {
       }),
     ).toThrow(/"skipped" is in a skipped stretch/);
   });
+
+  it("reads the Recording's real frame rate when YouTube repeated frames", () => {
+    expect(
+      parseClipDefinition({ ...heroes, sourceFrameRate: 25 }).sourceFrameRate,
+    ).toBe(25);
+    expect(() =>
+      parseClipDefinition({ ...heroes, sourceFrameRate: 24 }),
+    ).toThrow();
+  });
 });

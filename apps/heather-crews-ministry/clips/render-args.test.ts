@@ -93,4 +93,22 @@ describe("renderArgs", () => {
     expect(graph).toContain("afade=t=out:st=9.97:d=0.03");
     expect(graph).toContain("concat=n=2:v=1:a=1");
   });
+
+  it("fades in from black and out to the closing card's navy", () => {
+    const graph = option(renderArgs(clip, files), "-filter_complex");
+
+    expect(graph).toContain("fade=t=in:d=0.4");
+    expect(graph).toContain("fade=t=out:st=29.6:d=0.4:color=0x0F1B33");
+    expect(graph).toContain("afade=t=in:d=0.15");
+    expect(graph).toContain("afade=t=out:st=29.6:d=0.4");
+  });
+
+  it("drops the frames YouTube repeated when the Recording was 25 frames a second", () => {
+    const repeated = renderArgs({ ...clip, sourceFrameRate: 25 }, files);
+
+    expect(option(repeated, "-filter_complex")).toContain("decimate=cycle=6");
+    expect(option(renderArgs(clip, files), "-filter_complex")).not.toContain(
+      "decimate",
+    );
+  });
 });
