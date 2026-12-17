@@ -41,6 +41,7 @@ function WorkItem({ work }: { work: Work }) {
           {work.title}
         </SiteAnchor>
       )}
+      <Typography sx={{ mt: 0.5 }}>{work.summary}</Typography>
       <Typography variant="body2" color="text.secondary">
         {outlet ? `${outlet} · ` : ""}
         <time dateTime={work.date}>{formatWorkDate(work.date)}</time>

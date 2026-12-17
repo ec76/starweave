@@ -37,6 +37,7 @@ function source(overrides: Partial<ContentSource> = {}): ContentSource {
           slug: "dissertation",
           title: "Spiritual Disciplines of Early Adventists",
           group: "dissertation",
+          summary: "A short summary.",
           date: "2016-02",
           outlet: "Digital Commons",
           url: "https://digitalcommons.example/139/",

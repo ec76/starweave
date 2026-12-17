@@ -88,6 +88,13 @@ speech but not change the meaning. Scripture she reads aloud is a **Scripture
 Passage**, never a Quote; Heather approves every Quote before it is shown.
 _Avoid_: Saying, excerpt, pull quote
 
+**Pull Quote**:
+A line from a republished **Work**, repeated in large type inside that same
+Work's page to draw the reader in. It is not a **Quote**: it needs no
+approval while it stays in its own Work, but showing it anywhere else on the
+site makes it a Quote, which Heather approves first.
+_Avoid_: Quote (for this), callout
+
 ## About Heather
 
 **Position**:

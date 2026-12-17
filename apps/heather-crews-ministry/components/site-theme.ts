@@ -10,6 +10,10 @@ export const deepNavy = "#0A1326";
 /** Set on <html> by the root layout from next/font (Outfit). */
 const fontFamily = "var(--font-outfit), system-ui, sans-serif";
 
+/** The serif that a republished Work's text is set in (Source Serif 4, set
+ * by its page from next/font). */
+export const serifFamily = "var(--font-serif), Georgia, serif";
+
 const headings = {
   fontWeight: 800,
   letterSpacing: "-0.02em",
