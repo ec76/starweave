@@ -85,9 +85,9 @@ could be built (#125); Heather should still confirm the blog post choice.
 
 ## Devotionals
 
-All 77 are in the Courthouse Road playlist
+All 76 are in the Courthouse Road playlist
 [Daily Devotional with Pastor Heather](https://www.youtube.com/playlist?list=PLGkb2YhYydTmtQC7XlmASJ9KvUK6WmR5G).
-Import the whole playlist; Eric believes it matches his raw files.
+Import the whole playlist except its one announcement video (the importer skips it); Eric believes it matches his raw files.
 
 ## Courthouse Road services, 2020–2021
 

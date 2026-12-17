@@ -306,7 +306,6 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
       domains attached in the Cloudflare dashboard (see `docs/development-guide.md`).
 - [x] **P10 `[either]` Next.js 16.5.1.** All three apps pin 16.5.1 on
       `codex/p10-next-16-5`. Full local validation passed.
-- [ ] **P11 `[either]` Optional: drop the announcement Devotional**
-      (`content/devotionals/how-to-continue-to-join-the-daily-devotionals-2021-05-03.json`)
-      and add a skip list to `operators/import-devotionals.ts` so a re-import does not
-      bring it back.
+- [x] **P11 `[either]` Drop the announcement Devotional.** Done 2026-12-17:
+      file removed; `skippedVideoIds` in `operators/import-devotionals.ts` keeps a
+      re-import from bringing it back.
