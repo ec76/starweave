@@ -11,11 +11,11 @@
  * Draft a Clip's definition from YouTube's automatic captions, then correct
  * its caption text and framing by hand:
  *
- *   npm run clip -- draft sermon heroes-solid-rock-2021 1:40 2:13
+ *   npm run clip:heather-crews-ministry -- draft sermon heroes-solid-rock-2021 1:40 2:13
  *
  * Render it to `.clips/renders/<name>.mp4`:
  *
- *   npm run clip -- render heroes-solid-rock-2021-1m40s
+ *   npm run clip:heather-crews-ministry -- render heroes-solid-rock-2021-1m40s
  *
  * Needs ffmpeg and yt-dlp on the PATH (winget install Gyan.FFmpeg yt-dlp.yt-dlp).
  */
@@ -25,12 +25,16 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   clipName,
+  clipSourceKinds,
+  type ClipSourceKind,
+  clipWarnings,
   parseClipDefinition,
   parseTimestamp,
 } from "../clips/clip-definition.ts";
 import { clipSubtitles, type ClosingCard } from "../clips/clip-subtitles.ts";
 import { draftCaptions } from "../clips/draft-captions.ts";
 import { renderArgs } from "../clips/render-args.ts";
+import { watchUrl } from "../components/recording-urls.ts";
 import { formatDate, formatLocation } from "../formatting/formatting.ts";
 
 const appFolder = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -43,12 +47,15 @@ const folders = {
   fonts: path.join(clipsFolder, "fonts"),
 };
 
-const sourceFolders = {
+const sourceFolders: Record<ClipSourceKind, string> = {
   sermon: "sermons",
   presentation: "presentations",
   interview: "interviews",
-} as const;
-type SourceKind = keyof typeof sourceFolders;
+};
+
+function isClipSourceKind(kind: string): kind is ClipSourceKind {
+  return (clipSourceKinds as readonly string[]).includes(kind);
+}
 
 const fontFiles = ["Outfit-Regular.ttf", "Outfit-Bold.ttf"];
 const fontUrl = (file: string) =>
@@ -66,7 +73,7 @@ function readJson<T>(file: string): T {
   return JSON.parse(readFileSync(file, "utf8")) as T;
 }
 
-function readSource(kind: SourceKind, slug: string): SourceContent {
+function readSource(kind: ClipSourceKind, slug: string): SourceContent {
   const file = path.join(contentFolder, sourceFolders[kind], `${slug}.json`);
   if (!existsSync(file)) throw new Error(`No ${kind} named ${slug}`);
   return readJson<SourceContent>(file);
@@ -87,7 +94,7 @@ function run(tool: string, args: string[], cwd = clipsFolder) {
 }
 
 function youtubeUrl(videoId: string) {
-  return `https://www.youtube.com/watch?v=${videoId}`;
+  return watchUrl({ platform: "youtube", videoId, language: "en" });
 }
 
 /** YouTube's automatic English captions for a Recording, downloaded once. */
@@ -142,7 +149,7 @@ async function ensureFonts() {
   }
 }
 
-function closingCard(kind: SourceKind, slug: string): ClosingCard {
+function closingCard(kind: ClipSourceKind, slug: string): ClosingCard {
   const source = readSource(kind, slug);
   const where = source.location
     ? formatLocation(
@@ -158,13 +165,12 @@ function closingCard(kind: SourceKind, slug: string): ClosingCard {
 }
 
 function draft(kind: string, slug: string, startText: string, endText: string) {
-  if (!(kind in sourceFolders)) {
+  if (!isClipSourceKind(kind)) {
     throw new Error(
-      `The source kind must be one of ${Object.keys(sourceFolders).join(", ")}`,
+      `The source kind must be one of ${clipSourceKinds.join(", ")}`,
     );
   }
-  const sourceKind = kind as SourceKind;
-  const recording = readSource(sourceKind, slug).recordings?.find(
+  const recording = readSource(kind, slug).recordings?.find(
     (item) => item.platform === "youtube",
   );
   if (!recording) throw new Error(`${slug} has no YouTube Recording`);
@@ -177,7 +183,7 @@ function draft(kind: string, slug: string, startText: string, endText: string) {
     throw new Error(`${name} already has a definition; edit it instead`);
 
   const definition = {
-    source: { kind: sourceKind, slug },
+    source: { kind, slug },
     videoId: recording.videoId,
     start: startText,
     end: endText,
@@ -196,6 +202,7 @@ async function render(name: string) {
   const file = path.join(folders.definitions, `${name}.json`);
   if (!existsSync(file)) throw new Error(`No Clip definition named ${name}`);
   const clip = parseClipDefinition(readJson<unknown>(file));
+  for (const warning of clipWarnings(clip)) console.warn(`Warning: ${warning}`);
   requireTool("ffmpeg");
   await ensureFonts();
 
@@ -224,6 +231,7 @@ async function main(args: string[]) {
     mkdirSync(folder, { recursive: true });
   const [command, ...rest] = args;
   const [kind, slug, start, end] = rest;
+  const [name] = rest;
   if (
     command === "draft" &&
     kind &&
@@ -233,12 +241,12 @@ async function main(args: string[]) {
     rest.length === 4
   ) {
     draft(kind, slug, start, end);
-  } else if (command === "render" && kind && rest.length === 1) {
-    await render(kind);
+  } else if (command === "render" && name && rest.length === 1) {
+    await render(name);
   } else {
     throw new Error(
-      "Usage: npm run clip -- draft <sermon|presentation|interview> <slug> <start> <end>\n" +
-        "       npm run clip -- render <clip name>",
+      "Usage: npm run clip:heather-crews-ministry -- draft <sermon|presentation|interview> <slug> <start> <end>\n" +
+        "       npm run clip:heather-crews-ministry -- render <clip name>",
     );
   }
 }

@@ -23,8 +23,8 @@ const headings = {
 /** A lighter navy for panels and cards that sit on the navy page. */
 export const panelNavy = "#18284A";
 /** Light text and the light red used for hovered links on navy. */
-const mist = "#C9D0DE";
-const lightRed = "#FF9AA6";
+export const mist = "#C9D0DE";
+export const lightRed = "#FF9AA6";
 
 type Tone = "navy" | "white";
 

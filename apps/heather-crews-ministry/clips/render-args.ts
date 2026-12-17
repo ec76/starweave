@@ -5,6 +5,7 @@
  * all of it. Paths are relative to the folder ffmpeg runs in, because
  * ffmpeg's filter syntax cannot take a Windows drive letter's colon unescaped.
  */
+import { navy } from "../components/site-theme.ts";
 import type { ClipDefinition } from "./clip-definition.ts";
 import { cardSeconds } from "./clip-subtitles.ts";
 
@@ -40,7 +41,7 @@ export function renderArgs(clip: ClipDefinition, files: RenderFiles): string[] {
   const graph = [
     framingFilter(clip.framing),
     "[framed]setsar=1,fps=30," +
-      `tpad=stop_mode=add:stop_duration=${cardSeconds}:color=0x0F1B33,` +
+      `tpad=stop_mode=add:stop_duration=${cardSeconds}:color=0x${navy.slice(1)},` +
       `subtitles=filename=${files.subtitles}:fontsdir=${files.fonts}[video]`,
     `[0:a]loudnorm=I=${targetLoudness}:TP=-1.5:LRA=11,aresample=48000,` +
       `apad=pad_dur=${cardSeconds}[audio]`,

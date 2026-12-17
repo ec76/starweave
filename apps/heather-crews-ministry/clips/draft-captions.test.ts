@@ -57,4 +57,19 @@ describe("draftCaptions", () => {
       { at: "1:40", text: "inside too" },
     ]);
   });
+
+  it("starts a new line before one grows too long for two lines", () => {
+    const words: Array<[number, string]> = [
+      "unquestionably extraordinary encouragements throughout Deuteronomy".split(
+        " ",
+      ),
+    ]
+      .flat()
+      .map((word, index) => [100_000 + index * 300, ` ${word}`]);
+
+    expect(draftCaptions(youtubeCaptions(words), 100, 110)).toEqual([
+      { at: "1:40", text: "unquestionably extraordinary" },
+      { at: "1:40.6", text: "encouragements throughout Deuteronomy" },
+    ]);
+  });
 });

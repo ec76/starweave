@@ -7,8 +7,18 @@
  */
 import { z } from "zod";
 
-/** The longest Clip the platforms we post to show in full. */
+/** What a Clip can be cut from. */
+export const clipSourceKinds = ["sermon", "presentation", "interview"] as const;
+export type ClipSourceKind = (typeof clipSourceKinds)[number];
+
+/** A Clip runs 30 to 60 seconds; up to 90 is allowed, with a warning, so one
+ * strong moment is not refused over a few seconds. */
+export const shortestClipSeconds = 30;
+export const aimedClipSeconds = 60;
 export const longestClipSeconds = 90;
+
+/** The most characters one caption shows, so it stays within two lines. */
+export const longestCaptionCharacters = 42;
 
 const timestampPattern = /^(?:(\d+):)?(\d{1,2}):(\d{2}(?:\.\d+)?)$/;
 
@@ -60,7 +70,7 @@ const timestamp = z.string().transform((text, context) => {
 const clipSchema = z
   .object({
     source: z.object({
-      kind: z.enum(["sermon", "presentation", "interview"]),
+      kind: z.enum(clipSourceKinds),
       slug: z.string().min(1),
     }),
     videoId: z.string().min(1),
@@ -86,6 +96,12 @@ const clipSchema = z
       });
       return;
     }
+    if (clip.end - clip.start < shortestClipSeconds) {
+      context.addIssue({
+        code: "custom",
+        message: `The Clip is shorter than ${shortestClipSeconds} seconds`,
+      });
+    }
     if (clip.end - clip.start > longestClipSeconds) {
       context.addIssue({
         code: "custom",
@@ -93,6 +109,12 @@ const clipSchema = z
       });
     }
     for (const caption of clip.captions) {
+      if (caption.text.length > longestCaptionCharacters) {
+        context.addIssue({
+          code: "custom",
+          message: `The caption "${caption.text}" is too long for two lines; split it`,
+        });
+      }
       if (caption.at < clip.start || caption.at >= clip.end) {
         context.addIssue({
           code: "custom",
@@ -118,4 +140,14 @@ export function parseClipDefinition(data: unknown): ClipDefinition {
     ...result.data,
     captions: [...result.data.captions].sort((a, b) => a.at - b.at),
   };
+}
+
+/** Things worth fixing in a valid Clip that do not stop it rendering. */
+export function clipWarnings(clip: ClipDefinition): string[] {
+  const seconds = Math.round(clip.end - clip.start);
+  return seconds > aimedClipSeconds
+    ? [
+        `The Clip runs ${seconds} seconds; aim for ${shortestClipSeconds} to ${aimedClipSeconds}`,
+      ]
+    : [];
 }

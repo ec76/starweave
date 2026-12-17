@@ -542,6 +542,15 @@ stripping (no build step).
   machine with `npm run import-devotionals:heather-crews-ministry`, then review
   and commit the new files. It needs no API key and skips videos already
   imported, so running it again only adds new ones.
+- `make-clip.ts` cuts a Clip (see the app's `GLOSSARY.md`) for social media
+  from a YouTube Recording, on a maintainer's machine only. It needs `ffmpeg`
+  and `yt-dlp` on the PATH (`winget install Gyan.FFmpeg yt-dlp.yt-dlp`).
+  `npm run clip:heather-crews-ministry -- draft sermon <slug> <start> <end>`
+  writes a definition from YouTube's automatic captions to correct by hand;
+  `npm run clip:heather-crews-ministry -- render <clip name>` renders a
+  1080 x 1920 video with burned-in captions, an optional hook and a closing
+  card. Sources, definitions, renders and the Outfit font stay in the
+  untracked `.clips/` folder; nothing it makes is committed.
 
 ## Continuous integration
 

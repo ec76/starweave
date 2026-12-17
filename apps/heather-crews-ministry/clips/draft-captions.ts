@@ -3,7 +3,10 @@
  * json3 file yt-dlp downloads). The text is often wrong on names and
  * Scripture, so the draft is always corrected by hand before rendering.
  */
-import { formatTimestamp } from "./clip-definition.ts";
+import {
+  formatTimestamp,
+  longestCaptionCharacters,
+} from "./clip-definition.ts";
 
 /** The most words one caption line shows. */
 export const wordsPerLine = 6;
@@ -31,6 +34,10 @@ function timedWords(captions: YoutubeCaptions): Word[] {
   );
 }
 
+function lineLength(words: Word[]): number {
+  return words.map((word) => word.text).join(" ").length;
+}
+
 /** Caption lines for the words spoken from `start` up to `end` seconds. */
 export function draftCaptions(
   captions: unknown,
@@ -47,6 +54,7 @@ export function draftCaptions(
     if (
       !current ||
       current.length >= wordsPerLine ||
+      lineLength([...current, word]) > longestCaptionCharacters ||
       (previous && word.at - previous.at >= pauseSeconds)
     ) {
       lines.push([word]);

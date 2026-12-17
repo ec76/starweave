@@ -4,6 +4,11 @@
  * card shown over the plain navy frames added after the Clip. Times are
  * seconds from the Clip's start; the frame is 1080 by 1920.
  */
+import {
+  lightRed as siteLightRed,
+  mist as siteMist,
+  navy as siteNavy,
+} from "../components/site-theme.ts";
 import { siteOrigin } from "../site.ts";
 import type { ClipDefinition } from "./clip-definition.ts";
 
@@ -25,9 +30,9 @@ function assColour(hex: string): string {
 }
 
 const white = assColour("#FFFFFF");
-const navy = assColour("#0F1B33");
-const mist = assColour("#C9D0DE");
-const lightRed = assColour("#FF9AA6");
+const navy = assColour(siteNavy);
+const mist = assColour(siteMist);
+const lightRed = assColour(siteLightRed);
 
 function assTime(seconds: number): string {
   const centiseconds = Math.round(seconds * 100);

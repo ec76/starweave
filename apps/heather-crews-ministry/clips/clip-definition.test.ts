@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clipName, parseClipDefinition } from "./clip-definition";
+import { clipName, clipWarnings, parseClipDefinition } from "./clip-definition";
 
 describe("clipName", () => {
   it("is the source's slug and where the Clip starts", () => {
@@ -52,6 +52,26 @@ describe("parseClipDefinition", () => {
     ).toThrow(/ends before it starts/);
   });
 
+  it("refuses a Clip shorter than 30 seconds", () => {
+    expect(() => parseClipDefinition({ ...heroes, end: "2:05" })).toThrow(
+      /shorter than 30 seconds/,
+    );
+  });
+
+  it("refuses a caption too long to fit on two lines", () => {
+    expect(() =>
+      parseClipDefinition({
+        ...heroes,
+        captions: [
+          {
+            at: "1:40",
+            text: "he makes mistake after mistake after mistake and yet we look",
+          },
+        ],
+      }),
+    ).toThrow(/too long for two lines/);
+  });
+
   it("refuses a Clip longer than 90 seconds", () => {
     expect(() => parseClipDefinition({ ...heroes, end: "3:20" })).toThrow(
       /longer than 90 seconds/,
@@ -69,5 +89,17 @@ describe("parseClipDefinition", () => {
 
   it("refuses a time that is not minutes and seconds", () => {
     expect(() => parseClipDefinition({ ...heroes, start: "100" })).toThrow();
+  });
+});
+
+describe("clipWarnings", () => {
+  it("warns when a Clip runs past a minute", () => {
+    expect(
+      clipWarnings(parseClipDefinition({ ...heroes, end: "2:55" })),
+    ).toEqual(["The Clip runs 75 seconds; aim for 30 to 60"]);
+  });
+
+  it("has nothing to say about a Clip of 30 to 60 seconds", () => {
+    expect(clipWarnings(parseClipDefinition(heroes))).toEqual([]);
   });
 });
