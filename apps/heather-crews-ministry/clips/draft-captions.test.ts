@@ -44,6 +44,18 @@ describe("draftCaptions", () => {
     ]);
   });
 
+  it("keeps a word's time to the millisecond, so one just before the end stays inside the Clip", () => {
+    const words: Array<[number, string]> = [
+      [100_000, "Amen"],
+      [139_987, " amen"],
+    ];
+
+    expect(draftCaptions(youtubeCaptions(words), 100, 140)).toEqual([
+      { at: "1:40", text: "Amen" },
+      { at: "2:19.987", text: "amen" },
+    ]);
+  });
+
   it("leaves out words before and after the Clip, and music cues", () => {
     const words: Array<[number, string]> = [
       [99_000, "before"],

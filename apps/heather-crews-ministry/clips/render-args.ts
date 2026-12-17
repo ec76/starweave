@@ -25,7 +25,8 @@ export type RenderFiles = {
 };
 
 /** The crop's centre, 0 to 1 across the frame, as an ffmpeg expression of
- * the played time t: the same easing as cropCentreAt. */
+ * the played time t, holding before the first point and after the last,
+ * and easing in and out between them like a camera pan. */
 function centreExpression(clip: ClipDefinition): string {
   const points = cropPoints(clip);
   let expression = String(points.at(-1)!.centre);

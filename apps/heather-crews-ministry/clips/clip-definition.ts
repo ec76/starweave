@@ -49,15 +49,18 @@ export function parseTimestamp(text: string): number {
   return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
 }
 
-/** "1:40.2" for 100.2 seconds; the inverse of parseTimestamp. */
+/** "1:40.2" for 100.2 seconds, to the millisecond; the inverse of
+ * parseTimestamp. */
 export function formatTimestamp(totalSeconds: number): string {
-  const tenths = Math.round(totalSeconds * 10);
-  const hours = Math.floor(tenths / 36000);
-  const minutes = Math.floor((tenths % 36000) / 600);
-  const seconds = (tenths % 600) / 10;
-  const secondsText = seconds
-    .toFixed(seconds % 1 === 0 ? 0 : 1)
-    .padStart(seconds % 1 === 0 ? 2 : 4, "0");
+  const milliseconds = Math.round(totalSeconds * 1000);
+  const hours = Math.floor(milliseconds / 3_600_000);
+  const minutes = Math.floor((milliseconds % 3_600_000) / 60_000);
+  const seconds = Math.floor((milliseconds % 60_000) / 1000);
+  const fraction = String(milliseconds % 1000)
+    .padStart(3, "0")
+    .replace(/0+$/, "");
+  const secondsText =
+    String(seconds).padStart(2, "0") + (fraction ? `.${fraction}` : "");
   return hours > 0
     ? `${hours}:${String(minutes).padStart(2, "0")}:${secondsText}`
     : `${minutes}:${secondsText}`;
@@ -86,124 +89,146 @@ const timestamp = z.string().transform((text, context) => {
   }
 });
 
-const clipSchema = z
-  .object({
-    source: z.object({
-      kind: z.enum(clipSourceKinds),
-      slug: z.string().min(1),
-    }),
-    videoId: z.string().min(1),
-    start: timestamp,
-    end: timestamp,
-    framing: z.discriminatedUnion("kind", [
-      // centre: where the vertical crop sits across the wide frame, 0 to 1
-      z.object({ kind: z.literal("crop"), centre: z.number().min(0).max(1) }),
-      // the whole wide frame over a blurred copy of itself
-      z.object({ kind: z.literal("blur") }),
-      // a crop that glides to each point's centre by its time, easing in and
-      // out like a camera pan, and holds between them
-      z.object({
-        kind: z.literal("follow"),
-        points: z
-          .array(z.object({ at: timestamp, centre: z.number().min(0).max(1) }))
-          .min(2),
+/** A draft leaves out the checks its hand edits are for: its length, which
+ * skips shorten, and captions that start together, which get split or
+ * moved apart. */
+const clipSchema = (draft: boolean) =>
+  z
+    .object({
+      source: z.object({
+        kind: z.enum(clipSourceKinds),
+        slug: z.string().min(1),
       }),
-    ]),
-    // stretches inside the Clip left out of it, joined with a jump cut
-    skips: z.array(z.object({ from: timestamp, to: timestamp })).default([]),
-    // set when the Recording was 25 frames a second and YouTube stored it at
-    // 30 by repeating every fifth frame; the render drops the repeats
-    sourceFrameRate: z.literal(25).optional(),
-    hook: z.string().min(1).optional(),
-    // her own words from the Clip, shown on the closing card
-    closingQuote: z
-      .string()
-      .min(1, "Choose the closing quote: a line she says in this Clip"),
-    captions: z
-      .array(z.object({ at: timestamp, text: z.string().min(1) }))
-      .min(1),
-    approval: z.enum(["pending", "approved", "declined"]),
-  })
-  .superRefine((clip, context) => {
-    if (clip.end <= clip.start) {
-      context.addIssue({
-        code: "custom",
-        message: "The Clip ends before it starts",
-      });
-      return;
-    }
-    if (clip.framing.kind === "follow") {
-      const times = clip.framing.points.map((point) => point.at);
-      if (times.some((at, index) => index > 0 && at <= times[index - 1]!)) {
+      videoId: z.string().min(1),
+      start: timestamp,
+      end: timestamp,
+      framing: z.discriminatedUnion("kind", [
+        // centre: where the vertical crop sits across the wide frame, 0 to 1
+        z.object({ kind: z.literal("crop"), centre: z.number().min(0).max(1) }),
+        // the whole wide frame over a blurred copy of itself
+        z.object({ kind: z.literal("blur") }),
+        // a crop that glides to each point's centre by its time, easing in and
+        // out like a camera pan, and holds between them
+        z.object({
+          kind: z.literal("follow"),
+          points: z
+            .array(
+              z.object({ at: timestamp, centre: z.number().min(0).max(1) }),
+            )
+            .min(2),
+        }),
+      ]),
+      // stretches inside the Clip left out of it, joined with a jump cut
+      skips: z.array(z.object({ from: timestamp, to: timestamp })).default([]),
+      // set when the Recording was 25 frames a second and YouTube stored it at
+      // 30 by repeating every fifth frame; the render drops the repeats
+      sourceFrameRate: z.literal(25).optional(),
+      hook: z.string().min(1).optional(),
+      // her own words from the Clip, shown on the closing card
+      closingQuote: z
+        .string()
+        .min(1, "Choose the closing quote: a line she says in this Clip"),
+      captions: z
+        .array(z.object({ at: timestamp, text: z.string().min(1) }))
+        .min(1),
+      approval: z.enum(["pending", "approved", "declined"]),
+    })
+    .superRefine((clip, context) => {
+      if (clip.end <= clip.start) {
         context.addIssue({
           code: "custom",
-          message: "The follow points must be in order of time",
+          message: "The Clip ends before it starts",
         });
+        return;
       }
-    }
-    const skips = sortedSkips(clip.skips);
-    for (const [index, skip] of skips.entries()) {
-      if (skip.to <= skip.from) {
+      if (clip.framing.kind === "follow") {
+        const times = clip.framing.points.map((point) => point.at);
+        if (times.some((at, index) => index > 0 && at <= times[index - 1]!)) {
+          context.addIssue({
+            code: "custom",
+            message: "The follow points must be in order of time",
+          });
+        }
+      }
+      const skips = sortedSkips(clip.skips);
+      for (const [index, skip] of skips.entries()) {
+        if (skip.to <= skip.from) {
+          context.addIssue({
+            code: "custom",
+            message: "A skip ends before it starts",
+          });
+        }
+        if (skip.from <= clip.start || skip.to >= clip.end) {
+          context.addIssue({
+            code: "custom",
+            message: "A skip is outside the Clip",
+          });
+        }
+        const previous = skips[index - 1];
+        if (previous && skip.from < previous.to) {
+          context.addIssue({ code: "custom", message: "Two skips overlap" });
+        }
+      }
+      const length = playedLength({ ...clip, skips });
+      if (length < shortestClipSeconds) {
         context.addIssue({
           code: "custom",
-          message: "A skip ends before it starts",
+          message: `The Clip is shorter than ${shortestClipSeconds} seconds`,
         });
       }
-      if (skip.from <= clip.start || skip.to >= clip.end) {
+      if (!draft && length > longestClipSeconds) {
         context.addIssue({
           code: "custom",
-          message: "A skip is outside the Clip",
+          message: `The Clip is longer than ${longestClipSeconds} seconds`,
         });
       }
-      const previous = skips[index - 1];
-      if (previous && skip.from < previous.to) {
-        context.addIssue({ code: "custom", message: "Two skips overlap" });
-      }
-    }
-    const length = playedLength({ ...clip, skips });
-    if (length < shortestClipSeconds) {
-      context.addIssue({
-        code: "custom",
-        message: `The Clip is shorter than ${shortestClipSeconds} seconds`,
-      });
-    }
-    if (length > longestClipSeconds) {
-      context.addIssue({
-        code: "custom",
-        message: `The Clip is longer than ${longestClipSeconds} seconds`,
-      });
-    }
-    if (clip.closingQuote.length > longestClosingQuoteCharacters) {
-      context.addIssue({
-        code: "custom",
-        message: `The closing quote is too long for the card (${longestClosingQuoteCharacters} characters at most)`,
-      });
-    }
-    for (const caption of clip.captions) {
-      if (caption.text.length > longestCaptionCharacters) {
+      if (clip.closingQuote.length > longestClosingQuoteCharacters) {
         context.addIssue({
           code: "custom",
-          message: `The caption "${caption.text}" is too long for two lines; split it`,
+          message: `The closing quote is too long for the card (${longestClosingQuoteCharacters} characters at most)`,
         });
       }
-      if (caption.at < clip.start || caption.at >= clip.end) {
-        context.addIssue({
-          code: "custom",
-          message: `The caption "${caption.text}" is outside the Clip`,
-        });
+      for (const caption of clip.captions) {
+        if (caption.text.length > longestCaptionCharacters) {
+          context.addIssue({
+            code: "custom",
+            message: `The caption "${caption.text}" is too long for two lines; split it`,
+          });
+        }
+        if (caption.at < clip.start || caption.at >= clip.end) {
+          context.addIssue({
+            code: "custom",
+            message: `The caption "${caption.text}" is outside the Clip`,
+          });
+        }
+        if (
+          skips.some((skip) => caption.at >= skip.from && caption.at < skip.to)
+        ) {
+          context.addIssue({
+            code: "custom",
+            message: `The caption "${caption.text}" is in a skipped stretch`,
+          });
+        }
       }
-      if (
-        skips.some((skip) => caption.at >= skip.from && caption.at < skip.to)
-      ) {
-        context.addIssue({
-          code: "custom",
-          message: `The caption "${caption.text}" is in a skipped stretch`,
-        });
+      // each caption shows until the next starts, at the subtitle file's
+      // hundredths of a second, so two that start together lose the first
+      if (draft) return;
+      const played = { ...clip, skips };
+      const captions = [...clip.captions].sort((a, b) => a.at - b.at);
+      for (const [index, caption] of captions.entries()) {
+        const until = captions[index + 1]?.at ?? clip.end;
+        const hundredths = (at: number) =>
+          Math.round(playedTime(played, at) * 100);
+        if (hundredths(caption.at) >= hundredths(until)) {
+          context.addIssue({
+            code: "custom",
+            message: `The caption "${caption.text}" shows for no time; move the next one later or join them`,
+          });
+        }
       }
-    }
-  });
+    });
 
-export type ClipDefinition = z.infer<typeof clipSchema>;
+export type ClipDefinition = z.infer<ReturnType<typeof clipSchema>>;
 
 /** A stretch of the Recording, in seconds. */
 export type Stretch = { from: number; to: number };
@@ -242,8 +267,11 @@ export type Caption = ClipDefinition["captions"][number];
 
 /** A Clip definition read from its JSON, with times in seconds; throws a
  * message naming every problem when the JSON is not a valid Clip. */
-export function parseClipDefinition(data: unknown): ClipDefinition {
-  const result = clipSchema.safeParse(data);
+export function parseClipDefinition(
+  data: unknown,
+  { draft = false }: { draft?: boolean } = {},
+): ClipDefinition {
+  const result = clipSchema(draft).safeParse(data);
   if (!result.success) {
     throw new Error(
       result.error.issues.map((issue) => issue.message).join("; "),
@@ -278,22 +306,4 @@ export function cropPoints(clip: ClipDefinition): CropPoint[] {
     at: playedTime(clip, point.at),
     centre: point.centre,
   }));
-}
-
-/** How far across the wide frame, 0 to 1, the crop is centred at a moment
- * of the played Clip. Between follow points it eases in and out. */
-export function cropCentreAt(clip: ClipDefinition, played: number): number {
-  const points = cropPoints(clip);
-  const first = points[0]!;
-  if (played <= first.at) return first.centre;
-  for (let index = 1; index < points.length; index++) {
-    const from = points[index - 1]!;
-    const to = points[index]!;
-    if (played < to.at) {
-      const progress = (played - from.at) / (to.at - from.at);
-      const eased = (1 - Math.cos(Math.PI * progress)) / 2;
-      return from.centre + (to.centre - from.centre) * eased;
-    }
-  }
-  return points.at(-1)!.centre;
 }

@@ -174,12 +174,19 @@ function draft(kind: string, slug: string, startText: string, endText: string) {
     closingQuote: "",
     approval: "pending",
   };
-  // the closing quote is chosen by hand; check everything else now
-  parseClipDefinition({ ...definition, closingQuote: "to be chosen" });
+  // the closing quote is chosen by hand; check everything else a draft can
+  // already get right now, and list what the hand edits still need to fix
+  const chosen = { ...definition, closingQuote: "to be chosen" };
+  parseClipDefinition(chosen, { draft: true });
   writeFileSync(file, `${JSON.stringify(definition, null, 2)}\n`);
   console.log(
     `Drafted ${path.relative(appFolder, file)}: correct its captions, framing, hook and skips, choose its closing quote, then render ${name}`,
   );
+  try {
+    parseClipDefinition(chosen);
+  } catch (error) {
+    console.warn(`Before rendering: ${(error as Error).message}`);
+  }
 }
 
 async function render(name: string) {

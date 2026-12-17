@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseClipDefinition } from "./clip-definition";
 import { renderArgs } from "./render-args";
 
-const clip = parseClipDefinition({
+const clipData = {
   source: { kind: "sermon", slug: "heroes-solid-rock-2021" },
   videoId: "Ep6UMExc-fI",
   start: "1:40",
@@ -11,7 +11,9 @@ const clip = parseClipDefinition({
   captions: [{ at: "1:40", text: "I'm going to start with a confession" }],
   closingQuote: "The victory belongs to God.",
   approval: "pending",
-});
+};
+
+const clip = parseClipDefinition(clipData);
 
 const files = {
   source: "sources/Ep6UMExc-fI.mp4",
@@ -43,6 +45,58 @@ describe("renderArgs", () => {
     expect(graph).toContain(
       "crop=1080:1920:x='max(0,min(iw-1080,iw*(0.3)-540))'",
     );
+  });
+
+  describe("a crop that follows her", () => {
+    const following = parseClipDefinition({
+      ...clipData,
+      framing: {
+        kind: "follow",
+        points: [
+          { at: "1:45", centre: 0.4 },
+          { at: "1:55", centre: 0.6 },
+        ],
+      },
+    });
+
+    /** The crop's centre at played time t, by evaluating the expression
+     * ffmpeg is given (if, lt, cos and PI as ffmpeg defines them). */
+    function centreAt(t: number): number {
+      const graph = option(renderArgs(following, files), "-filter_complex");
+      const expression = /iw\*\((.*)\)-540\)\)'/.exec(graph ?? "")?.[1];
+      if (!expression) throw new Error("No crop expression in the graph");
+      const evaluate = new Function(
+        "t",
+        "iff",
+        "lt",
+        "cos",
+        "PI",
+        `return ${expression.replace(/\bif\(/g, "iff(")};`,
+      );
+      return evaluate(
+        t,
+        (condition: number, then: number, otherwise: number) =>
+          condition ? then : otherwise,
+        (a: number, b: number) => (a < b ? 1 : 0),
+        Math.cos,
+        Math.PI,
+      ) as number;
+    }
+
+    it("holds the first centre until the first point", () => {
+      expect(centreAt(0)).toBe(0.4);
+      expect(centreAt(5)).toBeCloseTo(0.4);
+    });
+
+    it("glides between points, easing in and out", () => {
+      expect(centreAt(7)).toBeCloseTo(0.4191, 3);
+      expect(centreAt(10)).toBeCloseTo(0.5);
+    });
+
+    it("holds the last centre after the last point", () => {
+      expect(centreAt(15)).toBe(0.6);
+      expect(centreAt(30)).toBe(0.6);
+    });
   });
 
   it("can instead show the whole frame over a blurred copy", () => {

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   clipName,
   clipWarnings,
-  cropCentreAt,
   parseClipDefinition,
   playedLength,
   playedParts,
@@ -86,6 +85,29 @@ describe("parseClipDefinition", () => {
     expect(() => parseClipDefinition({ ...heroes, end: "3:20" })).toThrow(
       /longer than 90 seconds/,
     );
+  });
+
+  it("lets a draft run long or have captions that start together, since skips and hand edits fix them before rendering", () => {
+    const draft = {
+      ...heroes,
+      end: "3:20",
+      captions: [
+        { at: "1:41", text: "one two three four five six" },
+        { at: "1:41", text: "seven" },
+      ],
+    };
+
+    expect(parseClipDefinition(draft, { draft: true }).end).toBe(200);
+    expect(() => parseClipDefinition(draft)).toThrow(/longer than 90/);
+  });
+
+  it("still refuses a draft that ends before it starts", () => {
+    expect(() =>
+      parseClipDefinition(
+        { ...heroes, start: "2:13", end: "1:40" },
+        { draft: true },
+      ),
+    ).toThrow(/ends before it starts/);
   });
 
   it("refuses a closing quote too long for the card", () => {
@@ -186,6 +208,18 @@ describe("skips", () => {
     ).toThrow(/"skipped" is in a skipped stretch/);
   });
 
+  it("refuses a caption that would show for no time", () => {
+    expect(() =>
+      parseClipDefinition({
+        ...heroes,
+        captions: [
+          { at: "1:41", text: "one two three four five six" },
+          { at: "1:41.004", text: "seven" },
+        ],
+      }),
+    ).toThrow(/"one two three four five six" shows for no time/);
+  });
+
   it("reads the Recording's real frame rate when YouTube repeated frames", () => {
     expect(
       parseClipDefinition({ ...heroes, sourceFrameRate: 25 }).sourceFrameRate,
@@ -224,37 +258,7 @@ describe("closingQuote", () => {
   });
 });
 
-describe("cropCentreAt", () => {
-  const following = parseClipDefinition({
-    ...heroes,
-    framing: {
-      kind: "follow",
-      points: [
-        { at: "1:45", centre: 0.4 },
-        { at: "1:55", centre: 0.6 },
-      ],
-    },
-  });
-
-  it("holds the first centre until the first point", () => {
-    expect(cropCentreAt(following, 0)).toBe(0.4);
-    expect(cropCentreAt(following, 5)).toBe(0.4);
-  });
-
-  it("glides between points, easing in and out", () => {
-    expect(cropCentreAt(following, 10)).toBeCloseTo(0.5);
-    expect(cropCentreAt(following, 7)).toBeCloseTo(0.4191, 3);
-  });
-
-  it("holds the last centre after the last point", () => {
-    expect(cropCentreAt(following, 15)).toBe(0.6);
-    expect(cropCentreAt(following, 30)).toBe(0.6);
-  });
-
-  it("is the fixed centre of a crop", () => {
-    expect(cropCentreAt(parseClipDefinition(heroes), 12)).toBe(0.5);
-  });
-
+describe("follow framing", () => {
   it("refuses follow points out of order", () => {
     expect(() =>
       parseClipDefinition({

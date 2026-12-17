@@ -546,7 +546,9 @@ stripping (no build step).
   from a YouTube Recording, on a maintainer's machine only. It needs `ffmpeg`
   and `yt-dlp` on the PATH (`winget install Gyan.FFmpeg yt-dlp.yt-dlp`).
   `npm run clip:heather-crews-ministry -- draft sermon <slug> <start> <end>`
-  writes a definition from YouTube's automatic captions to correct by hand
+  writes a definition from YouTube's automatic captions, and lists what
+  must change before it renders (such as a length over 90 seconds or two
+  captions that start together), to correct by hand
   (captions; framing as a fixed `crop`, a `follow` crop that glides between
   points, or `blur`; hook; the `closingQuote` for the card; `skips` to leave
   stretches out; and
