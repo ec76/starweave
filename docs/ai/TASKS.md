@@ -322,10 +322,12 @@ Design agreed 2026-12-09 (PR #116). Vocabulary in
 - [x] **P13 `[claude]` Four articles and article pages.** Merged in #145
       (2026-12-17): 20 Years In, Visitation, Preaching Online, Quitting; Work
       `summary`; photos in Work text; paper-sheet pages with Pull Quotes.
-- [ ] **P14 `[owner]` "Prayer and Fellowship on Zoom".** Ask Heather to answer
-      question 3 (or drop it) and send the Zoom picture; then Claude adds it to
-      `content/works/` like the #145 articles.
+- [x] **P14 `[owner]` "Prayer and Fellowship on Zoom".** Merged in #149
+      (2026-12-17): question 3 dropped, Zoom photo added; a lone landscape
+      photo in a Work spans the column uncropped.
 - [ ] **P15 `[owner]` Article checks with Heather.** In `content/works/`: the
-      typo fixes listed in #145, estimated dates (2019, 2020, 2022), the six
-      `summary` lines and the five Pull Quotes (`> >` lines); the "VL
-      Expressions" credit in `content/photos/twenty-years-in.json`.
+      typo fixes listed in #145 and #149 ("organic" for "organize" is a guess),
+      estimated dates (2019, 2020, 2022; the Zoom article's 2020-03 comes from
+      its photo), the seven `summary` lines and the six Pull Quotes (`> >`
+      lines); the "VL Expressions" credit in `content/photos/twenty-years-in.json`;
+      that the people in `content/photos/zoom-hangout.jpg` are fine to show.
