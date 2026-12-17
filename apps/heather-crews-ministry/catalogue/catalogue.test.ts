@@ -918,6 +918,7 @@ describe("content catalogue", () => {
         slug: "spiritual-disciplines-of-early-adventists",
         title: "Spiritual Disciplines of Early Adventists",
         group: "dissertation",
+        summary: "A short summary.",
         date: "2016-02",
         outlet: "Digital Commons @ George Fox University",
         url: "https://digitalcommons.georgefox.edu/dmin/139/",
@@ -946,6 +947,7 @@ describe("content catalogue", () => {
         slug: "pray-the-scriptures",
         title: "Pray the Scriptures",
         group: "writing",
+        summary: "A short summary.",
         date: "2017-02-01",
         text: "pray-the-scriptures.md",
       },
@@ -966,6 +968,123 @@ describe("content catalogue", () => {
       expect(catalogue.work("pray-the-scriptures")?.source).toEqual({
         kind: "republished",
         markdown: "Choose a passage and let it live in your life.\n",
+        photos: [],
+        readingMinutes: 1,
+      });
+    });
+
+    it("gives a republished Work's reading time at 200 words a minute, rounded up", () => {
+      const catalogue = createCatalogue(
+        source({
+          works: [prayTheScriptures],
+          workTexts: [
+            {
+              ...prayTheScripturesText,
+              text: `## 1. Pray\n\n${"word ".repeat(399)}\n\n![1999](photo:start-of-ministry)\n`,
+            },
+          ],
+          photos: [startOfMinistry],
+        }),
+      );
+
+      // 401 words of text ("1." and "Pray" included, the photo line not).
+      const workSource = catalogue.work("pray-the-scriptures")?.source;
+      expect(
+        workSource?.kind === "republished" ? workSource.readingMinutes : 0,
+      ).toBe(3);
+    });
+
+    const startOfMinistry = {
+      path: "content/photos/start-of-ministry.json",
+      data: {
+        slug: "start-of-ministry",
+        alt: "Heather preaching with an open Bible in 1999",
+        width: 576,
+        height: 853,
+      },
+    };
+
+    it("carries the photos a republished Work's text shows, in order", () => {
+      const twentyYearsIn = {
+        ...startOfMinistry,
+        path: "content/photos/twenty-years-in.json",
+        data: { ...startOfMinistry.data, slug: "twenty-years-in" },
+      };
+      const catalogue = createCatalogue(
+        source({
+          photos: [twentyYearsIn, startOfMinistry],
+          works: [prayTheScriptures],
+          workTexts: [
+            {
+              ...prayTheScripturesText,
+              text: "Then and now.\n\n![1999](photo:start-of-ministry)\n![2019](photo:twenty-years-in)\n",
+            },
+          ],
+        }),
+      );
+
+      const workSource = catalogue.work("pray-the-scriptures")?.source;
+      expect(
+        workSource?.kind === "republished"
+          ? workSource.photos.map(({ slug }) => slug)
+          : [],
+      ).toEqual(["start-of-ministry", "twenty-years-in"]);
+    });
+
+    describe("the next Work to read", () => {
+      function republished(slug: string, date: string) {
+        return {
+          file: {
+            path: `content/works/${slug}.json`,
+            data: { ...prayTheScriptures.data, slug, date, text: `${slug}.md` },
+          },
+          text: { path: `content/works/${slug}.md`, text: "Words.\n" },
+        };
+      }
+      const newest = republished("twenty-years-in", "2019-01");
+      const middle = republished("where-to-begin", "2017-01-25");
+      const oldest = republished("journey-with-jesus", "2016-11");
+      const externalWriting = {
+        path: "content/works/elsewhere.json",
+        data: {
+          slug: "elsewhere",
+          title: "Elsewhere",
+          group: "writing",
+          summary: "A short summary.",
+          date: "2018",
+          outlet: "Adventist Review",
+          url: "https://example.com/elsewhere",
+        },
+      };
+
+      it("is the next republished Work in its group, newest first, wrapping round", () => {
+        const catalogue = createCatalogue(
+          source({
+            works: [oldest.file, externalWriting, newest.file, middle.file],
+            workTexts: [oldest.text, newest.text, middle.text],
+          }),
+        );
+
+        expect(catalogue.nextWork("twenty-years-in")?.slug).toBe(
+          "where-to-begin",
+        );
+        expect(catalogue.nextWork("where-to-begin")?.slug).toBe(
+          "journey-with-jesus",
+        );
+        expect(catalogue.nextWork("journey-with-jesus")?.slug).toBe(
+          "twenty-years-in",
+        );
+      });
+
+      it("is none for the only republished Work in its group", () => {
+        const catalogue = createCatalogue(
+          source({
+            works: [newest.file, externalWriting],
+            workTexts: [newest.text],
+          }),
+        );
+
+        expect(catalogue.nextWork("twenty-years-in")).toBeUndefined();
       });
     });
 
@@ -976,6 +1095,7 @@ describe("content catalogue", () => {
           slug: "called-2022",
           title: "Called 2022",
           group: "interviews",
+          summary: "A short summary.",
           date: "2022-05-01",
           outlet: "Vimeo",
           url: "https://vimeo.com/705204889",
@@ -1075,6 +1195,50 @@ describe("content catalogue", () => {
           createCatalogue(source({ works: [prayTheScriptures] })),
         ).toThrow(
           /content\/works\/pray-the-scriptures\.json: text: .*content\/works\/pray-the-scriptures\.md/,
+        );
+      });
+
+      it("a republished Work whose text shows a photo that does not exist", () => {
+        expect(() =>
+          createCatalogue(
+            source({
+              works: [prayTheScriptures],
+              workTexts: [
+                { ...prayTheScripturesText, text: "![](photo:missing)\n" },
+              ],
+            }),
+          ),
+        ).toThrow(
+          /content\/works\/pray-the-scriptures\.md: photo: .*"missing"/,
+        );
+      });
+
+      it("a republished Work whose photo line shares a block with text", () => {
+        expect(() =>
+          createCatalogue(
+            source({
+              photos: [startOfMinistry],
+              works: [prayTheScriptures],
+              workTexts: [
+                {
+                  ...prayTheScripturesText,
+                  text: "Opening paragraph.\n![At the start](photo:start-of-ministry)\n",
+                },
+              ],
+            }),
+          ),
+        ).toThrow(
+          /content\/works\/pray-the-scriptures\.md: photo: .*"start-of-ministry".*blank line/,
+        );
+      });
+
+      it("a Work without a summary", () => {
+        expect(() =>
+          createCatalogue(
+            source({ works: [withData(dissertation, { summary: " " })] }),
+          ),
+        ).toThrow(
+          /content\/works\/spiritual-disciplines-of-early-adventists\.json: summary: /,
         );
       });
 

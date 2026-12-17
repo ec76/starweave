@@ -134,6 +134,9 @@ export type Catalogue = {
   worksByGroup(): { group: WorkGroup; works: Work[] }[];
   /** The Work with this slug, if there is one. */
   work(slug: string): Work | undefined;
+  /** The republished Work to read after this one: the next in its group in
+   * Read page order, wrapping round; none when it is the only one. */
+  nextWork(slug: string): Work | undefined;
   /** Every Recording but the Primary one, in the same order of preference. */
   otherRecordings(recorded: Recorded): Recording[];
   /** The photo with this slug, if there is one. */
@@ -173,7 +176,12 @@ export function createCatalogue(source: ContentSource): Catalogue {
   );
   const { topics, sermons, presentations, allSeries, seriesPlace } =
     parsePreaching(source, problems, photosBySlug);
-  const works = parseWorks(source.works, source.workTexts, problems);
+  const works = parseWorks(
+    source.works,
+    source.workTexts,
+    photosBySlug,
+    problems,
+  );
   const devotionals = parseDevotionals(source.devotionals, problems);
   const interviews = parseInterviews(source.interviews, problems);
   const highlightedSermons = parseHighlightedSermons(
@@ -245,6 +253,17 @@ export function createCatalogue(source: ContentSource): Catalogue {
         }))
         .filter(({ works }) => works.length > 0),
     work: (slug) => works.find((work) => work.slug === slug),
+    nextWork: (slug) => {
+      const work = works.find((candidate) => candidate.slug === slug);
+      if (!work) return undefined;
+      const readHere = works.filter(
+        ({ group, source }) =>
+          group === work.group && source.kind === "republished",
+      );
+      const index = readHere.indexOf(work);
+      if (index === -1 || readHere.length < 2) return undefined;
+      return readHere[(index + 1) % readHere.length];
+    },
     otherRecordings,
     photo: (slug) => photosBySlug.get(slug),
     photos: () => [...photos],

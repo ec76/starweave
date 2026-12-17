@@ -70,13 +70,22 @@ describe("quoteCredit", () => {
       slug: "pray-the-scriptures",
       title: "Pray the Scriptures",
       group: "writing",
+      summary: "A short summary.",
       date: "2017-02-01",
     } as const;
     expect(
       quoteCredit(
         quote({
           kind: "work",
-          work: { ...work, source: { kind: "republished", markdown: "" } },
+          work: {
+            ...work,
+            source: {
+              kind: "republished",
+              markdown: "",
+              photos: [],
+              readingMinutes: 1,
+            },
+          },
         }),
       ).href,
     ).toBe("/read/pray-the-scriptures");

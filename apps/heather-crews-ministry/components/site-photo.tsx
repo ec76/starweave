@@ -14,18 +14,22 @@ export type SitePhotoProps = {
   /** Which part of the photo a crop keeps (CSS `object-position`, such as
    * "50% 20%"); the centre by default. */
   objectPosition?: string;
+  /** Words shown beneath the photo, before its photographer's credit. */
+  caption?: string;
   /** Loads the photo straight away; for a photo at the top of the page. */
   priority?: boolean;
   sx?: SxProps<Theme>;
 };
 
 /** A photo from the content folder, served at responsive sizes with its
- * alternative text, and its photographer's credit when known. */
+ * alternative text, an optional caption, and its photographer's credit when
+ * known. */
 export function SitePhoto({
   photo,
   sizes,
   aspectRatio,
   objectPosition,
+  caption,
   priority = false,
   sx,
 }: SitePhotoProps) {
@@ -52,14 +56,16 @@ export function SitePhoto({
           ...(objectPosition ? { objectPosition } : {}),
         }}
       />
-      {photo.credit ? (
+      {caption || photo.credit ? (
         <Typography
           component="figcaption"
           variant="caption"
           color="text.secondary"
           sx={{ display: "block", mt: 0.75 }}
         >
-          Photo: {photo.credit}
+          {[caption, photo.credit ? `Photo: ${photo.credit}` : undefined]
+            .filter(Boolean)
+            .join(" · ")}
         </Typography>
       ) : null}
     </Box>

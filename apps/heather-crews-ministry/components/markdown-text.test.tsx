@@ -2,6 +2,7 @@
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@repo/ui/test/render-with-providers";
 import { describe, expect, it } from "vitest";
+import type { Photo } from "../catalogue/catalogue";
 import { MarkdownText } from "./markdown-text";
 
 function render(markdown: string) {
@@ -81,5 +82,37 @@ describe("MarkdownText", () => {
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("b")).toBeNull();
     expect(container).toHaveTextContent('<img src="x" onerror="alert(1)">');
+  });
+
+  describe("photo lines", () => {
+    const photos: Photo[] = [
+      { slug: "then", alt: "Heather in 1999", width: 576, height: 853 },
+      { slug: "now", alt: "Heather in 2019", width: 684, height: 960 },
+    ];
+
+    it("show their photos with alternative text and captions", () => {
+      const { container } = renderWithProviders(
+        <MarkdownText
+          markdown={"Before\n\n![January 1999](photo:then)\n![](photo:now)"}
+          photos={photos}
+        />,
+      );
+
+      expect(
+        screen.getAllByRole("img").map((img) => img.getAttribute("alt")),
+      ).toEqual(["Heather in 1999", "Heather in 2019"]);
+      expect(
+        [...container.querySelectorAll("figcaption")].map(
+          (caption) => caption.textContent,
+        ),
+      ).toEqual(["January 1999"]);
+    });
+
+    it("leave out a photo they were not given", () => {
+      render("![Lost](photo:missing)");
+
+      expect(screen.queryByRole("img")).toBeNull();
+      expect(screen.queryByText(/Lost/)).toBeNull();
+    });
   });
 });

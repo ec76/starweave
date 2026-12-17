@@ -1,7 +1,17 @@
 import type { ReactNode } from "react";
 import { Box, Link, Stack, Typography } from "@mui/material";
+import type { Photo } from "../catalogue/catalogue";
+import { markdownBlocks, photoBlock } from "../catalogue/works";
+import { SitePhoto } from "./site-photo";
 
-export type MarkdownTextProps = { markdown: string };
+export type MarkdownTextProps = {
+  markdown: string;
+  /** The photos the text shows, found by the catalogue; a photo line whose
+   * photo is not here is left out. */
+  photos?: readonly Photo[];
+  /** A class for the text's container, for a page that styles it. */
+  className?: string;
+};
 
 const inlinePattern =
   /\*\*(.+?)\*\*|\*(.+?)\*|_(.+?)_|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
@@ -37,11 +47,54 @@ function joinLines(lines: string[]): string {
 
 const headingVariants = ["h4", "h5", "h6"] as const;
 
-function renderBlock(block: string, key: number): ReactNode {
+/** A block of photo lines: its photos side by side, each with its caption. */
+function renderPhotos(
+  lines: { caption: string; slug: string }[],
+  photos: readonly Photo[],
+  key: number,
+): ReactNode {
+  const shown = lines.flatMap(({ caption, slug }) => {
+    const photo = photos.find((candidate) => candidate.slug === slug);
+    return photo ? [{ photo, caption: caption || undefined }] : [];
+  });
+  if (shown.length === 0) return null;
+  return (
+    <Stack
+      key={key}
+      direction="row"
+      spacing={2}
+      sx={{ alignItems: "flex-start", justifyContent: "center", py: 1 }}
+    >
+      {shown.map(({ photo, caption }) => (
+        // Each photo the same modest size, cropped to one portrait shape.
+        <SitePhoto
+          key={photo.slug}
+          photo={photo}
+          caption={caption}
+          aspectRatio="5 / 7"
+          sizes="260px"
+          sx={{ flex: "0 1 260px", minWidth: 0 }}
+        />
+      ))}
+    </Stack>
+  );
+}
+
+function renderBlock(
+  block: string,
+  key: number,
+  photos: readonly Photo[],
+): ReactNode {
+  const photoLines = photoBlock(block);
+  if (photoLines) return renderPhotos(photoLines, photos, key);
   const lines = block.split("\n");
   const heading = /^(#{1,3})\s+(.*)$/.exec(block);
   if (heading && lines.length === 1) {
     const level = heading[1]?.length ?? 1;
+    const text = heading[2] ?? "";
+    // A numbered point, such as "1. Every place teaches.", keeps its number
+    // apart so it can be styled.
+    const numbered = /^(\d+\.)\s+(.*)$/.exec(text);
     // The page's title is the h1, so the text's top headings are h2.
     return (
       <Typography
@@ -49,8 +102,27 @@ function renderBlock(block: string, key: number): ReactNode {
         component={`h${level + 1}` as "h2" | "h3" | "h4"}
         variant={headingVariants[level - 1]}
       >
-        {renderInline(heading[2] ?? "")}
+        {numbered ? (
+          <>
+            <span className="point-number">{numbered[1]}</span>{" "}
+            {renderInline(numbered[2] ?? "")}
+          </>
+        ) : (
+          renderInline(text)
+        )}
       </Typography>
+    );
+  }
+  if (lines.every((line) => /^>\s?>\s?/.test(line))) {
+    // A pull quote repeats words from the text, so screen readers skip it.
+    return (
+      <Box key={key} component="aside" className="pull-quote" aria-hidden>
+        <Typography>
+          {renderInline(
+            joinLines(lines.map((l) => l.replace(/^>\s?>\s?/, ""))),
+          )}
+        </Typography>
+      </Box>
     );
   }
   if (lines.every((line) => /^>\s?/.test(line))) {
@@ -81,14 +153,21 @@ function renderBlock(block: string, key: number): ReactNode {
 }
 
 /** The Markdown a republished Work is written in: blocks separated by blank
- * lines, `#` headings, `>` quotes, `-` lists and paragraphs; inline
- * `**strong**`, `*emphasis*` and `[links](https://…)`. Anything else shows
+ * lines, `#` headings (a leading "1." marked as a point number), `>`
+ * quotes, `> >` pull quotes (a quote in a
+ * quote, as Prettier writes `>>`), `-` lists and paragraphs; inline
+ * `**strong**`, `*emphasis*` and `[links](https://…)`; and blocks of
+ * `![caption](photo:slug)` lines, shown side by side. Anything else shows
  * as plain text. Rendered as React elements, never as raw HTML. */
-export function MarkdownText({ markdown }: MarkdownTextProps) {
-  const blocks = markdown
-    .replace(/\r\n/g, "\n")
-    .split(/\n\s*\n/)
-    .map((block) => block.trim())
-    .filter((block) => block.length > 0);
-  return <Stack spacing={2}>{blocks.map(renderBlock)}</Stack>;
+export function MarkdownText({
+  markdown,
+  photos = [],
+  className,
+}: MarkdownTextProps) {
+  const blocks = markdownBlocks(markdown);
+  return (
+    <Stack spacing={2} className={className}>
+      {blocks.map((block, key) => renderBlock(block, key, photos))}
+    </Stack>
+  );
 }
