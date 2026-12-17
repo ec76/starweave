@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { parseClipDefinition } from "./clip-definition";
+import { clipSubtitles } from "./clip-subtitles";
+
+const clip = parseClipDefinition({
+  source: { kind: "sermon", slug: "heroes-solid-rock-2021" },
+  videoId: "Ep6UMExc-fI",
+  start: "1:40",
+  end: "2:10",
+  framing: { kind: "crop", centre: 0.5 },
+  hook: "Confession: I don't like Samson.",
+  captions: [
+    { at: "1:40", text: "I'm going to start with a confession" },
+    { at: "1:46.25", text: "I don't like Samson" },
+  ],
+  approval: "pending",
+});
+
+const card = {
+  title: "Heroes",
+  details: ["Solid Rock SDA, Arlington, VA", "28 Aug 2021"],
+};
+
+/** The Dialogue events of an ASS file, as start, end, style and text. */
+function events(subtitles: string) {
+  return subtitles
+    .split("\n")
+    .filter((line) => line.startsWith("Dialogue:"))
+    .map((line) => {
+      const fields = line.slice("Dialogue:".length).split(",");
+      const [, start = "", end = "", style = ""] = fields;
+      return {
+        start: start.trim(),
+        end: end.trim(),
+        style: style.trim(),
+        // styling overrides such as {\pos(…)} are left out: only the words
+        text: fields
+          .slice(9)
+          .join(",")
+          .replace(/\{[^}]*\}/g, ""),
+      };
+    });
+}
+
+describe("clipSubtitles", () => {
+  it("shows each caption from its time until the next, counted from the Clip's start", () => {
+    const captions = events(clipSubtitles(clip, card)).filter(
+      (event) => event.style === "Caption",
+    );
+
+    expect(captions).toEqual([
+      {
+        start: "0:00:00.00",
+        end: "0:00:06.25",
+        style: "Caption",
+        text: "I'm going to start with a confession",
+      },
+      {
+        start: "0:00:06.25",
+        end: "0:00:30.00",
+        style: "Caption",
+        text: "I don't like Samson",
+      },
+    ]);
+  });
+
+  it("shows the hook for the first four seconds", () => {
+    const hooks = events(clipSubtitles(clip, card)).filter(
+      (event) => event.style === "Hook",
+    );
+
+    expect(hooks).toEqual([
+      {
+        start: "0:00:00.00",
+        end: "0:00:04.00",
+        style: "Hook",
+        text: "Confession: I don't like Samson.",
+      },
+    ]);
+  });
+
+  it("shows no hook when the Clip has none", () => {
+    const withoutHook = { ...clip, hook: undefined };
+
+    expect(
+      events(clipSubtitles(withoutHook, card)).some(
+        (event) => event.style === "Hook",
+      ),
+    ).toBe(false);
+  });
+
+  it("shows the closing card for three seconds after the Clip", () => {
+    const cardEvents = events(clipSubtitles(clip, card)).filter((event) =>
+      event.style.startsWith("Card"),
+    );
+
+    expect(cardEvents.map((event) => [event.start, event.end])).toEqual([
+      ["0:00:30.00", "0:00:33.00"],
+      ["0:00:30.00", "0:00:33.00"],
+      ["0:00:30.00", "0:00:33.00"],
+    ]);
+    expect(cardEvents.map((event) => event.text)).toEqual([
+      "Heroes",
+      "Solid Rock SDA, Arlington, VA\\N28 Aug 2021",
+      "pastoralpointers.com",
+    ]);
+  });
+
+  it("keeps braces in caption text from being read as styling", () => {
+    const braces = {
+      ...clip,
+      captions: [{ at: 100, text: "the {Lord} is good" }],
+    };
+
+    const [caption] = events(clipSubtitles(braces, card)).filter(
+      (event) => event.style === "Caption",
+    );
+
+    expect(caption?.text).toBe("the (Lord) is good");
+  });
+});

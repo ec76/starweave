@@ -46,3 +46,6 @@ next-env.d.ts
 # operators/fetch-thumbnails.ts, and its download cache
 /public/thumbnails/
 /.thumbnail-cache/
+
+# Clip sources, definitions, renders and fonts stay on this machine
+.clips/

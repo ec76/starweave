@@ -1,0 +1,62 @@
+/**
+ * A first draft of a Clip's captions from YouTube's automatic captions (the
+ * json3 file yt-dlp downloads). The text is often wrong on names and
+ * Scripture, so the draft is always corrected by hand before rendering.
+ */
+import { formatTimestamp } from "./clip-definition.ts";
+
+/** The most words one caption line shows. */
+export const wordsPerLine = 6;
+
+/** A silence at least this long starts a new caption line. */
+const pauseSeconds = 0.7;
+
+type YoutubeCaptions = {
+  events?: Array<{
+    tStartMs?: number;
+    segs?: Array<{ utf8?: string; tOffsetMs?: number }>;
+  }>;
+};
+
+type Word = { at: number; text: string };
+
+function timedWords(captions: YoutubeCaptions): Word[] {
+  return (captions.events ?? []).flatMap((event) =>
+    (event.segs ?? []).flatMap((segment) => {
+      const text = (segment.utf8 ?? "").trim();
+      if (!text || /^\[.*\]$/.test(text)) return [];
+      const at = ((event.tStartMs ?? 0) + (segment.tOffsetMs ?? 0)) / 1000;
+      return text.split(/\s+/).map((word) => ({ at, text: word }));
+    }),
+  );
+}
+
+/** Caption lines for the words spoken from `start` up to `end` seconds. */
+export function draftCaptions(
+  captions: unknown,
+  start: number,
+  end: number,
+): Array<{ at: string; text: string }> {
+  const words = timedWords(captions as YoutubeCaptions).filter(
+    (word) => word.at >= start && word.at < end,
+  );
+  const lines: Word[][] = [];
+  let previous: Word | undefined;
+  for (const word of words) {
+    const current = lines.at(-1);
+    if (
+      !current ||
+      current.length >= wordsPerLine ||
+      (previous && word.at - previous.at >= pauseSeconds)
+    ) {
+      lines.push([word]);
+    } else {
+      current.push(word);
+    }
+    previous = word;
+  }
+  return lines.map(([first, ...others]) => ({
+    at: formatTimestamp(first?.at ?? start),
+    text: [first, ...others].map((word) => word?.text).join(" "),
+  }));
+}

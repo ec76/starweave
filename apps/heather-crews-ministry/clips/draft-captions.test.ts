@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { draftCaptions } from "./draft-captions";
+
+/** YouTube's json3 caption format: events of timed word segments. */
+function youtubeCaptions(words: Array<[number, string]>) {
+  return {
+    events: [
+      { tStartMs: 0, dDurationMs: 999999 },
+      ...words.map(([ms, word]) => ({
+        tStartMs: ms,
+        segs: [{ utf8: word }],
+      })),
+    ],
+  };
+}
+
+describe("draftCaptions", () => {
+  it("groups the words in the Clip into lines of at most six words", () => {
+    const words: Array<[number, string]> = [
+      "I'm going to start with a confession you ready".split(" "),
+    ]
+      .flat()
+      .map((word, index) => [100_000 + index * 300, ` ${word}`]);
+
+    expect(draftCaptions(youtubeCaptions(words), 100, 110)).toEqual([
+      { at: "1:40", text: "I'm going to start with a" },
+      { at: "1:41.8", text: "confession you ready" },
+    ]);
+  });
+
+  it("starts a new line after a pause", () => {
+    const words: Array<[number, string]> = [
+      [100_000, "Amen"],
+      [100_400, " amen"],
+      [102_000, " he"],
+      [102_300, " can"],
+      [102_600, " use"],
+      [102_900, " you"],
+    ];
+
+    expect(draftCaptions(youtubeCaptions(words), 100, 110)).toEqual([
+      { at: "1:40", text: "Amen amen" },
+      { at: "1:42", text: "he can use you" },
+    ]);
+  });
+
+  it("leaves out words before and after the Clip, and music cues", () => {
+    const words: Array<[number, string]> = [
+      [99_000, "before"],
+      [100_000, " inside"],
+      [100_300, " [Music]"],
+      [100_600, " too"],
+      [110_000, " after"],
+    ];
+
+    expect(draftCaptions(youtubeCaptions(words), 100, 110)).toEqual([
+      { at: "1:40", text: "inside too" },
+    ]);
+  });
+});

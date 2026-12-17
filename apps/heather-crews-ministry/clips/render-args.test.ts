@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { parseClipDefinition } from "./clip-definition";
+import { renderArgs } from "./render-args";
+
+const clip = parseClipDefinition({
+  source: { kind: "sermon", slug: "heroes-solid-rock-2021" },
+  videoId: "Ep6UMExc-fI",
+  start: "1:40",
+  end: "2:10",
+  framing: { kind: "crop", centre: 0.3 },
+  captions: [{ at: "1:40", text: "I'm going to start with a confession" }],
+  approval: "pending",
+});
+
+const files = {
+  source: "sources/Ep6UMExc-fI.mp4",
+  subtitles: "renders/heroes.ass",
+  fonts: "fonts",
+  output: "renders/heroes.mp4",
+};
+
+function option(args: string[], name: string): string | undefined {
+  const index = args.indexOf(name);
+  return index === -1 ? undefined : args[index + 1];
+}
+
+describe("renderArgs", () => {
+  it("reads only the Clip's stretch of the Recording", () => {
+    const args = renderArgs(clip, files);
+
+    expect(option(args, "-ss")).toBe("100");
+    expect(option(args, "-t")).toBe("30");
+    expect(args.indexOf("-ss")).toBeLessThan(args.indexOf("-i"));
+    expect(option(args, "-i")).toBe(files.source);
+    expect(args.at(-1)).toBe(files.output);
+  });
+
+  it("crops a vertical window centred where the definition says", () => {
+    const graph = option(renderArgs(clip, files), "-filter_complex");
+
+    expect(graph).toContain("scale=-2:1920");
+    expect(graph).toContain(
+      "crop=1080:1920:x='max(0,min(iw-1080,iw*0.3-540))'",
+    );
+  });
+
+  it("can instead show the whole frame over a blurred copy", () => {
+    const graph = option(
+      renderArgs({ ...clip, framing: { kind: "blur" } }, files),
+      "-filter_complex",
+    );
+
+    expect(graph).toContain("boxblur");
+    expect(graph).not.toContain("x='max");
+  });
+
+  it("evens out the volume to -14 LUFS and adds the card's seconds", () => {
+    const graph = option(renderArgs(clip, files), "-filter_complex");
+
+    expect(graph).toContain("loudnorm=I=-14");
+    expect(graph).toContain(
+      "tpad=stop_mode=add:stop_duration=3:color=0x0F1B33",
+    );
+    expect(graph).toContain("apad=pad_dur=3");
+  });
+
+  it("burns in the subtitles with the downloaded fonts", () => {
+    const graph = option(renderArgs(clip, files), "-filter_complex");
+
+    expect(graph).toContain(
+      "subtitles=filename=renders/heroes.ass:fontsdir=fonts",
+    );
+  });
+});

@@ -6,6 +6,7 @@ export default defineConfig({
     environment: "node",
     include: [
       "catalogue/**/*.test.ts",
+      "clips/**/*.test.ts",
       "components/**/*.test.{ts,tsx}",
       "operators/**/*.test.ts",
       "invite/**/*.test.ts",
