@@ -37,19 +37,19 @@ Updated: 2026-12-17 by Claude Code (P13 four articles and paper-sheet article pa
 
 ## In progress
 
-| Task                 | Owner  | Branch              | Notes                                          |
-| -------------------- | ------ | ------------------- | ---------------------------------------------- |
-| #96 lost edits (E1e) | owner  | —                   | Triage: flush, warn or both                    |
-| P12 Quotes (#140)    | owner  | —                   | Heather reviews 38 candidates (rows 1–3 live)  |
-| P14/P15 articles     | owner  | —                   | Heather: Zoom Q3 and picture; check #145 edits |
-| Clip maker           | claude | `claude/clip-maker` | 5 commits, local only, unpushed                |
+| Task                 | Owner | Branch              | Notes                                          |
+| -------------------- | ----- | ------------------- | ---------------------------------------------- |
+| #96 lost edits (E1e) | owner | —                   | Triage: flush, warn or both                    |
+| P12 Quotes (#140)    | owner | —                   | Heather reviews 38 candidates (rows 1–3 live)  |
+| P14/P15 articles     | owner | —                   | Heather: Zoom Q3 and picture; check #145 edits |
+| Clip maker (#147)    | owner | `claude/clip-maker` | Fourth review round fixed; owner merges        |
 
 ## Next
 
 1. Owner: share the Quote Sheet with Heather; send Claude her decisions. Claude
    adds approved Quotes to `content/quotes/` (content-only PR), closes #140/P12.
 2. Owner: P15 article checks with Heather (with P8); click through #28 on the
-   demo; triage #96. Push or drop `claude/clip-maker`.
+   demo; triage #96. Merge #147 (clip maker) once its re-review is clean.
 3. Claude: E4 #29 approve and publish (TASKS E4; fold in E2d), or H13 #142
    Playwright smoke tests.
 

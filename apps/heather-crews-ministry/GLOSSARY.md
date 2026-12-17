@@ -45,7 +45,16 @@ _Avoid_: Sermon, workshop (as the general term)
 A short video Heather made herself for social media, tied to no **Location**.
 She often reads aloud from another author's devotional book; only her own
 words around the reading can be a **Quote**.
-_Avoid_: Short, reel, clip
+_Avoid_: Short, reel
+
+**Clip**:
+A short portion cut from one **Recording** of a **Sermon**, **Presentation** or
+**Interview**, made by others (not Heather) for posting on social media.
+It is about what she says, not about her or where she said it: it ends on a
+**Quote** from it, credited to her, and points to where the whole message can
+be heard. Heather approves every Clip before it is posted; she may decline one
+but not change what she said in it.
+_Avoid_: Short, reel
 
 ## Interviews
 
