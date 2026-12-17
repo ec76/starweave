@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-17 by Claude Code (clip maker merged, #147)
+Updated: 2026-12-17 by Claude Code (Zoom article merged, #149)
 
 ## Current state
 
@@ -41,11 +41,11 @@ Updated: 2026-12-17 by Claude Code (clip maker merged, #147)
 
 ## In progress
 
-| Task                 | Owner | Branch | Notes                                          |
-| -------------------- | ----- | ------ | ---------------------------------------------- |
-| #96 lost edits (E1e) | owner | —      | Triage: flush, warn or both                    |
-| P12 Quotes (#140)    | owner | —      | Heather reviews 38 candidates (rows 1–3 live)  |
-| P14/P15 articles     | owner | —      | Heather: Zoom Q3 and picture; check #145 edits |
+| Task                 | Owner | Branch | Notes                                         |
+| -------------------- | ----- | ------ | --------------------------------------------- |
+| #96 lost edits (E1e) | owner | —      | Triage: flush, warn or both                   |
+| P12 Quotes (#140)    | owner | —      | Heather reviews 38 candidates (rows 1–3 live) |
+| P15 article checks   | owner | —      | Heather: check #145/#149 edits, Zoom photo OK |
 
 ## Next
 
