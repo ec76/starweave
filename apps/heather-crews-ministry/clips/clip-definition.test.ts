@@ -3,6 +3,7 @@ import {
   clipName,
   clipWarnings,
   plainName,
+  youtubeVideoId,
   parseClipDefinition,
   playedLength,
   playedParts,
@@ -31,6 +32,18 @@ describe("plainName", () => {
   it("refuses anything that could reach outside its folder", () => {
     for (const name of ["../../example", "a/b", "a\\b", "..", "", "C:x"]) {
       expect(() => plainName(name)).toThrow(/not a plain name/);
+    }
+  });
+});
+
+describe("youtubeVideoId", () => {
+  it("accepts YouTube's 11-character id", () => {
+    expect(youtubeVideoId("Ep6UMExc-fI")).toBe("Ep6UMExc-fI");
+  });
+
+  it("refuses anything else, such as a path", () => {
+    for (const id of ["../../outside", "Ep6UMExc-f", "Ep6UMExc/fI", ""]) {
+      expect(() => youtubeVideoId(id)).toThrow(/not a YouTube video id/);
     }
   });
 });
@@ -112,6 +125,22 @@ describe("parseClipDefinition", () => {
     expect(() => parseClipDefinition({ ...heroes, end: "3:20" })).toThrow(
       /longer than 90 seconds/,
     );
+  });
+
+  it("accepts exactly 30 or 90 seconds, whatever fraction the start has", () => {
+    const from = (start: string, end: string) =>
+      parseClipDefinition({
+        ...heroes,
+        start,
+        end,
+        captions: [{ at: start, text: "Amen" }],
+      });
+
+    // 32.001 - 2.001 and 90.067 - 0.067 miss by a rounding error
+    expect(() => from("0:02.001", "0:32.001")).not.toThrow();
+    expect(() => from("0:00.067", "1:30.067")).not.toThrow();
+    expect(() => from("0:02.001", "0:32")).toThrow(/shorter than 30/);
+    expect(() => from("0:00.067", "1:30.068")).toThrow(/longer than 90/);
   });
 
   it("lets a draft run long or have captions that start together, since skips and hand edits fix them before rendering", () => {

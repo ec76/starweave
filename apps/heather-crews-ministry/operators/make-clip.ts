@@ -33,6 +33,7 @@ import {
   parseTimestamp,
   plainName,
   wholeMessageUrl,
+  youtubeVideoId,
 } from "../clips/clip-definition.ts";
 import { clipSubtitles } from "../clips/clip-subtitles.ts";
 import { draftCaptions } from "../clips/draft-captions.ts";
@@ -101,7 +102,10 @@ function youtubeUrl(videoId: string) {
 
 /** YouTube's automatic English captions for a Recording, downloaded once. */
 function youtubeCaptions(videoId: string): unknown {
-  const file = path.join(folders.sources, `${videoId}.en.json3`);
+  const file = path.join(
+    folders.sources,
+    `${youtubeVideoId(videoId)}.en.json3`,
+  );
   if (!existsSync(file)) {
     requireTool("yt-dlp");
     run("yt-dlp", [
@@ -123,7 +127,7 @@ function youtubeCaptions(videoId: string): unknown {
 
 /** The Recording's video, downloaded once at up to 1080p. */
 function sourceVideo(videoId: string): string {
-  const relative = `sources/${videoId}.mp4`;
+  const relative = `sources/${youtubeVideoId(videoId)}.mp4`;
   if (!existsSync(path.join(clipsFolder, relative))) {
     requireTool("yt-dlp");
     run("yt-dlp", [

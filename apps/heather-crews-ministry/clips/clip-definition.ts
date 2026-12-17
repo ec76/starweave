@@ -93,6 +93,17 @@ export function plainName(text: string): string {
   return text;
 }
 
+const youtubeVideoIdPattern = /^[A-Za-z0-9_-]{11}$/;
+
+/** A YouTube video id: exactly its 11 characters, since it names the
+ * Recording's downloaded files and must never reach outside their folder. */
+export function youtubeVideoId(text: string): string {
+  if (!youtubeVideoIdPattern.test(text)) {
+    throw new Error(`"${text}" is not a YouTube video id`);
+  }
+  return text;
+}
+
 const timestamp = z.string().transform((text, context) => {
   try {
     return parseTimestamp(text);
@@ -117,7 +128,7 @@ const clipSchema = (draft: boolean) =>
       // names the downloaded files, so only YouTube's own 11 characters
       videoId: z
         .string()
-        .regex(/^[A-Za-z0-9_-]{11}$/, "That is not a YouTube video id"),
+        .regex(youtubeVideoIdPattern, "That is not a YouTube video id"),
       start: timestamp,
       end: timestamp,
       framing: z.discriminatedUnion("kind", [
@@ -187,7 +198,8 @@ const clipSchema = (draft: boolean) =>
           context.addIssue({ code: "custom", message: "Two skips overlap" });
         }
       }
-      const length = playedLength({ ...clip, skips });
+      // in whole milliseconds, so 32.001 - 2.001 counts as the 30 it is
+      const length = Math.round(playedLength({ ...clip, skips }) * 1000) / 1000;
       if (length < shortestClipSeconds) {
         context.addIssue({
           code: "custom",

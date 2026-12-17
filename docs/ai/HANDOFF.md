@@ -42,7 +42,7 @@ Updated: 2026-12-17 by Claude Code (P13 four articles and paper-sheet article pa
 | #96 lost edits (E1e) | owner | —                   | Triage: flush, warn or both                    |
 | P12 Quotes (#140)    | owner | —                   | Heather reviews 38 candidates (rows 1–3 live)  |
 | P14/P15 articles     | owner | —                   | Heather: Zoom Q3 and picture; check #145 edits |
-| Clip maker (#147)    | owner | `claude/clip-maker` | Second review round fixed; owner merges        |
+| Clip maker (#147)    | owner | `claude/clip-maker` | Third review round fixed; owner merges         |
 
 ## Next
 
