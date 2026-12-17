@@ -58,6 +58,19 @@ function renderPhotos(
     return photo ? [{ photo, caption: caption || undefined }] : [];
   });
   if (shown.length === 0) return null;
+  const only = shown.length === 1 ? shown[0] : undefined;
+  if (only && only.photo.width > only.photo.height) {
+    // A landscape photo on its own spans the text column, uncropped.
+    return (
+      <SitePhoto
+        key={key}
+        photo={only.photo}
+        caption={only.caption}
+        sizes="(max-width: 720px) 100vw, 680px"
+        sx={{ py: 1 }}
+      />
+    );
+  }
   return (
     <Stack
       key={key}
