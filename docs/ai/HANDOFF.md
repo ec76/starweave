@@ -1,6 +1,6 @@
 # Handoff
 
-Updated: 2026-12-17 by Claude Code (Zoom article #149 merged; handoff)
+Updated: 2026-12-18 by Claude Code (Playwright smoke tests #152 merged; handoff)
 
 ## Current state
 
@@ -16,8 +16,7 @@ Updated: 2026-12-17 by Claude Code (Zoom article #149 merged; handoff)
 - Demo database: migrations 0001–0019 applied (0019 on 2026-12-09). Confirm
   `npm run db:status:called-together -- --env-file=.env.demo` (read-only) shows
   0 pending before testing; `ETIMEOUT` usually means wake the paused database.
-- #28 closed by #114 (0019): Submit for review, `/admin/article-reviews`
-  (approval is #29). Not yet clicked through in a browser against SQL.
+- #28 (Submit for review, `/admin/article-reviews`) not yet clicked through.
 - **Pastoral Pointers** (`apps/heather-crews-ministry`): live at
   https://pastoralpointers.com (worker `pastoral-pointers`, own CI target).
   Navy look C; Watch has card categories (Series, Sermons, Presentations,
@@ -27,16 +26,16 @@ Updated: 2026-12-17 by Claude Code (Zoom article #149 merged; handoff)
   with Pull Quotes (`> >`), `#` points and `![caption](photo:slug)` blocks (a
   lone landscape photo spans the column uncropped, #149); dev
   caches content, so restart after editing a Work. Dev:
-  `npm run dev:heather-crews-ministry` at **http**://localhost:3002 (the build
-  fetches YouTube stills; offline builds fall back to play panels).
+  `npm run dev:heather-crews-ministry` at **http**://localhost:3002.
 - Clip maker (#147): `npm run clip:heather-crews-ministry -- draft|render`
-  cuts vertical Clips; needs `ffmpeg`, `ffprobe` and `yt-dlp` on the PATH.
-  Everything it makes stays in the ignored `.clips/` folder. Paused: four
-  local definitions need a `closingQuote`, and `…-11m45s` has a caption to split.
+  (needs `ffmpeg`, `ffprobe`, `yt-dlp`; output in ignored `.clips/`). Paused:
+  four definitions need a `closingQuote`; `…-11m45s` has a caption to split.
+- Browser smoke tests (#152, H13): `npm run test:e2e` runs Playwright
+  (Chromium) on both static exports at 390/1280px after their builds; also in
+  Validate. Every test fails on console, page or HTTP errors. Guide: Testing.
 - Local dev: Docker SQL `called_together` at 0019; `db:*` take
-  `--env-file=.env.local`; HTTPS dev and Mailpit per `docs/development-guide.md`.
-  Fixture runs: fresh `*_migration_test` database, `migrate --apply`, then
-  `db:prepare-verification` scripts (`10`, `30`, `31`–`38`) via `sqlcmd -I`.
+  `--env-file=.env.local`; HTTPS, Mailpit and fixture runs (`*_migration_test`,
+  `db:prepare-verification` 10, 30, 31–38) per `docs/development-guide.md`.
 
 ## In progress
 
@@ -45,6 +44,7 @@ Updated: 2026-12-17 by Claude Code (Zoom article #149 merged; handoff)
 | #96 lost edits (E1e) | owner | —      | Triage: flush, warn or both                   |
 | P12 Quotes (#140)    | owner | —      | Heather reviews 38 candidates (rows 1–3 live) |
 | P15 article checks   | owner | —      | Heather: check #145/#149 edits, Zoom photo OK |
+| H14 sitemap (#153)   | owner | —      | Decide: index the demo? `lastModified` date?  |
 
 ## Next
 
@@ -52,8 +52,8 @@ Updated: 2026-12-17 by Claude Code (Zoom article #149 merged; handoff)
    adds approved Quotes to `content/quotes/` (content-only PR), closes #140/P12.
 2. Owner: P15 article checks with Heather (with P8); click through #28 on the
    demo; triage #96.
-3. Claude: E4 #29 approve and publish (TASKS E4; fold in E2d), or H13 #142
-   Playwright smoke tests.
+3. Claude: E4 #29 approve and publish (TASKS E4; fold in E2d), or H14 #153
+   Called Together sitemap once the owner answers its two questions.
 
 Owner checklists: [Azure cleanup (A10)](azure-cleanup-checklist.md),
 [hosted demo operations](hosted-demo-setup.md).
