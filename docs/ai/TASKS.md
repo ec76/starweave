@@ -153,13 +153,19 @@ in `AGENTS.md` before opening a PR.
       Together / Dashboard / page); below `md` an Account menu holds the name and
       Sign out; below `sm` only the page name sits beside Menu, and the drawer
       has a "Called Together home" link. Owner checks 320, 390 and 768px.
-- [ ] **H13 `[claude]` [#142](https://github.com/ec76/starweave/issues/142)
+- [x] **H13 `[claude]` [#142](https://github.com/ec76/starweave/issues/142)
       Playwright smoke tests.** Root `@playwright/test` (Chromium). For `apps/web`
       and Pastoral Pointers: serve `out/`, visit every sitemap page at 390 and
       1280px, fail on console, page or hydration errors, check internal links;
       plus the Quote band and Watch "Show all". Runs in Validate and Deploy
       without counting as a deploy input (H6, H9). No screenshot diffs; Called
       Together later.
+- [ ] **H14 `[claude]` [#153](https://github.com/ec76/starweave/issues/153)
+      Called Together sitemap and robots.** `app/sitemap.ts` lists the home
+      page and published articles (`listPublishedArticles`) per request, plus
+      a site URL setting and `app/robots.ts` (disallow `/admin`, `/api`).
+      Owner decides first whether the demo should be indexed. Precedes the
+      Called Together Playwright suite.
 
 ## Called Together editorial milestone ([#23](https://github.com/ec76/starweave/issues/23))
 

@@ -121,6 +121,7 @@ npm run format:check
 npm test
 npm run test:watch
 npm run test:coverage
+npm run test:e2e
 ```
 
 Storybook runs at [http://localhost:6006](http://localhost:6006). The static
@@ -577,7 +578,8 @@ before repository npm commands. It caches npm downloads using the root lockfile,
 runs `npm ci`, formatting checks, lint, TypeScript checks, unit tests,
 `npm run build:web`, `npm run package:called-together`,
 `npm run verify:called-together`, `npm run build:heather-crews-ministry`,
-`npm run verify:heather-crews-ministry`, and the Storybook build.
+`npm run verify:heather-crews-ministry`, the Storybook build, and the browser
+smoke tests (`npm run test:e2e`, with Chromium cached by Playwright version).
 Lint and TypeScript checks include both websites through their workspace scripts.
 Each website builds independently, so the overlapping `npm run build` does not
 run again. Validation verifies the test website's exported `index.html` and
@@ -666,6 +668,7 @@ Turbo's default documentation hashing from triggering unnecessary deployments.
 | `apps/heather-crews-ministry` or `scripts/verify-heather-crews-ministry.mjs` only                                                                         | Deploy Pastoral Pointers only |
 | Conventional documentation or Claude Code configuration (`.claude/`, `CLAUDE.md`) only, with no pending application changes                               | No deploy                     |
 | Local developer scripts only (`scripts/local-database.mjs`, `scripts/local-runtime-permissions.mjs` and their tests), with no pending application changes | No deploy                     |
+| Browser smoke tests only (`e2e/`, `playwright.config.ts`), with no pending application changes                                                            | No deploy                     |
 | `apps/storybook` only, with no website dependency on it                                                                                                   | No deploy                     |
 
 Documentation exclusions cover conventional README/changelog/contribution/license/
@@ -748,6 +751,54 @@ that starts using them.
 
 On Windows PowerShell with script execution disabled, use `npm.cmd` in place
 of `npm`.
+
+### Browser smoke tests
+
+`npm run test:e2e` runs Playwright (Chromium only) against the built static
+exports. Build them first, and install the browser once:
+
+```sh
+npm run build:web
+npm run build:heather-crews-ministry
+npx playwright install chromium
+npm run test:e2e
+```
+
+`playwright.config.ts` serves `apps/web/out` on port 4173 and
+`apps/heather-crews-ministry/out` on port 4174 with `e2e/serve-export.mjs`,
+which answers like Cloudflare (`/about` finds `about.html`; a missing page
+gets `404.html` with status 404) and never serves a file outside the export
+folder (`node --test e2e/serve-export.test.mjs`). Each site runs as a phone (390 px) and a
+desktop (1280 px) project, such as `pastoral-pointers-phone`; pick one with
+`npm run test:e2e -- --project=web-desktop`.
+
+- Every test imports `test` from `e2e/fixtures.ts`. Its automatic fixtures
+  answer requests to other sites with an empty response, so the whole run
+  works offline, and fail the test on a console error, a page error (which
+  is how React reports a hydration mismatch in a production build) or an HTTP
+  error response (status 400 or more), during page loads and clicks alike. A
+  request that fails with no response, such as a prefetch Next.js cancels on
+  navigation, is not counted.
+- `e2e/smoke.spec.ts` (both sites) visits every page in `sitemap.xml`. On
+  desktop projects (`checkLinks` in the config) it also checks that every
+  internal link in the exported HTML leads to a page; links to the production
+  origin the sitemap names count as internal and are checked against the
+  export (`e2e/site-links.ts`, unit-tested by
+  `node --test e2e/site-links.test.ts`). Page links must return HTML;
+  links marked `download` (such as the invite page's headshot) need only exist. A new site needs an `app/sitemap.ts`
+  listing every page.
+- `e2e/pastoral-pointers.spec.ts` checks behaviour jsdom cannot: the Quote
+  band rotating and pausing (with Playwright's fake clock) and Watch
+  "Show all".
+
+There are no screenshot comparisons: fonts render differently on Windows and
+Linux. A failed run leaves a trace in `test-results/`; open it with
+`npx playwright show-trace <path>/trace.zip`. Validate runs the suite after the
+builds and uploads `test-results/` as `playwright-traces` when it fails.
+
+A Windows export writes Next.js prefetch files as `__next.about/__PAGE__.txt`
+where a Linux export (what Cloudflare serves) writes
+`__next.about.__PAGE__.txt`; the test server accepts both.
 
 ## Where to add code
 

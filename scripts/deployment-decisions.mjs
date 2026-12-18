@@ -85,6 +85,8 @@ export function affectedApplication(
       )
     )
       continue;
+    // Browser smoke tests check built exports; they are never deployed.
+    if (file.startsWith("e2e/") || file === "playwright.config.ts") continue;
     const script = file.match(/^scripts\/([^/]+)\.mjs$/)?.[1];
     if (Object.hasOwn(applicationScripts, script)) {
       if (apps[app].package === applicationScripts[script])

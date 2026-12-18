@@ -29,7 +29,8 @@ The previous Azure hosting was retired ([ADR 0002](docs/adr/0002-retire-azure-ho
   Do not add tests solely for static text or test Material UI implementation details.
 - Validate changes with `npm run format`, `npm run format:check`, `npm run lint`,
   `npm run check-types`, `npm test`, `npm run build:web`, and
-  `npm run build-storybook`. Verify `apps/web/out/index.html` exists.
+  `npm run build-storybook`. Verify `apps/web/out/index.html` exists. After
+  changing a static app, also run `npm run test:e2e` (Playwright, after its builds).
   For `apps/heather-crews-ministry`, also run `npm run build:heather-crews-ministry`
   and `npm run verify:heather-crews-ministry`.
   On PowerShell with script execution disabled, use `npm.cmd` instead of `npm`.

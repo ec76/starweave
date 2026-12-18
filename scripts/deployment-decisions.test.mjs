@@ -132,6 +132,16 @@ for (const [name, files, expected] of [
     ["scripts/local-runtime-permissions.mjs", "apps/web/app/page.tsx"],
     [true, false],
   ],
+  [
+    "browser smoke tests and their configuration",
+    ["e2e/smoke.spec.ts", "e2e/serve-export.mjs", "playwright.config.ts"],
+    [false, false],
+  ],
+  [
+    "browser smoke tests and web application",
+    ["e2e/smoke.spec.ts", "apps/web/app/page.tsx"],
+    [true, false],
+  ],
   ["unknown root script", ["scripts/new-deployment.mjs"], [true, true]],
   ["unknown local-prefixed script", ["scripts/local-new.mjs"], [true, true]],
   [
