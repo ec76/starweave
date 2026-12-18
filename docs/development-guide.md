@@ -773,10 +773,17 @@ desktop (1280 px) project, such as `pastoral-pointers-phone`; pick one with
 
 - `e2e/smoke.spec.ts` (both sites) visits every page in `sitemap.xml` and
   fails on a console error, a page error (which is how React reports a
-  hydration mismatch in a production build) or a failed request, and checks
-  that every internal link in the exported HTML leads to a page. Requests to
-  other sites get an empty answer, so the run works offline. A new site needs
-  an `app/sitemap.ts` listing every page.
+  hydration mismatch in a production build) or an HTTP error response (status
+  400 or more). A request that fails with no response, such as a prefetch
+  Next.js cancels on navigation, is not counted. On desktop projects
+  (`checkLinks` in the config) it also checks that every internal link in the
+  exported HTML leads to a page; links to the production origin the sitemap
+  names count as internal and are checked against the export
+  (`e2e/site-links.ts`, unit-tested by
+  `node --test e2e/site-links.test.ts`). A new site needs an `app/sitemap.ts`
+  listing every page.
+- Every test imports `test` from `e2e/fixtures.ts`, which answers requests
+  to other sites with an empty response, so the whole run works offline.
 - `e2e/pastoral-pointers.spec.ts` checks behaviour jsdom cannot: the Quote
   band rotating and pausing (with Playwright's fake clock) and Watch
   "Show all".

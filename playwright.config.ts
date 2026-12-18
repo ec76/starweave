@@ -13,8 +13,9 @@ const sites = [
 ];
 
 const widths = [
-  { name: "phone", viewport: { width: 390, height: 844 } },
-  { name: "desktop", viewport: { width: 1280, height: 800 } },
+  // Links are the same at every width, so one width checks them.
+  { name: "phone", viewport: { width: 390, height: 844 }, checkLinks: false },
+  { name: "desktop", viewport: { width: 1280, height: 800 }, checkLinks: true },
 ];
 
 export default defineConfig({
@@ -27,6 +28,7 @@ export default defineConfig({
     widths.map((width) => ({
       name: `${site.name}-${width.name}`,
       testMatch: ["smoke.spec.ts", `${site.name}.spec.ts`],
+      metadata: { checkLinks: width.checkLinks },
       use: {
         ...devices["Desktop Chrome"],
         baseURL: `http://127.0.0.1:${site.port}`,

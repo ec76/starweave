@@ -1,12 +1,14 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { internalLinkPaths } from "./site-links";
 
-/** The paths of every page the site's sitemap lists. */
-async function sitemapPaths(request: APIRequestContext) {
+/** The URLs of every page the site's sitemap lists. */
+async function sitemapUrls(request: APIRequestContext) {
   const response = await request.get("/sitemap.xml");
   expect(response.status(), "sitemap.xml is exported").toBe(200);
   const xml = await response.text();
   return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
-    ([, url]) => new URL(url!).pathname,
+    ([, url]) => new URL(url!),
   );
 }
 
@@ -15,20 +17,22 @@ test("every internal link leads to an exported page", async ({
   baseURL,
 }, testInfo) => {
   test.skip(
-    !testInfo.project.name.endsWith("-desktop"),
+    !testInfo.project.metadata.checkLinks,
     "Links are the same at every width",
   );
-  const origin = new URL(baseURL!).origin;
-  const paths = await sitemapPaths(request);
+  const urls = await sitemapUrls(request);
+  // Links to the production origin the sitemap names are internal too.
+  const origins = [
+    new URL(baseURL!).origin,
+    ...new Set(urls.map((url) => url.origin)),
+  ];
   // Read each page's exported HTML, which lists every link, including those
   // a collapsed list hides once the page runs.
   const links = new Map<string, string>();
-  for (const path of paths) {
-    const html = await (await request.get(path)).text();
-    for (const [, href] of html.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)) {
-      const url = new URL(href!.replaceAll("&amp;", "&"), origin + path);
-      if (url.origin !== origin) continue;
-      if (!links.has(url.pathname)) links.set(url.pathname, path);
+  for (const { pathname } of urls) {
+    const html = await (await request.get(pathname)).text();
+    for (const link of internalLinkPaths(html, pathname, origins)) {
+      if (!links.has(link)) links.set(link, pathname);
     }
   }
 
@@ -40,22 +44,10 @@ test("every internal link leads to an exported page", async ({
   expect(broken).toEqual([]);
 });
 
-test("every sitemap page loads without errors", async ({
-  page,
-  request,
-  baseURL,
-}) => {
-  const paths = await sitemapPaths(request);
+test("every sitemap page loads without errors", async ({ page, request }) => {
+  const paths = (await sitemapUrls(request)).map((url) => url.pathname);
   expect(paths.length).toBeGreaterThan(0);
   test.setTimeout(10_000 + paths.length * 3_000);
-
-  // Only the export is under test: other sites (such as video embeds) get
-  // an empty answer, so the run is offline and the network can go idle.
-  const origin = new URL(baseURL!).origin;
-  await page.route(
-    (url) => url.origin !== origin,
-    (route) => route.fulfill({ status: 204 }),
-  );
 
   const problems: string[] = [];
   let current = "";
