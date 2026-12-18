@@ -26,19 +26,30 @@ test("every internal link leads to an exported page", async ({
   const origins = [local, ...new Set(urls.map((url) => url.origin))];
   // Read each page's exported HTML, which lists every link, including those
   // a collapsed list hides once the page runs.
-  const links = new Map<string, string>();
+  const links = new Map<string, { from: string; download: boolean }>();
   for (const { pathname } of urls) {
     const html = await (await request.get(pathname)).text();
     const pageUrl = new URL(pathname, local);
-    for (const link of internalLinkPaths(html, pageUrl, origins)) {
-      if (!links.has(link)) links.set(link, pathname);
+    for (const { path, download } of internalLinkPaths(
+      html,
+      pageUrl,
+      origins,
+    )) {
+      const key = `${download ? "download" : "page"} ${path}`;
+      if (!links.has(key)) links.set(key, { from: pathname, download });
     }
   }
 
+  // A page link must reach a page; a download only has to exist.
   const broken: string[] = [];
-  for (const [link, from] of links) {
-    const status = (await request.get(link)).status();
-    if (status !== 200) broken.push(`${link} (${status}, linked from ${from})`);
+  for (const [key, { from, download }] of links) {
+    const path = key.slice(key.indexOf(" ") + 1);
+    const response = await request.get(path);
+    const type = response.headers()["content-type"] ?? "";
+    if (response.status() !== 200)
+      broken.push(`${path} (${response.status()}, linked from ${from})`);
+    else if (!download && !type.startsWith("text/html"))
+      broken.push(`${path} (not a page: ${type}, linked from ${from})`);
   }
   expect(broken).toEqual([]);
 });

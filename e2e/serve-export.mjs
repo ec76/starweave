@@ -38,10 +38,21 @@ async function isFile(file) {
   }
 }
 
+/** True when a file is inside the export folder. A prefix check is not
+ * enough: a sibling such as `out-backup` starts with `out`. */
+function inside(file) {
+  const relative = path.relative(root, file);
+  return (
+    relative !== "" &&
+    !path.isAbsolute(relative) &&
+    relative !== ".." &&
+    !relative.startsWith(`..${path.sep}`)
+  );
+}
+
 /** The export file a request path names, or undefined. */
 async function resolve(pathname) {
   const local = path.join(root, decodeURIComponent(pathname));
-  if (!local.startsWith(root)) return undefined;
   const base = local.replace(/[\\/]+$/, "");
   const candidates = pathname.endsWith("/")
     ? [path.join(base, "index.html"), `${base}.html`]
@@ -56,7 +67,7 @@ async function resolve(pathname) {
         ".txt",
     );
   for (const candidate of candidates) {
-    if (await isFile(candidate)) return candidate;
+    if (inside(candidate) && (await isFile(candidate))) return candidate;
   }
   return undefined;
 }

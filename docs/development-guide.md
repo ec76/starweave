@@ -767,7 +767,8 @@ npm run test:e2e
 `playwright.config.ts` serves `apps/web/out` on port 4173 and
 `apps/heather-crews-ministry/out` on port 4174 with `e2e/serve-export.mjs`,
 which answers like Cloudflare (`/about` finds `about.html`; a missing page
-gets `404.html` with status 404). Each site runs as a phone (390 px) and a
+gets `404.html` with status 404) and never serves a file outside the export
+folder (`node --test e2e/serve-export.test.mjs`). Each site runs as a phone (390 px) and a
 desktop (1280 px) project, such as `pastoral-pointers-phone`; pick one with
 `npm run test:e2e -- --project=web-desktop`.
 
@@ -783,7 +784,8 @@ desktop (1280 px) project, such as `pastoral-pointers-phone`; pick one with
   internal link in the exported HTML leads to a page; links to the production
   origin the sitemap names count as internal and are checked against the
   export (`e2e/site-links.ts`, unit-tested by
-  `node --test e2e/site-links.test.ts`). A new site needs an `app/sitemap.ts`
+  `node --test e2e/site-links.test.ts`). Page links must return HTML;
+  links marked `download` (such as the invite page's headshot) need only exist. A new site needs an `app/sitemap.ts`
   listing every page.
 - `e2e/pastoral-pointers.spec.ts` checks behaviour jsdom cannot: the Quote
   band rotating and pausing (with Playwright's fake clock) and Watch

@@ -1,5 +1,9 @@
+/** A link that stays on the site: its path, and whether it is a download
+ * (an `<a download>`, such as a photo) rather than a page. */
+export type InternalLink = { path: string; download: boolean };
+
 /**
- * The paths of a page's links that stay on the site, in page order.
+ * A page's links that stay on the site, in page order.
  * `pageUrl` is where the page was read, which relative links resolve
  * against. `siteOrigins` holds every origin the site answers at: the local
  * test server and the production origin its sitemap names, so an absolute
@@ -9,11 +13,17 @@ export function internalLinkPaths(
   html: string,
   pageUrl: URL,
   siteOrigins: readonly string[],
-): string[] {
-  const paths: string[] = [];
-  for (const [, href] of html.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)) {
-    const url = new URL(href!.replaceAll("&amp;", "&"), pageUrl);
-    if (siteOrigins.includes(url.origin)) paths.push(url.pathname);
+): InternalLink[] {
+  const links: InternalLink[] = [];
+  for (const [tag] of html.matchAll(/<a\b[^>]*>/g)) {
+    const href = tag.match(/\shref="([^"]*)"/)?.[1];
+    if (href === undefined) continue;
+    const url = new URL(href.replaceAll("&amp;", "&"), pageUrl);
+    if (!siteOrigins.includes(url.origin)) continue;
+    links.push({
+      path: url.pathname,
+      download: /\sdownload(?:[\s=>]|$)/.test(tag),
+    });
   }
-  return paths;
+  return links;
 }

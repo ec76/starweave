@@ -12,10 +12,10 @@ test("relative, root and same-site absolute links are internal", () => {
     <a href="https://pastoralpointers.com/missing">Missing</a>
     <a href="http://127.0.0.1:4174/about#team">About</a>`;
   assert.deepEqual(internalLinkPaths(html, page("/read/"), site), [
-    "/watch",
-    "/read/presentations/one",
-    "/missing",
-    "/about",
+    { path: "/watch", download: false },
+    { path: "/read/presentations/one", download: false },
+    { path: "/missing", download: false },
+    { path: "/about", download: false },
   ]);
 });
 
@@ -29,5 +29,19 @@ test("other sites and non-web links are not internal", () => {
 
 test("entities in a link are decoded, and only its path is kept", () => {
   const html = `<a href="/arts&amp;music?topic=one&amp;kind=series">Arts</a>`;
-  assert.deepEqual(internalLinkPaths(html, page("/"), site), ["/arts&music"]);
+  assert.deepEqual(internalLinkPaths(html, page("/"), site), [
+    { path: "/arts&music", download: false },
+  ]);
+});
+
+test("links with a download attribute are marked as downloads", () => {
+  const html = `
+    <a tabindex="0" href="/photos/headshot.jpg" download="">Headshot</a>
+    <a href="/notes.pdf" download>Notes</a>
+    <a href="/download-guide">Guide</a>`;
+  assert.deepEqual(internalLinkPaths(html, page("/"), site), [
+    { path: "/photos/headshot.jpg", download: true },
+    { path: "/notes.pdf", download: true },
+    { path: "/download-guide", download: false },
+  ]);
 });

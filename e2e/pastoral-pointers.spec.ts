@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
+/** How long each Quote shows: `quoteInterval` in
+ * apps/heather-crews-ministry/components/quote-band.tsx. */
+const quoteInterval = 12_000;
+
 /** Every Quote is a figure in the band; only the one on show is not
  * hidden from assistive technology. */
 function shownQuote(page: Page) {
@@ -28,7 +32,7 @@ test.describe("Quote band", () => {
 
   test("shows the next Quote after its interval", async ({ page }) => {
     const first = (await shownQuote(page).textContent())!;
-    await page.clock.runFor(12_000);
+    await page.clock.runFor(quoteInterval);
     await expect(shownQuote(page)).not.toHaveText(first);
   });
 
@@ -38,12 +42,12 @@ test.describe("Quote band", () => {
     await leaveQuoteBand(page, "Play quotes");
     const held = (await shownQuote(page).textContent())!;
 
-    await page.clock.runFor(36_000);
+    await page.clock.runFor(3 * quoteInterval);
     await expect(shownQuote(page)).toHaveText(held);
 
     await page.getByRole("button", { name: "Play quotes" }).click();
     await leaveQuoteBand(page, "Pause quotes");
-    await page.clock.runFor(12_000);
+    await page.clock.runFor(quoteInterval);
     await expect(shownQuote(page)).not.toHaveText(held);
   });
 });
