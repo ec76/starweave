@@ -22,16 +22,15 @@ test("every internal link leads to an exported page", async ({
   );
   const urls = await sitemapUrls(request);
   // Links to the production origin the sitemap names are internal too.
-  const origins = [
-    new URL(baseURL!).origin,
-    ...new Set(urls.map((url) => url.origin)),
-  ];
+  const local = new URL(baseURL!).origin;
+  const origins = [local, ...new Set(urls.map((url) => url.origin))];
   // Read each page's exported HTML, which lists every link, including those
   // a collapsed list hides once the page runs.
   const links = new Map<string, string>();
   for (const { pathname } of urls) {
     const html = await (await request.get(pathname)).text();
-    for (const link of internalLinkPaths(html, pathname, origins)) {
+    const pageUrl = new URL(pathname, local);
+    for (const link of internalLinkPaths(html, pageUrl, origins)) {
       if (!links.has(link)) links.set(link, pathname);
     }
   }
@@ -45,32 +44,15 @@ test("every internal link leads to an exported page", async ({
 });
 
 test("every sitemap page loads without errors", async ({ page, request }) => {
+  // The pageProblems fixture fails the test on any error while it runs.
   const paths = (await sitemapUrls(request)).map((url) => url.pathname);
   expect(paths.length).toBeGreaterThan(0);
   test.setTimeout(10_000 + paths.length * 3_000);
 
-  const problems: string[] = [];
-  let current = "";
-  page.on("console", (message) => {
-    if (message.type() === "error")
-      problems.push(`${current}: console error: ${message.text()}`);
-    else if (/hydrat/i.test(message.text()))
-      problems.push(`${current}: ${message.type()}: ${message.text()}`);
-  });
-  page.on("response", (response) => {
-    if (response.status() >= 400)
-      problems.push(`${current}: ${response.status()} ${response.url()}`);
-  });
-  page.on("pageerror", (error) =>
-    problems.push(`${current}: page error: ${error.message}`),
-  );
-
   for (const path of paths) {
-    current = path;
     await test.step(path, async () => {
       const response = await page.goto(path, { waitUntil: "networkidle" });
       expect(response?.status(), path).toBe(200);
     });
   }
-  expect(problems).toEqual([]);
 });

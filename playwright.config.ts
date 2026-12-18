@@ -10,7 +10,7 @@ const sites = [
     out: "apps/heather-crews-ministry/out",
     port: 4174,
   },
-];
+].map((site) => ({ ...site, origin: `http://127.0.0.1:${site.port}` }));
 
 const widths = [
   // Links are the same at every width, so one width checks them.
@@ -31,14 +31,14 @@ export default defineConfig({
       metadata: { checkLinks: width.checkLinks },
       use: {
         ...devices["Desktop Chrome"],
-        baseURL: `http://127.0.0.1:${site.port}`,
+        baseURL: site.origin,
         viewport: width.viewport,
       },
     })),
   ),
   webServer: sites.map((site) => ({
     command: `node e2e/serve-export.mjs ${site.out} ${site.port}`,
-    url: `http://127.0.0.1:${site.port}/`,
+    url: `${site.origin}/`,
     reuseExistingServer: !process.env.CI,
   })),
 });
