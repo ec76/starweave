@@ -166,6 +166,14 @@ in `AGENTS.md` before opening a PR.
       a site URL setting and `app/robots.ts` (disallow `/admin`, `/api`).
       Owner decides first whether the demo should be indexed. Precedes the
       Called Together Playwright suite.
+- [ ] **H15 `[claude]` [#155](https://github.com/ec76/starweave/issues/155)
+      Validate only what a PR changes.** Keep the required `Validate` job
+      but skip steps: Turborepo `--affected` for lint, types, tests and
+      builds; gate browser tests, Called Together packaging and Storybook on
+      the affected packages; Prettier on changed files; root config runs
+      everything; pushes to `main` stay full. Files:
+      `.github/workflows/validate-deploy.yml`,
+      `scripts/deployment-decisions.mjs` (+ test), `docs/development-guide.md`.
 
 ## Called Together editorial milestone ([#23](https://github.com/ec76/starweave/issues/23))
 
