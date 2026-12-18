@@ -45,3 +45,10 @@ test("links with a download attribute are marked as downloads", () => {
     { path: "/download-guide", download: false },
   ]);
 });
+
+test("the word download inside another attribute is not a download", () => {
+  const html = `<a aria-label="Open download guide" href="/sitemap.xml">Guide</a>`;
+  assert.deepEqual(internalLinkPaths(html, page("/"), site), [
+    { path: "/sitemap.xml", download: false },
+  ]);
+});

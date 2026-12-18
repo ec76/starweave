@@ -22,7 +22,11 @@ export function internalLinkPaths(
     if (!siteOrigins.includes(url.origin)) continue;
     links.push({
       path: url.pathname,
-      download: /\sdownload(?:[\s=>]|$)/.test(tag),
+      // Look for the attribute name only, not words inside quoted values
+      // such as aria-label="Open download guide".
+      download: /\sdownload(?:[\s=/>]|$)/.test(
+        tag.replace(/"[^"]*"|'[^']*'/g, '""'),
+      ),
     });
   }
   return links;

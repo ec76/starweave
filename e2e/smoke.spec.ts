@@ -26,7 +26,9 @@ test("every internal link leads to an exported page", async ({
   const origins = [local, ...new Set(urls.map((url) => url.origin))];
   // Read each page's exported HTML, which lists every link, including those
   // a collapsed list hides once the page runs.
-  const links = new Map<string, { from: string; download: boolean }>();
+  // One check per path and kind, kept with the first page that links it.
+  type CheckedLink = { path: string; download: boolean; from: string };
+  const links = new Map<string, CheckedLink>();
   for (const { pathname } of urls) {
     const html = await (await request.get(pathname)).text();
     const pageUrl = new URL(pathname, local);
@@ -36,14 +38,13 @@ test("every internal link leads to an exported page", async ({
       origins,
     )) {
       const key = `${download ? "download" : "page"} ${path}`;
-      if (!links.has(key)) links.set(key, { from: pathname, download });
+      if (!links.has(key)) links.set(key, { path, download, from: pathname });
     }
   }
 
   // A page link must reach a page; a download only has to exist.
   const broken: string[] = [];
-  for (const [key, { from, download }] of links) {
-    const path = key.slice(key.indexOf(" ") + 1);
+  for (const { path, download, from } of links.values()) {
     const response = await request.get(path);
     const type = response.headers()["content-type"] ?? "";
     if (response.status() !== 200)
