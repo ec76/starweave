@@ -1,6 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { internalLinkPaths } from "./site-links";
+import { internalLinkPaths, type InternalLink } from "./site-links";
 
 /** The URLs of every page the site's sitemap lists. */
 async function sitemapUrls(request: APIRequestContext) {
@@ -27,7 +27,7 @@ test("every internal link leads to an exported page", async ({
   // Read each page's exported HTML, which lists every link, including those
   // a collapsed list hides once the page runs.
   // One check per path and kind, kept with the first page that links it.
-  type CheckedLink = { path: string; download: boolean; from: string };
+  type CheckedLink = InternalLink & { from: string };
   const links = new Map<string, CheckedLink>();
   for (const { pathname } of urls) {
     const html = await (await request.get(pathname)).text();
