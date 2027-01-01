@@ -9,6 +9,8 @@ in `AGENTS.md` before opening a PR.
 
 ## Pastoral Pointers
 
+- [x] [codex] Switch the existing Day 1 devotional to YouTube with its portrait cover.
+
 - [x] [codex] Prepare January Episode 1 under Watch → Devotionals and verify
       the cover and full playback on mobile and desktop.
 

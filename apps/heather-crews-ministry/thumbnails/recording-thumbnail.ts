@@ -9,16 +9,22 @@ function isPublished(publicPath: string): boolean {
   return existsSync(path.join(process.cwd(), "public", publicPath));
 }
 
-/** The public path of a Recording's self-hosted still, if it has one: only
- * YouTube serves stills, and only those the build downloaded are written.
+/** Use a curated portrait cover when supplied, otherwise a downloaded still.
  * Without one, the player shows its plain play panel and previews use the
  * site's own image. Server-only: it checks the files on disk. */
 export function recordingThumbnail(
   recording: Recording,
   published: (publicPath: string) => boolean = isPublished,
 ): string | undefined {
-  if (recording.platform === "site") {
-    const poster = `/videos/${recording.videoId}-poster.jpg`;
+  if (
+    recording.platform === "site" ||
+    (recording.platform === "youtube" && recording.portraitPoster)
+  ) {
+    const id =
+      recording.platform === "site"
+        ? recording.videoId
+        : recording.portraitPoster;
+    const poster = `/videos/${id}-poster.jpg`;
     return published(poster) ? poster : undefined;
   }
   if (recording.platform !== "youtube") return undefined;

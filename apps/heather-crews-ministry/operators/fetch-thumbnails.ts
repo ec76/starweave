@@ -40,8 +40,13 @@ function youtubeVideoIds(data: unknown): string[] {
   };
   const all = [...(Array.isArray(recordings) ? recordings : []), recording];
   return all.flatMap((item) => {
-    const { platform, videoId } = (item ?? {}) as Record<string, unknown>;
-    return platform === "youtube" && typeof videoId === "string"
+    const { platform, videoId, portraitPoster } = (item ?? {}) as Record<
+      string,
+      unknown
+    >;
+    return platform === "youtube" &&
+      !portraitPoster &&
+      typeof videoId === "string"
       ? [videoId]
       : [];
   });

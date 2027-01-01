@@ -9,6 +9,18 @@ const youtube: Recording = {
 };
 
 describe("recordingThumbnail", () => {
+  it("uses the curated portrait cover for a YouTube Short", () => {
+    const short = {
+      ...youtube,
+      platform: "youtube" as const,
+      portraitPoster: "day-one",
+    };
+    expect(recordingThumbnail(short, () => true)).toBe(
+      "/videos/day-one-poster.jpg",
+    );
+    expect(recordingThumbnail(short, () => false)).toBeUndefined();
+  });
+
   it("is the self-hosted still of a YouTube Recording", () => {
     expect(recordingThumbnail(youtube, () => true)).toBe(
       "/thumbnails/youtube-YQGoSahNHH0.webp",

@@ -60,7 +60,10 @@ export function RecordingPlayer({
     <Box
       sx={{
         position: "relative",
-        aspectRatio: "16 / 9",
+        aspectRatio:
+          recording.platform === "youtube" && recording.portraitPoster
+            ? "9 / 16"
+            : "16 / 9",
         width: "100%",
         bgcolor: "common.black",
         borderRadius: 1,
