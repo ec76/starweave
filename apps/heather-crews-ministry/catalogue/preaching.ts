@@ -29,7 +29,7 @@ const eventSchema = z.object({
 });
 
 /** Platforms a Recording may be hosted on, most preferred first. */
-const platformsByPreference = ["youtube", "vimeo", "facebook"] as const;
+const platformsByPreference = ["youtube", "vimeo", "facebook", "site"] as const;
 
 /** The language a Primary Recording is chosen in when the Sermon has one. */
 const primaryLanguage = "en";
@@ -44,6 +44,11 @@ const recordingFields = {
 };
 
 export const recordingSchema = z.discriminatedUnion("platform", [
+  z.object({
+    platform: z.literal("site"),
+    videoId: slugSchema,
+    ...recordingFields,
+  }),
   z.object({
     platform: z.literal("youtube"),
     /** Also names the self-hosted still's file, so only ID characters. */

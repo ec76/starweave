@@ -1,4 +1,10 @@
 import type { Platform, Recording } from "../catalogue/catalogue";
+import { siteOrigin } from "../site";
+
+export function siteVideoPath(videoId: string, startSeconds?: number): string {
+  const path = `/videos/${videoId}.mp4`;
+  return startSeconds ? `${path}#t=${startSeconds}` : path;
+}
 
 /** How to link to, embed and preview a Recording on one platform. */
 type PlatformUrls<P extends Platform> = {
@@ -12,6 +18,13 @@ type PlatformUrls<P extends Platform> = {
 };
 
 const platforms: { [P in Platform]: PlatformUrls<P> } = {
+  site: {
+    name: "Pastoral Pointers",
+    watch: ({ videoId, startSeconds }) =>
+      new URL(siteVideoPath(videoId, startSeconds), siteOrigin).href,
+    embed: ({ videoId, startSeconds }) =>
+      new URL(siteVideoPath(videoId, startSeconds), siteOrigin).href,
+  },
   youtube: {
     name: "YouTube",
     watch({ videoId, startSeconds }) {

@@ -7,6 +7,11 @@ Larger features stay in GitHub Issues; link the issue when a task comes from one
 Each task lists the files to touch and how to verify. Run the validation commands
 in `AGENTS.md` before opening a PR.
 
+## Pastoral Pointers
+
+- [x] [codex] Prepare January Episode 1 under Watch → Devotionals and verify
+      the cover and full playback on mobile and desktop.
+
 ## Azure exit ([ADR 0001](../adr/0001-leave-azure-for-free-dev-hosting.md))
 
 - [x] **A1 `[claude]` Local SQL without Azure.** Done in #36
