@@ -1,8 +1,15 @@
 # Handoff
 
-Updated: 2026-12-18 by Claude Code (Playwright smoke tests #152 merged; handoff)
+Updated: 2027-01-01 by Codex (January Episode 1 verified locally)
 
 ## Current state
+
+- January Episode 1 is prepared on `codex/january-episode-1`. The Watch
+  page lists it under Devotionals with the full self-hosted MP4 and cover.
+  All 232 app tests, the static build and export verification passed. Chrome
+  showed the poster and played all 63.25 seconds with audio at 390px and 1280px.
+  Eric owns review and merge to main. After Cloudflare deploys the validated
+  main build, confirm playback on the public Watch page.
 
 - Repo at `C:\dev\starweave`. Shared AI context: `AGENTS.md` (source of truth),
   `CLAUDE.md`, `docs/ai/` (briefs in `docs/ai/briefs/`), `docs/adr/`, `.claude/`.

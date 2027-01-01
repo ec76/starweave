@@ -3,7 +3,12 @@
 import { Box, ButtonBase, Typography } from "@mui/material";
 import { useState } from "react";
 import type { Recording } from "../catalogue/catalogue";
-import { embedUrl, platformNames, watchUrl } from "./recording-urls";
+import {
+  embedUrl,
+  platformNames,
+  siteVideoPath,
+  watchUrl,
+} from "./recording-urls";
 
 export type RecordingPlayerProps = {
   recording: Recording;
@@ -29,6 +34,27 @@ export function RecordingPlayer({
   thumbnail,
 }: RecordingPlayerProps) {
   const [playing, setPlaying] = useState(false);
+
+  if (recording.platform === "site") {
+    return (
+      <Box
+        component="video"
+        aria-label={title}
+        controls
+        playsInline
+        preload="none"
+        poster={thumbnail}
+        src={siteVideoPath(recording.videoId, recording.startSeconds)}
+        sx={{
+          display: "block",
+          width: "100%",
+          aspectRatio: "9 / 16",
+          bgcolor: "common.black",
+          borderRadius: 1,
+        }}
+      />
+    );
+  }
 
   return (
     <Box

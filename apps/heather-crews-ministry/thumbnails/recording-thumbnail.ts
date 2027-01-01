@@ -17,6 +17,10 @@ export function recordingThumbnail(
   recording: Recording,
   published: (publicPath: string) => boolean = isPublished,
 ): string | undefined {
+  if (recording.platform === "site") {
+    const poster = `/videos/${recording.videoId}-poster.jpg`;
+    return published(poster) ? poster : undefined;
+  }
   if (recording.platform !== "youtube") return undefined;
   const still = thumbnailPath(recording.videoId);
   return published(still) ? still : undefined;
