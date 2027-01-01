@@ -51,6 +51,8 @@ export const recordingSchema = z.discriminatedUnion("platform", [
   }),
   z.object({
     platform: z.literal("youtube"),
+    /** A Short with a curated 9:16 cover in public/videos. */
+    portraitPoster: slugSchema.optional(),
     /** Also names the self-hosted still's file, so only ID characters. */
     videoId: z
       .string()

@@ -1,15 +1,14 @@
 # Handoff
 
-Updated: 2027-01-01 by Codex (January Episode 1 verified locally)
+Updated: 2027-01-01 by Codex (Kickstart Day 1 verified locally)
 
 ## Current state
 
-- January Episode 1 is prepared on `codex/january-episode-1`. The Watch
-  page lists it under Devotionals with the full self-hosted MP4 and cover.
-  All 232 app tests, the static build and export verification passed. Chrome
-  showed the poster and played all 63.25 seconds with audio at 390px and 1280px.
-  Eric owns review and merge to main. After Cloudflare deploys the validated
-  main build, confirm playback on the public Watch page.
+- Branch `codex/kickstart-day-1` switches the existing January episode to
+  “Kickstart 2027 | Day 1: Believe” on YouTube (GFk9jzWR-Ho). The curated
+  portrait cover remains in public/videos. The MP4 was removed. Chrome
+  confirmed embedded playback on the local export at 390px and 1280px.
+  Codex owns PR validation, merge after required reviews, and live verification.
 
 - Repo at `C:\dev\starweave`. Shared AI context: `AGENTS.md` (source of truth),
   `CLAUDE.md`, `docs/ai/` (briefs in `docs/ai/briefs/`), `docs/adr/`, `.claude/`.

@@ -1,10 +1,11 @@
 {
   "slug": "january-episode-1",
-  "title": "January Episode 1",
+  "title": "Kickstart 2027 | Day 1: Believe",
   "date": "2027-01-01",
   "recording": {
-    "platform": "site",
-    "videoId": "january-episode-1",
+    "platform": "youtube",
+    "videoId": "GFk9jzWR-Ho",
+    "portraitPoster": "january-episode-1",
     "language": "en"
   }
 }
